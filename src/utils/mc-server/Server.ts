@@ -98,7 +98,7 @@ class Server {
     }
     if (java < needed) {
       throw new Error(
-        `Minecraft ${this.Config.Jar.installed?.version} needs Java ${needed}, "${this.Config.Java}" is Java ${java}. Install it and set MC_JAVA`
+        `Minecraft ${this.Config.Jar.installed?.version} needs Java ${needed}, "${this.Config.Java}" is Java ${java}. Install it and set mc.java`
       );
     }
   }

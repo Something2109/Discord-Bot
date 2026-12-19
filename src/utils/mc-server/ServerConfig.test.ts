@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { Config } from "../Config";
 import { ServerConfig } from "./ServerConfig";
+
+const configFrom = (env: NodeJS.ProcessEnv) => new ServerConfig(new Config(env));
 
 describe("ServerConfig", () => {
   let root: string;
@@ -14,7 +17,7 @@ describe("ServerConfig", () => {
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
   it("puts the java options before -jar and the server options after", () => {
-    const config = new ServerConfig({
+    const config = configFrom({
       MC_DIR: path.join(root, "server", "paper.jar"),
       MC_WORLD_DIR: path.join(root, "worlds"),
       MC_INIT_MEMORY: "1024",
@@ -34,20 +37,20 @@ describe("ServerConfig", () => {
   });
 
   it("explains that there is no jar to run", () => {
-    const config = new ServerConfig({ MC_DIR: root });
+    const config = configFrom({ MC_DIR: root });
     assert.throws(() => config.arguments(), /no server jar, install a version/);
   });
 
   it("uses absolute folders, so the server finds the worlds", () => {
-    const config = new ServerConfig({ MC_DIR: "relative/server" });
+    const config = configFrom({ MC_DIR: "relative/server" });
     assert.ok(path.isAbsolute(config.Directory));
     assert.ok(path.isAbsolute(config.WorldPath));
-    assert.ok(path.isAbsolute(new ServerConfig({ MC_DIR: "own/paper.jar" }).Jar.file!));
+    assert.ok(path.isAbsolute(configFrom({ MC_DIR: "own/paper.jar" }).Jar.file!));
   });
 
   it("reads the settings and falls back on bad values", () => {
     fs.writeFileSync(path.join(root, "server.jar"), "jar");
-    const config = new ServerConfig({
+    const config = configFrom({
       MC_DIR: root,
       MC_GUI: "true",
       MC_MAX_MEMORY: "lots",
@@ -64,7 +67,7 @@ describe("ServerConfig", () => {
     assert.equal(config.StopTimeout, 60);
     assert.equal(config.Java, "C:/java21/bin/java.exe");
     assert.equal(config.Address, "mc.example.com:25570");
-    assert.equal(new ServerConfig({ MC_DIR: root }).Address, undefined);
+    assert.equal(configFrom({ MC_DIR: root }).Address, undefined);
   });
 
   it("remembers the world in server.properties, keeping the other lines", () => {
@@ -72,7 +75,7 @@ describe("ServerConfig", () => {
       path.join(root, "server.properties"),
       "motd=Hello\nlevel-name=old\npvp=false\n"
     );
-    const config = new ServerConfig({ MC_DIR: root });
+    const config = configFrom({ MC_DIR: root });
     assert.equal(config.world, "old");
 
     config.world = "survival";
@@ -80,11 +83,11 @@ describe("ServerConfig", () => {
       fs.readFileSync(path.join(root, "server.properties"), "utf8"),
       "motd=Hello\nlevel-name=survival\npvp=false\n"
     );
-    assert.equal(new ServerConfig({ MC_DIR: root }).world, "survival");
+    assert.equal(configFrom({ MC_DIR: root }).world, "survival");
   });
 
   it("prepares the folders and accepts the EULA", async () => {
-    const config = new ServerConfig({
+    const config = configFrom({
       MC_DIR: path.join(root, "server"),
       MC_WORLD_DIR: path.join(root, "worlds"),
     });

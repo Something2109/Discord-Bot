@@ -17,7 +17,7 @@
 ### Install
 
 1. Download the source code and extract it where you want.
-2. Create your `.env` file based on the `.env.example`. Make sure to fill all the required field in the file.
+2. Create your `.env` file based on the `.env.example`. Make sure to fill all the required field in the file. The bot checks it when it starts: it stops on a missing token, and warns about a bad value, using the default instead.
 3. Run the `npm install` command in the source code's directory to install the required package.
 4. Run the `npm run compile` to compile the source code to the the javascript code to run.
 
@@ -40,6 +40,16 @@ The commands for a server (music, word ranking) run for the server chosen with t
 
 When the bot is in only one server, that server is used without choosing it.
 
+## Settings
+
+`.env` gives the settings. The Minecraft ones can also be changed while the bot runs, from the console or the web panel, and are kept in the database over the `.env` value:
+
+- `config list`: every setting, its value, and where it comes from (default, env or set). Secrets are hidden.
+- `config set <name> <value>`: like `config set mc.timeout 10` or `config set mc.max_memory 6G`. The value is checked the same way as in `.env`.
+- `config reset <name>`: go back to the `.env` value.
+
+The java program, memory and GUI of a running server change from its next start. The token, folders and web panel are only read at the start, from `.env`.
+
 ## Minecraft server
 
 The bot runs the server as a child process. It knows the server is ready, and who joins or leaves, from the server log, and stops it after `MC_TIMEOUT` minutes without players. When the bot exits, it stops the server first so the world is saved.
@@ -53,7 +63,7 @@ The version of the server is managed with the `mc-version` commands, downloading
 
 Each version is downloaded once into `<MC_DIR>/versions/<version>/`, so switching back to it needs no download, not even Mojang. Its SHA-1 is checked before use, and a damaged jar is downloaded again. A jar set in `MC_DIR` (like Paper or Fabric) is used as it is and never changed.
 
-Before starting, the bot checks that `MC_JAVA` is recent enough for the installed version.
+Before starting, the bot checks that the java program (`mc.java`) is recent enough for the installed version.
 
 From the console, `mc-server cmd <command>` runs a command in the server console, like `mc-server cmd whitelist add Steve`.
 

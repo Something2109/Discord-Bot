@@ -55,6 +55,12 @@ class SqliteStore {
           REFERENCES world_info(folder) ON DELETE CASCADE ON UPDATE CASCADE,
         PRIMARY KEY (guild_id, folder)
       );
+
+      -- The settings changed by "config set", over the .env values
+      CREATE TABLE IF NOT EXISTS setting (
+        name TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
     `);
     this.migrate();
   }

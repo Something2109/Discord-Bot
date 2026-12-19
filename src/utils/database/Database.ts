@@ -1,4 +1,5 @@
 import path from "node:path";
+import { SettingStore } from "../Config";
 import { Logger } from "../Logger";
 import { GuildData } from "./GuildData";
 import { importJson } from "./JsonImport";
@@ -35,6 +36,27 @@ class Database {
    */
   static get worlds() {
     return new SqliteWorldRepository(this.store);
+  }
+
+  /**
+   * The settings changed while the bot runs.
+   */
+  static get settings(): SettingStore {
+    const db = this.store.db;
+    return {
+      get(name) {
+        const row = db.prepare("SELECT value FROM setting WHERE name = ?").get(name);
+        return (row as { value: string } | undefined)?.value;
+      },
+      set(name, value) {
+        db.prepare(
+          "INSERT INTO setting (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value"
+        ).run(name, value);
+      },
+      delete(name) {
+        db.prepare("DELETE FROM setting WHERE name = ?").run(name);
+      },
+    };
   }
 
   /**

@@ -1,30 +1,22 @@
 import fs from "node:fs";
 import path from "node:path";
+import { Config, config as botConfig } from "../Config";
 import { ServerJar } from "./ServerJar";
 
 /**
- * The settings of the Minecraft server, read from the env variables.
+ * The settings of the Minecraft server. The folders are read once,
+ * the others at each start, so "config set" changes them.
  */
 class ServerConfig {
   /** The folder the server runs in, holding the jar and server.properties. */
   public readonly Directory: string;
   public readonly Jar: ServerJar;
-  /** The java program, a path or a command of the PATH. */
-  public readonly Java: string;
   /** The folder holding the world folders. */
   public readonly WorldPath: string;
-  /** The address players connect to, undefined if not set. */
-  public readonly Address?: string;
-  /** Minutes without player before the server stops, 0 to never stop. */
-  public readonly TimeoutTime: number;
-  /** Seconds to wait for the server to stop before killing it. */
-  public readonly StopTimeout: number;
-  private readonly memory: string[];
-  private readonly gui: boolean;
   private worldName: string;
 
-  constructor(env: NodeJS.ProcessEnv = process.env) {
-    let directory = path.resolve(env.MC_DIR || path.join(".", "mc-server"));
+  constructor(private readonly config: Config = botConfig) {
+    let directory = path.resolve(String(config.get("mc.dir")));
     // A jar given in MC_DIR is used as it is, else the bot downloads them
     let customJar: string | undefined;
     if (directory.endsWith(".jar")) {
@@ -33,21 +25,28 @@ class ServerConfig {
     }
     this.Directory = directory;
     this.Jar = new ServerJar(this.Directory, fetch, customJar);
-    this.Java = env.MC_JAVA || "java";
-    this.WorldPath = path.resolve(env.MC_WORLD_DIR || "world");
-    this.memory = [
-      `-Xms${megabytes(env.MC_INIT_MEMORY, 2048)}M`,
-      `-Xmx${megabytes(env.MC_MAX_MEMORY, 4096)}M`,
-    ];
-    this.gui = env.MC_GUI === "true";
-    if (env.MC_ADDRESS) {
-      this.Address = env.MC_PORT
-        ? `${env.MC_ADDRESS}:${env.MC_PORT}`
-        : env.MC_ADDRESS;
-    }
-    this.TimeoutTime = number(env.MC_TIMEOUT, 5);
-    this.StopTimeout = number(env.MC_STOP_TIMEOUT, 60);
+    this.WorldPath = path.resolve(String(config.get("mc.world_dir")));
     this.worldName = this.readProperty("level-name") ?? "world";
+  }
+
+  /** The java program, a path or a command of the PATH. */
+  get Java() {
+    return String(this.config.get("mc.java"));
+  }
+
+  /** The address players connect to, undefined if not set. */
+  get Address() {
+    return this.config.get("mc.address") as string | undefined;
+  }
+
+  /** Minutes without player before the server stops, 0 to never stop. */
+  get TimeoutTime() {
+    return Number(this.config.get("mc.timeout"));
+  }
+
+  /** Seconds to wait for the server to stop before killing it. */
+  get StopTimeout() {
+    return Number(this.config.get("mc.stop_timeout"));
   }
 
   /**
@@ -70,10 +69,11 @@ class ServerConfig {
    */
   arguments(world = this.worldName): string[] {
     return [
-      ...this.memory,
+      `-Xms${this.config.get("mc.init_memory")}M`,
+      `-Xmx${this.config.get("mc.max_memory")}M`,
       "-jar",
       this.jarFile,
-      ...(this.gui ? [] : ["--nogui"]),
+      ...(this.config.get("mc.gui") ? [] : ["--nogui"]),
       "--universe",
       this.WorldPath,
       "--world",
@@ -134,15 +134,6 @@ class ServerConfig {
     fs.mkdirSync(this.Directory, { recursive: true });
     fs.writeFileSync(file, lines.join("\n").replace(/\n?$/, "\n"));
   }
-}
-
-function megabytes(value: string | undefined, fallback: number) {
-  return value && /^\d+$/.test(value) ? value : String(fallback);
-}
-
-function number(value: string | undefined, fallback: number) {
-  const parsed = value ? parseFloat(value) : NaN;
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 export { ServerConfig };

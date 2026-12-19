@@ -5,7 +5,7 @@ module.exports = {
   name: Events.MessageCreate,
   async execute(message: Message) {
     const guildData = Database.get(message.guild?.id);
-    if (!guildData || message.author.id === process.env.CLIENT_ID) return;
+    if (!guildData || message.author.id === message.client.user.id) return;
 
     const said = [
       ...message.content.toLowerCase().matchAll(guildData.words.bannedWords),

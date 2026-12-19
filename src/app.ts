@@ -5,6 +5,7 @@ import { CommandRegistry } from "./utils/command/Registry";
 import { Database } from "./utils/database/Database";
 import ConsoleLineInterface from "./utils/logging/Console";
 import { CustomClient } from "./utils/Client";
+import { config } from "./utils/Config";
 import { ConsoleClient } from "./utils/ConsoleClient";
 import { Logger } from "./utils/Logger";
 import { startWebPanel } from "./utils/web";
@@ -26,6 +27,15 @@ process.on("uncaughtException", (error) => {
 process.on("SIGINT", () => ConsoleLineInterface.exit());
 process.on("SIGTERM", () => ConsoleLineInterface.exit());
 
+// Stop on a missing setting now, rather than when it is used
+const settings = config.check();
+if (settings.errors.length > 0) {
+  process.stderr.write(`${[...settings.errors, "Fix the settings in .env, see .env.example"].join("\n")}\n`);
+  process.exit(1);
+}
+settings.warnings.forEach((warning) => processLogger.warn(warning));
+config.store = Database.settings;
+
 CommandRegistry.use(path.join(__dirname, "commands"));
 
 // Create a new client instance
@@ -45,7 +55,7 @@ const console = new ConsoleClient(client);
 ConsoleLineInterface.addCommandListener(console.execute.bind(console));
 
 // Log in to Discord with your client's token
-client.login(process.env.TOKEN).catch((error) => {
+client.login(String(config.get("token"))).catch((error) => {
   client.logger.error(error, "Cannot log in to Discord");
   ConsoleLineInterface.exit(1);
 });

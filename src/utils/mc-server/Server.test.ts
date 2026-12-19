@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
+import { Config } from "../Config";
 import { Updater } from "../Updater";
 import { Server, ServerStatus, Spawner } from "./Server";
 import { ServerConfig } from "./ServerConfig";
@@ -54,11 +55,11 @@ describe("Server", () => {
   };
 
   function makeServer(env: Record<string, string> = {}) {
-    const config = new ServerConfig({
+    const config = new ServerConfig(new Config({
       MC_DIR: path.join(root, "server"),
       MC_WORLD_DIR: path.join(root, "worlds"),
       ...env,
-    });
+    }));
     fs.mkdirSync(config.Directory, { recursive: true });
     // A jar put there by hand, so nothing is downloaded
     fs.writeFileSync(path.join(config.Directory, "server.jar"), "jar");

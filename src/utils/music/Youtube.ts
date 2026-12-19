@@ -1,5 +1,6 @@
 import ytdl, { Agent } from "@distube/ytdl-core";
 import fs from "fs";
+import { config } from "../Config";
 import { AudioInfo } from "./Player";
 
 type YoutubeResponse<Content extends YoutubeContentDetails> = {
@@ -49,16 +50,15 @@ class Youtube {
   private readonly agent?: Agent;
 
   constructor() {
-    if (!process.env.YOUTUBE_API_KEY) {
-      throw Error("No key given to access Youtube API");
-    }
+    const key = config.get("youtube.key");
+    if (!key) throw Error("Set YOUTUBE_API_KEY in .env to search Youtube");
     if (fs.existsSync("youtube.cookie.json")) {
       const cookies = JSON.parse(
         fs.readFileSync("youtube.cookie.json", "utf-8")
       );
       this.agent = ytdl.createAgent(cookies);
     }
-    this.apiKey = process.env.YOUTUBE_API_KEY;
+    this.apiKey = String(key);
   }
 
   /**

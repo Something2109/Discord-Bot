@@ -7,6 +7,7 @@ import {
   SlashCommandBuilder,
   SlashCommandSubcommandBuilder,
 } from "discord.js";
+import { config } from "../Config";
 import { Logger } from "../Logger";
 import {
   AnyCommand,
@@ -93,15 +94,12 @@ class CommandRegistry {
    */
   static async updateCommands(guildId: string) {
     try {
-      const clientId = process.env.CLIENT_ID;
-      if (!clientId) throw new Error("The client id is not specified.");
-
       const body = this.list("discord").map((entry) =>
         this.slashCommand(entry).toJSON()
       );
 
-      const rest = new REST().setToken(process.env.TOKEN!);
-      await rest.put(Routes.applicationGuildCommands(clientId, guildId), {
+      const rest = new REST().setToken(String(config.get("token")));
+      await rest.put(Routes.applicationGuildCommands(config.applicationId, guildId), {
         body,
       });
 

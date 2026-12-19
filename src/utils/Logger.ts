@@ -31,7 +31,7 @@ class Logger {
     const time = new Date().toLocaleString();
     const log = `[${time}][${this.src}]: ${message}`;
 
-    ConsoleLineInterface.log(log);
+    ConsoleLineInterface.print(log);
     FileLog.push(log);
   }
 

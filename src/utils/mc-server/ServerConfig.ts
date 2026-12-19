@@ -7,8 +7,6 @@ import {
   ServerHost,
 } from "./ServerHost";
 
-interface ServerConfigAPI {}
-
 /**
  * Responsible for creating the argument of the server and editing the server property to run smoothly.
  * Take the arguments fom the env variable to config the server.

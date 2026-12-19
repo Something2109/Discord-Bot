@@ -8,10 +8,8 @@ class ConsoleLineInterface {
   private static timeout?: NodeJS.Timeout;
 
   /**
-   * Use to print directly to the console line
-   * without saving it to the log file.
-   * Used to print extra information from a command.
-   * @param message The message to
+   * Print a line to the console without messing up the input line.
+   * @param message The message to print.
    */
   public static print(message: string) {
     ConsoleLineInterface.pause();
@@ -20,27 +18,13 @@ class ConsoleLineInterface {
   }
 
   /**
-   * Print the message to the CLI and push to the save log.
-   * @param message The message to log.
-   * @param src The source of the message.
-   * @param force The indicator to force save the message.
-   */
-  public static log(message: string) {
-    ConsoleLineInterface.pause();
-
-    console.log(message);
-  }
-
-  /**
-   * Print the error to the CLI and push to save queue.
-   * @param error The error to log.
-   * @param src The source of the error.
-   * @param force The indicator to force save the message.
+   * Print an error line to the console without messing up the input line.
+   * @param message The error message to print.
    */
   public static error(message: string) {
     ConsoleLineInterface.pause();
 
-    console.log(message);
+    console.error(message);
   }
 
   /**

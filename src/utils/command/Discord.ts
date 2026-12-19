@@ -20,6 +20,7 @@ import {
 import { readOptions as readCliOptions, tokenize } from "./Cli";
 import { buildRows, decodeId, withValue } from "./Components";
 import { CommandRegistry } from "./Registry";
+import { CommandRules } from "./Rules";
 
 /**
  * Turn a result into a Discord message: an embed for a reply object
@@ -42,14 +43,29 @@ function render(result: Result, title?: string): BaseMessageOptions {
 
 /**
  * The reason the user of the interaction cannot run the command, if any.
+ * The roles a guild gives to the command replace its permission.
+ * @param code The code of the command, like "music.skip".
  */
 function refusal(
   command: AnyCommand,
-  interaction: ChatInputCommandInteraction | MessageComponentInteraction
+  interaction: ChatInputCommandInteraction | MessageComponentInteraction,
+  code: string
 ): string | undefined {
   if (command.guild && !interaction.inGuild()) {
     return "This command only works in a server";
   }
+
+  const rule = CommandRules.find(interaction.guildId ?? undefined, code);
+  if (!rule.enabled) return `${code} is turned off in this server`;
+  if (rule.roles) {
+    const roles = interaction.member?.roles;
+    const has = Array.isArray(roles) ? roles : [...(roles?.cache.keys() ?? [])];
+    const admin = interaction.memberPermissions?.has(PermissionFlagsBits.Administrator);
+    return admin || has.some((role) => rule.roles!.includes(role))
+      ? undefined
+      : `${code} needs one of the roles ${rule.roles.map((role) => `<@&${role}>`).join(", ")}`;
+  }
+
   if (
     command.permission &&
     !interaction.memberPermissions?.has(PermissionFlagsBits[command.permission])
@@ -114,13 +130,15 @@ function find(
 ) {
   const entry = CommandRegistry.get(interaction.commandName, "discord");
   if (!entry) return undefined;
-  if (!isGroup(entry)) return { command: entry };
+  if (!isGroup(entry)) return { command: entry, code: entry.name };
 
   const name = interaction.options.getSubcommand(false);
   const command = CommandRegistry.subcommands(entry, "discord").find(
     (command) => command.name === name
   );
-  return command ? { command, title: entry.title } : undefined;
+  return command
+    ? { command, title: entry.title, code: `${entry.name}.${command.name}` }
+    : undefined;
 }
 
 /**
@@ -130,11 +148,11 @@ function find(
 async function runDiscordCommand(interaction: ChatInputCommandInteraction) {
   const found = find(interaction);
   if (!found) return false;
-  const { command, title } = found;
+  const { command, title, code } = found;
 
   await interaction.deferReply();
 
-  const refused = refusal(command, interaction);
+  const refused = refusal(command, interaction, code);
   if (refused) {
     await interaction.editReply(render(refused, title));
     return true;
@@ -160,12 +178,14 @@ function findLine(line: string) {
   const [name, ...args] = tokenize(line);
   const entry = name ? CommandRegistry.get(name, "discord") : undefined;
   if (!entry) return undefined;
-  if (!isGroup(entry)) return { command: entry, args };
+  if (!isGroup(entry)) return { command: entry, args, code: entry.name };
 
   const command = CommandRegistry.subcommands(entry, "discord").find(
     (command) => command.name === args[0]
   );
-  return command ? { command, title: entry.title, args: args.slice(1) } : undefined;
+  return command
+    ? { command, title: entry.title, args: args.slice(1), code: `${entry.name}.${command.name}` }
+    : undefined;
 }
 
 /**
@@ -204,9 +224,9 @@ async function runComponent(
     await refuse(`The command "${action.line}" does not exist anymore`);
     return true;
   }
-  const { command, title, args } = found;
+  const { command, title, args, code } = found;
 
-  const refused = refusal(command, interaction);
+  const refused = refusal(command, interaction, code);
   if (refused) {
     await refuse(refused);
     return true;

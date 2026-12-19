@@ -9,6 +9,7 @@ import {
 } from "discord.js";
 import { config } from "../Config";
 import { Logger } from "../Logger";
+import { CommandRules } from "./Rules";
 import {
   AnyCommand,
   Group,
@@ -94,9 +95,10 @@ class CommandRegistry {
    */
   static async updateCommands(guildId: string) {
     try {
-      const body = this.list("discord").map((entry) =>
-        this.slashCommand(entry).toJSON()
-      );
+      // The commands the guild turned off are not shown
+      const body = this.list("discord")
+        .map((entry) => this.slashCommand(entry, guildId)?.toJSON())
+        .filter((command) => command !== undefined);
 
       const rest = new REST().setToken(String(config.get("token")));
       await rest.put(Routes.applicationGuildCommands(config.applicationId, guildId), {
@@ -124,13 +126,22 @@ class CommandRegistry {
       : undefined;
   }
 
-  private static slashCommand(entry: Entry) {
+  private static slashCommand(entry: Entry, guildId?: string) {
+    const enabled = (code: string) => CommandRules.find(guildId, code).enabled;
+    const commands = isGroup(entry)
+      ? this.subcommands(entry, "discord").filter((command) => enabled(`${entry.name}.${command.name}`))
+      : [];
+    if (isGroup(entry) ? commands.length === 0 : !enabled(entry.name)) return undefined;
+
     const builder = new SlashCommandBuilder()
       .setName(entry.name)
       .setDescription(entry.description);
 
+    // Discord would hide it from the roles the guild allows
+    const codes = isGroup(entry) ? commands.map((command) => `${entry.name}.${command.name}`) : [entry.name];
+    const limited = codes.some((code) => CommandRules.find(guildId, code).roles);
     const permission = this.defaultPermission(entry);
-    if (permission) {
+    if (permission && !limited) {
       builder.setDefaultMemberPermissions(PermissionFlagsBits[permission]);
     }
 
@@ -139,7 +150,7 @@ class CommandRegistry {
       return builder;
     }
 
-    for (const command of this.subcommands(entry, "discord")) {
+    for (const command of commands) {
       const sub = new SlashCommandSubcommandBuilder()
         .setName(command.name)
         .setDescription(command.description);

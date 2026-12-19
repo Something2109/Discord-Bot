@@ -1,5 +1,7 @@
 import path from "node:path";
 import { SettingStore } from "../Config";
+import { RuleStore } from "../command/Rules";
+import { sqliteRules } from "./SqliteRules";
 import { Logger } from "../Logger";
 import { GuildData } from "./GuildData";
 import { importJson } from "./JsonImport";
@@ -57,6 +59,13 @@ class Database {
         db.prepare("DELETE FROM setting WHERE name = ?").run(name);
       },
     };
+  }
+
+  /**
+   * The rules each guild sets for the commands.
+   */
+  static get commandRules(): RuleStore {
+    return sqliteRules(this.store);
   }
 
   /**

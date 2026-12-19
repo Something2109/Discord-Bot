@@ -40,6 +40,19 @@ The commands for a server (music, word ranking) run for the server chosen with t
 
 When the bot is in only one server, that server is used without choosing it.
 
+## Command permissions
+
+Discord lets a server limit only a whole slash command, like `/music`, from Server Settings > Integrations. To turn off or limit one subcommand, each server sets its own rules with the `permission` commands. They need Administrator on Discord, and run for the chosen server on the console and web panel.
+
+Each command has a code: `music.skip`, a whole group `music.*`, or every command `*`. The closest code wins, so `music.*` can be off while `music.list` is on.
+
+- `permission list`: every code and what applies to it in this server.
+- `permission disable <code>`, `permission enable <code>`: a command turned off is hidden from the slash commands of the server, and its old buttons are refused.
+- `permission roles <code> <roles>`: like `permission roles mc-server.cmd @Mod, @Admin`. Only these roles (and the administrators) can run it, in place of its usual permission. `everyone` goes back to the usual permission.
+- `permission reset <code>`: remove the rule of the code.
+
+The `permission` commands themselves cannot be turned off or limited, so nobody is locked out.
+
 ## Settings
 
 `.env` gives the settings. The Minecraft ones can also be changed while the bot runs, from the console or the web panel, and are kept in the database over the `.env` value:

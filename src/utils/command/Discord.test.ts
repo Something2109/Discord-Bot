@@ -6,6 +6,7 @@ import { PermissionFlagsBits, PermissionsBitField } from "discord.js";
 import { encodeId } from "./Components";
 import { runComponent, render } from "./Discord";
 import { CommandRegistry } from "./Registry";
+import { CommandRule, CommandRules } from "./Rules";
 
 describe("Discord render", () => {
   it("sends a string as a plain message outside a group", () => {
@@ -125,7 +126,10 @@ describe("runComponent", () => {
   /**
    * A fake button or menu interaction recording what the bot answers.
    */
-  function click(customId: string, options: { value?: string; permissions?: bigint; guildId?: string | null } = {}) {
+  function click(
+    customId: string,
+    options: { value?: string; permissions?: bigint; guildId?: string | null; roles?: string[] } = {}
+  ) {
     const log: { type: string; message: any }[] = [];
     const guildId = options.guildId === undefined ? "g1" : options.guildId;
     const interaction = {
@@ -137,6 +141,7 @@ describe("runComponent", () => {
       deferred: false,
       replied: false,
       memberPermissions: new PermissionsBitField(options.permissions ?? 0n),
+      member: { roles: options.roles ?? [] },
       inGuild: () => guildId !== null,
       isStringSelectMenu: () => options.value !== undefined,
       reply: async (message: any) => log.push({ type: "reply", message }),
@@ -212,6 +217,27 @@ describe("runComponent", () => {
     const { interaction } = click(encodeId(0, "panel voice true"));
     await runComponent(interaction);
     assert.deepEqual(sentMessages, [{ id: "message-1" }]);
+  });
+
+  it("follows the rules of the guild: turned off, or limited to roles", async () => {
+    let rules: CommandRule[] = [{ code: "panel.add", enabled: false }];
+    CommandRules.store = { list: () => rules, change() {}, delete() {} };
+    try {
+      const answer = async (line: string, options: Parameters<typeof click>[1] = {}) => {
+        const { interaction, log } = click(encodeId(0, line), options);
+        await runComponent(interaction);
+        return log[0].type === "reply" ? log[0].message.content : log[1].message.embeds[0].description;
+      };
+      assert.match(await answer("panel add 1"), /panel.add is turned off in this server/);
+
+      // The roles replace the ManageGuild permission of the command
+      rules = [{ code: "panel.*", roles: ["dj"] }];
+      assert.equal(await answer("panel admin", { roles: ["dj"] }), "Admin done");
+      assert.match(await answer("panel admin", { permissions: PermissionFlagsBits.ManageGuild }), /needs one of the roles <@&dj>/);
+      assert.equal(await answer("panel admin", { permissions: PermissionFlagsBits.Administrator }), "Admin done");
+    } finally {
+      CommandRules.store = undefined;
+    }
   });
 
   it("leaves the components made by something else", async () => {

@@ -56,6 +56,15 @@ class SqliteStore {
         PRIMARY KEY (guild_id, folder)
       );
 
+      -- What each guild turns off or limits to roles, by command code
+      CREATE TABLE IF NOT EXISTS command_rule (
+        guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        enabled INTEGER,
+        roles TEXT,
+        PRIMARY KEY (guild_id, code)
+      );
+
       -- The settings changed by "config set", over the .env values
       CREATE TABLE IF NOT EXISTS setting (
         name TEXT PRIMARY KEY,

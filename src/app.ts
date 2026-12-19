@@ -2,6 +2,7 @@ require("dotenv").config();
 import path from "node:path";
 import { GatewayIntentBits } from "discord.js";
 import { CommandRegistry } from "./utils/command/Registry";
+import { CommandRules } from "./utils/command/Rules";
 import { Database } from "./utils/database/Database";
 import ConsoleLineInterface from "./utils/logging/Console";
 import { CustomClient } from "./utils/Client";
@@ -35,6 +36,7 @@ if (settings.errors.length > 0) {
 }
 settings.warnings.forEach((warning) => processLogger.warn(warning));
 config.store = Database.settings;
+CommandRules.store = Database.commandRules;
 
 CommandRegistry.use(path.join(__dirname, "commands"));
 

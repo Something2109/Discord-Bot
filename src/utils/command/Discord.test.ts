@@ -221,7 +221,7 @@ describe("runComponent", () => {
 
   it("follows the rules of the guild: turned off, or limited to roles", async () => {
     let rules: CommandRule[] = [{ code: "panel.add", enabled: false }];
-    CommandRules.store = { list: () => rules, change() {}, delete() {} };
+    CommandRules.store = { list: () => rules, change() {}, delete() {}, byCode: () => [], removeExcept: () => [] };
     try {
       const answer = async (line: string, options: Parameters<typeof click>[1] = {}) => {
         const { interaction, log } = click(encodeId(0, line), options);

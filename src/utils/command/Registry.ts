@@ -31,6 +31,8 @@ type Entry = AnyCommand | Group;
  */
 class CommandRegistry {
   private static entries?: Map<string, Entry>;
+  /** False if a folder or a command could not be loaded. */
+  private static complete = true;
   private static readonly logger = new Logger("CML");
   private static readonly folders = new Set([path.join(__dirname, "default")]);
 
@@ -48,9 +50,13 @@ class CommandRegistry {
     this.logger.log("Loading commands");
 
     const entries = new Map<string, Entry>();
+    this.complete = true;
     this.folders.forEach((folder) => {
       if (fs.existsSync(folder)) this.load(folder, entries);
-      else this.logger.warn(`The command folder ${folder} does not exist`);
+      else {
+        this.complete = false;
+        this.logger.warn(`The command folder ${folder} does not exist`);
+      }
     });
     this.entries = entries;
   }
@@ -75,6 +81,30 @@ class CommandRegistry {
     return [...this.all.values()].filter((entry) =>
       this.available(entry, surface)
     );
+  }
+
+  /**
+   * The codes of the Discord commands, the rules of the guilds are set for:
+   * "*", "music.*", "music.skip"...
+   */
+  static codes(): string[] {
+    const codes = ["*"];
+    for (const entry of this.list("discord")) {
+      if (!isGroup(entry)) codes.push(entry.name);
+      else {
+        codes.push(`${entry.name}.*`);
+        for (const command of this.subcommands(entry, "discord")) {
+          codes.push(`${entry.name}.${command.name}`);
+        }
+      }
+    }
+    return codes;
+  }
+
+  /** True if every folder and command was loaded. */
+  static get loadedAll() {
+    if (!this.entries) this.initiate();
+    return this.complete;
   }
 
   /**
@@ -242,6 +272,7 @@ class CommandRegistry {
     const command = require(file).default;
 
     if (!command?.name || typeof command.run !== "function") {
+      this.complete = false;
       this.logger.warn(`No command exported by default in ${file}`);
       return undefined;
     }

@@ -3,7 +3,6 @@ import {
   Choice,
   Context,
   defineGroup,
-  isGroup,
 } from "../../utils/command/Command";
 import { CommandRegistry } from "../../utils/command/Registry";
 import { CommandRules } from "../../utils/command/Rules";
@@ -15,18 +14,7 @@ export default defineGroup({
 
 /** Every code a rule can be set for: "*", "music.*", "music.skip"... */
 export function allCodes(): string[] {
-  const codes = ["*"];
-  for (const entry of CommandRegistry.list("discord")) {
-    if (CommandRules.isProtected(entry.name)) continue;
-    if (!isGroup(entry)) codes.push(entry.name);
-    else {
-      codes.push(`${entry.name}.*`);
-      for (const command of CommandRegistry.subcommands(entry, "discord")) {
-        codes.push(`${entry.name}.${command.name}`);
-      }
-    }
-  }
-  return codes;
+  return CommandRegistry.codes().filter((code) => !CommandRules.isProtected(code));
 }
 
 export function suggestCodes({ typed }: AutocompleteQuery): Choice[] {
@@ -52,8 +40,8 @@ export function rulesFor(code: string) {
 }
 
 /** The roles as mentions on Discord, by name elsewhere. */
-export function showRoles(context: Context, roles: string[]) {
-  const guild = context.client.guilds.cache.get(context.guildId ?? "");
+export function showRoles(context: Context, roles: string[], guildId = context.guildId) {
+  const guild = context.client.guilds.cache.get(guildId ?? "");
   return roles
     .map((id) =>
       context.source === "discord" ? `<@&${id}>` : `@${guild?.roles.cache.get(id)?.name ?? id}`

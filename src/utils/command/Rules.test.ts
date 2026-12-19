@@ -42,4 +42,25 @@ describe("sqliteRules", () => {
     assert.deepEqual(rules.list("g1"), []);
     assert.deepEqual(rules.list("g2"), []);
   });
+
+  it("finds the guilds of a code, and removes the codes that are gone", () => {
+    const store = new SqliteStore(":memory:");
+    store.addGuild("g1");
+    store.addGuild("g2");
+    const rules = sqliteRules(store);
+    rules.change("g2", "music.skip", { enabled: false });
+    rules.change("g1", "music.skip", { roles: ["dj"] });
+    rules.change("g1", "old.command", { enabled: false });
+
+    assert.deepEqual(rules.byCode("music.skip"), [
+      { guildId: "g1", code: "music.skip", enabled: undefined, roles: ["dj"] },
+      { guildId: "g2", code: "music.skip", enabled: false, roles: undefined },
+    ]);
+
+    assert.deepEqual(rules.removeExcept(["*", "music.*", "music.skip"]), [
+      { guildId: "g1", code: "old.command" },
+    ]);
+    assert.deepEqual(rules.list("g1").map((rule) => rule.code), ["music.skip"]);
+    assert.deepEqual(rules.removeExcept(["music.skip"]), []);
+  });
 });

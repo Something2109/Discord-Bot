@@ -40,6 +40,13 @@ CommandRules.store = Database.commandRules;
 
 CommandRegistry.use(path.join(__dirname, "commands"));
 
+// The rules of the commands removed since the last start, kept if some
+// commands could not be loaded
+const stale = CommandRegistry.loadedAll ? CommandRules.store.removeExcept(CommandRegistry.codes()) : [];
+for (const rule of stale) {
+  processLogger.log(`Removed the rule of ${rule.code} in the guild ${rule.guildId}, the command is gone`);
+}
+
 // Create a new client instance
 const client = new CustomClient({
   intents: [

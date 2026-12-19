@@ -50,8 +50,11 @@ Each command has a code: `music.skip`, a whole group `music.*`, or every command
 - `permission disable <code>`, `permission enable <code>`: a command turned off is hidden from the slash commands of the server, and its old buttons are refused.
 - `permission roles <code> <roles>`: like `permission roles mc-server.cmd @Mod, @Admin`. Only these roles (and the administrators) can run it, in place of its usual permission. `everyone` goes back to the usual permission.
 - `permission reset <code>`: remove the rule of the code.
+- `permission where <code>`: console and web panel only, the servers that set a rule for the code.
 
 The `permission` commands themselves cannot be turned off or limited, so nobody is locked out.
+
+When the bot starts, it removes the rules of the commands that do not exist anymore, unless some commands could not be loaded.
 
 ## Settings
 

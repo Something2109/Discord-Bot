@@ -16,6 +16,13 @@ interface RuleStore {
   list(guildId: string): CommandRule[];
   change(guildId: string, code: string, change: RuleChange): void;
   delete(guildId: string, code: string): void;
+  /** The rules of every guild for the code. */
+  byCode(code: string): (CommandRule & { guildId: string })[];
+  /**
+   * Remove the rules of the codes not given, like a deleted command.
+   * @returns The rules removed.
+   */
+  removeExcept(codes: string[]): { guildId: string; code: string }[];
 }
 
 /** The group managing the rules, never turned off so nobody is locked out. */

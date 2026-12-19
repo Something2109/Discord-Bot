@@ -1,7 +1,7 @@
 import { CommandRule, RuleStore } from "../command/Rules";
 import { SqliteStore } from "./Store";
 
-type Row = { code: string; enabled: number | null; roles: string | null };
+type Row = { guild_id?: string; code: string; enabled: number | null; roles: string | null };
 
 function rule(row: Row): CommandRule {
   return {
@@ -35,6 +35,18 @@ function sqliteRules({ db }: SqliteStore): RuleStore {
     },
     delete(guildId, code) {
       db.prepare("DELETE FROM command_rule WHERE guild_id = ? AND code = ?").run(guildId, code);
+    },
+    byCode(code) {
+      const rows = db.prepare("SELECT guild_id, code, enabled, roles FROM command_rule WHERE code = ? ORDER BY guild_id").all(code);
+      return (rows as Row[]).map((row) => ({ guildId: row.guild_id!, ...rule(row) }));
+    },
+    removeExcept(codes) {
+      const kept = JSON.stringify(codes);
+      const removed = db
+        .prepare("SELECT guild_id, code FROM command_rule WHERE code NOT IN (SELECT value FROM json_each(?))")
+        .all(kept) as { guild_id: string; code: string }[];
+      db.prepare("DELETE FROM command_rule WHERE code NOT IN (SELECT value FROM json_each(?))").run(kept);
+      return removed.map((row) => ({ guildId: row.guild_id, code: row.code }));
     },
   };
 }

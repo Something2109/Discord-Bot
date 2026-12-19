@@ -1,5 +1,5 @@
 import { defineCommand } from "../../utils/command/Command";
-import { joinVoice, player, songs } from "./_group";
+import { joinVoice, panel, player } from "./_group";
 
 export default defineCommand({
   name: "loop",
@@ -8,7 +8,9 @@ export default defineCommand({
   before: joinVoice,
   run(context) {
     const looped = player(context).loop();
-    if (looped.length === 0) return "Starts looping.";
-    return songs(looped.length > 1 ? "Loop the songs:" : "Loop a song:", looped);
+    return panel(
+      player(context),
+      looped.length > 0 ? `Looping ${looped[0].title}` : "Starts looping"
+    );
   },
 });

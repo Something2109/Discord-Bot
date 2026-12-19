@@ -5,7 +5,7 @@ import {
   Result,
   defineGroup,
 } from "../../utils/command/Command";
-import { AudioInfo } from "../../utils/music/Player";
+import { AudioInfo, Player } from "../../utils/music/Player";
 import { MusicManager } from "../../utils/music/MusicManager";
 
 export default defineGroup({
@@ -37,6 +37,86 @@ export async function joinVoice(context: GuildContext): Promise<Result | void> {
     return "You need to join a voice channel to play the music";
   }
   music.connection.subcribe = music.player.player;
+}
+
+/** Songs shown on a page of the queue. */
+export const PAGE_SIZE = 10;
+
+/**
+ * The control panel of the player: the song playing, the next ones,
+ * and buttons to pause, skip, stop, loop and see the queue.
+ * @param description What the command did, shown on top.
+ */
+export function panel(player: Player, description: string): Reply {
+  const current = player.current;
+  const queue = player.list;
+  const next = queue
+    .slice(0, 3)
+    .map((info, index) => `${index + 1}. ${info.title}`)
+    .join("\n");
+
+  return {
+    description,
+    fields: [
+      {
+        name: player.isPaused ? "Paused" : "Now playing",
+        value: current ? `${current.title}\n${current.url}` : "Nothing",
+      },
+      {
+        name: `Next (${queue.length} in the queue)`,
+        value: next || "The queue is empty",
+      },
+      { name: "Loop", value: player.isLooping ? "On" : "Off" },
+    ],
+    buttons: [
+      player.isPaused
+        ? { label: "▶ Resume", command: "music unpause", style: "success" }
+        : { label: "⏸ Pause", command: "music pause", disabled: !current },
+      { label: "⏭ Skip", command: "music skip", disabled: !current },
+      { label: "⏹ Stop", command: "music stop", style: "danger", disabled: !current },
+      player.isLooping
+        ? { label: "🔁 Loop on", command: "music unloop", style: "primary" }
+        : { label: "🔁 Loop off", command: "music loop" },
+      { label: "📃 Queue", command: "music list" },
+    ],
+  };
+}
+
+/**
+ * A page of the queue, with buttons to turn the pages
+ * and a menu to remove a song of the page.
+ * @param page The page, from 1, kept inside the pages.
+ */
+export function queuePage(player: Player, page = 1): Reply {
+  const queue = player.list;
+  const pages = Math.max(1, Math.ceil(queue.length / PAGE_SIZE));
+  page = Math.min(Math.max(1, Math.floor(page)), pages);
+  const start = (page - 1) * PAGE_SIZE;
+  const shown = queue.slice(start, start + PAGE_SIZE);
+
+  return {
+    description:
+      queue.length > 0
+        ? `Queue, page ${page} of ${pages}:`
+        : "The queue is empty",
+    fields: shown.map((info, index) => ({
+      name: `${start + index + 1}. ${info.title}`,
+      value: info.url,
+    })),
+    buttons: [
+      { label: "◀", command: `music list ${page - 1}`, disabled: page <= 1 },
+      { label: "▶", command: `music list ${page + 1}`, disabled: page >= pages },
+      { label: "🎛 Panel", command: "music panel" },
+    ],
+    select: {
+      placeholder: "Remove a song",
+      command: "music remove",
+      choices: shown.map((info, index) => ({
+        name: `${start + index + 1}. ${info.title}`,
+        value: String(start + index + 1),
+      })),
+    },
+  };
 }
 
 /**

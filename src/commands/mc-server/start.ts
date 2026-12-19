@@ -1,7 +1,7 @@
 import { Context, defineCommand } from "../../utils/command/Command";
 import { ServerStatus } from "../../utils/mc-server/Server";
 import { World } from "../../utils/mc-server/world/WorldService";
-import { checkGuild, playersReply, server, worlds } from "./_group";
+import { checkGuild, server, serverPanel, worlds } from "./_group";
 
 type Options = { world?: string };
 
@@ -39,12 +39,15 @@ export default defineCommand<Options>({
   ],
   before: checkGuild,
   async run(context) {
+    // Every answer is the panel, so a button press keeps its buttons
+    const reply = (description: string) => serverPanel(description, context);
+
     let status = await server.status();
     if (status === ServerStatus.Offline) {
       const world: World | string = chooseWorld(context);
-      if (typeof world === "string") return world;
+      if (typeof world === "string") return reply(world);
       if (world.status === "missing")
-        return `The folder of the world ${world.name} is missing`;
+        return reply(`The folder of the world ${world.name} is missing`);
 
       server.world = world.folder;
       status = await server.start();
@@ -52,13 +55,13 @@ export default defineCommand<Options>({
 
     switch (status) {
       case ServerStatus.Online:
-        return playersReply("Server has already started");
+        return reply("Server has already started");
       case ServerStatus.Offline:
-        return playersReply("Failed to start server");
+        return reply("Failed to start server");
       case ServerStatus.Starting:
-        return playersReply("Server is starting");
+        return reply("Server is starting");
       case ServerStatus.Stopping:
-        return "Server is stopping, start it again once it has stopped";
+        return reply("Server is stopping, start it again once it has stopped");
     }
   },
 });

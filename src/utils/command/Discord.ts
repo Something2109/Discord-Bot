@@ -3,6 +3,7 @@ import {
   BaseMessageOptions,
   ButtonInteraction,
   ChatInputCommandInteraction,
+  Message,
   MessageComponentInteraction,
   MessageFlags,
   PermissionFlagsBits,
@@ -57,16 +58,25 @@ function refusal(
   }
 }
 
+type Runnable = AnyCommand & {
+  before?: (context: Context) => Promise<Result | void>;
+  run: (context: Context) => Promise<Result> | Result;
+};
+
 /**
  * Run the command: its check first, then the command itself.
  */
 async function execute(command: AnyCommand, context: Context): Promise<Result> {
   // The guild is checked before for the guild commands
-  const run = command as AnyCommand & {
-    before?: (context: Context) => Promise<Result | void>;
-    run: (context: Context) => Promise<Result> | Result;
-  };
+  const run = command as Runnable;
   return (await run.before?.(context)) ?? (await run.run(context));
+}
+
+/**
+ * Give the sent message to the reply that asked for it.
+ */
+function sent(result: Result, message: Message) {
+  if (typeof result !== "string") result.onSent?.(message);
 }
 
 /**
@@ -138,7 +148,7 @@ async function runDiscordCommand(interaction: ChatInputCommandInteraction) {
     interaction,
   });
 
-  await interaction.editReply(render(result, title));
+  sent(result, await interaction.editReply(render(result, title)));
   return true;
 }
 
@@ -208,24 +218,40 @@ async function runComponent(
     return true;
   }
 
-  if (action.newMessage) await interaction.deferReply();
-  else await interaction.deferUpdate();
-
-  const result = await execute(command, {
+  const context: Context = {
     source: "discord",
     client: interaction.client,
     options,
     guildId: interaction.guildId ?? undefined,
     interaction,
-  });
+  };
 
+  // A check refusing, like a user out of the voice channel, is told to the
+  // user who clicked, instead of replacing the message of everyone
+  const run = command as Runnable;
+  const checked = await run.before?.(context);
+  if (checked) {
+    const message = render(checked, title);
+    await interaction.reply({
+      content: message.content,
+      embeds: message.embeds,
+      flags: MessageFlags.Ephemeral,
+    });
+    return true;
+  }
+
+  if (action.newMessage) await interaction.deferReply();
+  else await interaction.deferUpdate();
+
+  const result = await run.run(context);
   const message = render(result, title);
-  await interaction.editReply({
+  const edited = await interaction.editReply({
     // Clear what the new message does not have
     content: message.content ?? null,
     embeds: message.embeds ?? [],
     components: message.components ?? [],
   });
+  sent(result, edited);
   return true;
 }
 

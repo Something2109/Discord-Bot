@@ -1,6 +1,6 @@
 import { defineCommand } from "../../utils/command/Command";
 import { ServerStatus } from "../../utils/mc-server/Server";
-import { checkGuild, server, serverReply } from "./_group";
+import { checkGuild, server, serverPanel } from "./_group";
 
 const messages = {
   [ServerStatus.Online]: "Failed to stop server",
@@ -13,5 +13,5 @@ export default defineCommand({
   name: "stop",
   description: "Stop the minecraft server",
   before: checkGuild,
-  run: async () => serverReply(messages[await server.stop()]),
+  run: async (context) => serverPanel(messages[await server.stop()], context),
 });

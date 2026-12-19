@@ -66,6 +66,7 @@ describe("Discord render with components", () => {
 describe("runComponent", () => {
   let folder: string;
   const calls: { options: unknown; guildId?: string; source: string }[] = [];
+  const sentMessages: unknown[] = [];
 
   before(() => {
     // A small group of commands, instead of the real ones of the bot
@@ -97,6 +98,15 @@ describe("runComponent", () => {
       };`
     );
     fs.writeFileSync(
+      path.join(group, "voice.js"),
+      `exports.default = {
+        name: "voice", description: "Needs voice",
+        before: async (context) => context.options.ok ? undefined : "Join a voice channel first",
+        options: [{ name: "ok", description: "", type: "boolean" }],
+        run: () => ({ description: "Played", onSent: (message) => globalThis.__sentMessages.push(message) }),
+      };`
+    );
+    fs.writeFileSync(
       path.join(group, "admin.js"),
       `exports.default = {
         name: "admin", description: "Admin", permission: "ManageGuild", guild: true,
@@ -104,6 +114,7 @@ describe("runComponent", () => {
       };`
     );
     (globalThis as any).__componentCalls = calls;
+    (globalThis as any).__sentMessages = sentMessages;
     CommandRegistry.use(folder);
     CommandRegistry.initiate();
   });
@@ -131,7 +142,10 @@ describe("runComponent", () => {
       reply: async (message: any) => log.push({ type: "reply", message }),
       deferUpdate: async () => log.push({ type: "deferUpdate", message: undefined }),
       deferReply: async () => log.push({ type: "deferReply", message: undefined }),
-      editReply: async (message: any) => log.push({ type: "editReply", message }),
+      editReply: async (message: any) => {
+        log.push({ type: "editReply", message });
+        return { id: "message-1" };
+      },
     };
     return { interaction: interaction as never, log };
   }
@@ -183,6 +197,21 @@ describe("runComponent", () => {
     });
     await runComponent(interaction);
     assert.equal(log[1].message.embeds[0].description, "Admin done");
+  });
+
+  it("tells a refusing check only to the user who clicked", async () => {
+    const { interaction, log } = click(encodeId(0, "panel voice"));
+    await runComponent(interaction);
+    assert.deepEqual(log.map((entry) => entry.type), ["reply"]);
+    assert.equal(log[0].message.flags, 64);
+    assert.equal(log[0].message.embeds[0].description, "Join a voice channel first");
+  });
+
+  it("gives the edited message to the reply asking for it", async () => {
+    sentMessages.length = 0;
+    const { interaction } = click(encodeId(0, "panel voice true"));
+    await runComponent(interaction);
+    assert.deepEqual(sentMessages, [{ id: "message-1" }]);
   });
 
   it("leaves the components made by something else", async () => {

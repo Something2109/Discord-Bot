@@ -41,6 +41,8 @@ class Server {
   private killTimer?: NodeJS.Timeout;
   private updateSender?: Updater;
   private exited?: Promise<void>;
+  /** Called after each update of the server, like to refresh a panel. */
+  public onChange?: () => void;
   private resolveExit?: () => void;
 
   constructor(
@@ -320,6 +322,7 @@ class Server {
 
   private notify(description: string) {
     this.updateSender?.send({ description });
+    this.onChange?.();
   }
 
   /**

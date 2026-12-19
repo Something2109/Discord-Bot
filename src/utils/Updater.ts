@@ -6,6 +6,8 @@ import {
   TextBasedChannel,
 } from "discord.js";
 import { Logger } from "./Logger";
+import { Button } from "./command/Command";
+import { buildRows } from "./command/Components";
 
 const MaxFieldNumber = 25;
 interface MessageAPI {
@@ -15,6 +17,8 @@ interface MessageAPI {
   field?: Array<APIEmbedField>;
   /** The rows of buttons and menus under the message. */
   components?: BaseMessageOptions["components"];
+  /** Buttons running commands, turned into rows. */
+  buttons?: Button[];
 }
 
 /**
@@ -64,7 +68,11 @@ class Updater {
     };
     return {
       embeds: [embed],
-      components: message.components ?? [],
+      components:
+        message.components ??
+        (message.buttons
+          ? buildRows({ description: "", buttons: message.buttons })
+          : []),
     };
   }
 

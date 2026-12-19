@@ -1,6 +1,7 @@
 import {
   ChatInputCommandInteraction,
   Client,
+  Message,
   MessageComponentInteraction,
   PermissionFlagsBits,
 } from "discord.js";
@@ -92,6 +93,11 @@ interface Reply {
   buttons?: Button[];
   /** A menu under the message, shown as a command and its choices on the CLI. */
   select?: SelectMenu;
+  /**
+   * Called with the Discord message once sent, to edit it later,
+   * like a panel kept up to date.
+   */
+  onSent?: (message: Message) => void;
 }
 
 type Result = string | Reply;

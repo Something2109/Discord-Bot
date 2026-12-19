@@ -1,5 +1,5 @@
 import { defineCommand } from "../../utils/command/Command";
-import { joinVoice, player } from "./_group";
+import { joinVoice, panel, player } from "./_group";
 
 export default defineCommand({
   name: "stop",
@@ -8,6 +8,6 @@ export default defineCommand({
   before: joinVoice,
   run(context) {
     player(context).stop();
-    return "Music stopped";
+    return panel(player(context), "Music stopped");
   },
 });

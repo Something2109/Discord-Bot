@@ -1,10 +1,13 @@
-import { SendableChannels } from "discord.js";
+import { Message, SendableChannels } from "discord.js";
 import {
   Context,
   Reply,
   Result,
   defineGroup,
 } from "../../utils/command/Command";
+import { render } from "../../utils/command/Discord";
+import { Logger } from "../../utils/Logger";
+import { buildServerPanel } from "./_panel";
 import { ServerStatus } from "../../utils/mc-server/Server";
 import {
   server,
@@ -12,9 +15,11 @@ import {
   worlds,
 } from "../../utils/mc-server/instance";
 
+const TITLE = "Minecraft Server";
+
 export default defineGroup({
   description: "Control the Minecraft server",
-  title: "Minecraft Server",
+  title: TITLE,
 });
 
 export { server, worlds };
@@ -38,31 +43,60 @@ export async function checkGuild(context: Context): Promise<Result | void> {
   serverUpdater.channel = interaction.channel as SendableChannels;
 }
 
-/**
- * A reply with the world and the address of the server.
- */
-export async function serverReply(description: string): Promise<Reply> {
-  const world = worlds.get(server.world);
-  const host = server.address ?? "No address set, ask the bot owner";
+/** Where a panel is shown: the guild decides the worlds offered. */
+type PanelScope = Pick<Context, "source" | "guildId">;
 
-  return {
-    description,
-    fields: [
-      { name: "World", value: world?.name ?? "No world is available now" },
-      { name: "Address", value: host },
-    ],
-  };
+/**
+ * The panel of the server, with the buttons that fit its status.
+ * On Discord, the last panel sent is kept up to date by the server updates.
+ * @param description What the command did, shown on top.
+ */
+export async function serverPanel(
+  description: string,
+  scope: PanelScope
+): Promise<Reply> {
+  // The worlds this guild can start, all of them from the console
+  const guildScope =
+    scope.source === "discord" ? scope.guildId ?? "" : undefined;
+
+  const panel = buildServerPanel(description, {
+    status: await server.status(),
+    world: worlds.get(server.world)?.name,
+    address: server.address,
+    players: server.playerList,
+    worlds: worlds
+      .list(guildScope)
+      .filter((item) => item.status !== "missing")
+      .map((item) => ({ name: item.name, value: item.folder })),
+  });
+  return { ...panel, onSent: (message) => trackPanel(message, scope) };
+}
+
+const logger = new Logger("MCP");
+let tracked: { message: Message; scope: PanelScope } | undefined;
+
+/**
+ * Keep the panel message to edit it on the server updates.
+ * Only the last panel is kept up to date.
+ */
+function trackPanel(message: Message, scope: PanelScope) {
+  tracked = { message, scope };
 }
 
 /**
- * A reply with the players in the server.
+ * Show the new state of the server in the last panel.
  */
-export function playersReply(description: string): Reply {
-  return {
-    description,
-    fields: server.playerList.map((player) => ({
-      name: player.name,
-      value: `Time joined: ${player.time.toLocaleString()}`,
-    })),
-  };
+async function refreshPanel() {
+  const panel = tracked;
+  if (!panel) return;
+  try {
+    const reply = await serverPanel("Updated with the server", panel.scope);
+    await panel.message.edit(render(reply, TITLE));
+  } catch (error) {
+    // Deleted, or the bot lost access to it: stop updating it
+    logger.error(error, "Cannot update the server panel");
+    if (tracked === panel) tracked = undefined;
+  }
 }
+
+server.onChange = () => void refreshPanel();

@@ -1,16 +1,13 @@
 import { defineCommand } from "../../utils/command/Command";
-import { joinVoice, player, songs } from "./_group";
+import { player, queuePage } from "./_group";
 
-export default defineCommand({
+export default defineCommand<{ page?: number }>({
   name: "list",
   description: "List the songs in the player queue",
+  options: [
+    { name: "page", description: "The page of the queue", type: "integer" },
+  ],
   guild: true,
-  before: joinVoice,
-  run(context) {
-    const queue = player(context).list;
-    return songs(
-      queue.length > 0 ? "List of songs in the queue:" : "Empty queue",
-      queue
-    );
-  },
+  // Seeing the queue does not need the voice channel
+  run: (context) => queuePage(player(context), context.options.page ?? 1),
 });

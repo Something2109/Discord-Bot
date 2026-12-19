@@ -1,5 +1,5 @@
 import { defineCommand } from "../../utils/command/Command";
-import { joinVoice, player, songs } from "./_group";
+import { PAGE_SIZE, player, queuePage } from "./_group";
 
 export default defineCommand<{ position: number; number?: number }>({
   name: "remove",
@@ -18,12 +18,16 @@ export default defineCommand<{ position: number; number?: number }>({
     },
   ],
   guild: true,
-  before: joinVoice,
   run(context) {
     const { position, number } = context.options;
     const removed = player(context).remove(position, number ?? null);
 
-    if (removed.length === 0) return "Failed to remove song from the queue";
-    return songs(removed.length > 1 ? "Remove songs:" : "Remove a song:", removed);
+    // Stay on the page of the removed song
+    const page = queuePage(player(context), Math.ceil(position / PAGE_SIZE));
+    if (removed.length === 0) {
+      return { ...page, description: "Failed to remove song from the queue" };
+    }
+    const names = removed.map((info) => info.title).join(", ");
+    return { ...page, description: `Removed ${names}. ${page.description}` };
   },
 });

@@ -80,12 +80,25 @@ class Player extends AudioPlayer {
 
   /**
    * Function executed when the player changes to playing state.
+   * @param oldState The state before, to skip a song resumed after a pause.
    */
-  private onPlaying() {
+  private onPlaying(oldState: State) {
+    if (
+      oldState.status === Status.Paused ||
+      oldState.status === Status.AutoPaused
+    ) {
+      return;
+    }
     const message = `Playing ${this.playing?.title}`;
     this.updateSender?.send({
       description: message,
       url: this.playing?.url,
+      buttons: [
+        { label: "⏸ Pause", command: "music pause" },
+        { label: "⏭ Skip", command: "music skip" },
+        { label: "⏹ Stop", command: "music stop", style: "danger" },
+        { label: "🎛 Panel", command: "music panel" },
+      ],
     });
     this.logger.log(message);
   }
@@ -182,6 +195,24 @@ class Player extends AudioPlayer {
 
     this.logger.log(`Stopped the player`);
     return super.stop(true);
+  }
+
+  /**
+   * The song playing, if any.
+   */
+  public get current(): AudioInfo | undefined {
+    return this.playing;
+  }
+
+  public get isLooping() {
+    return this.looping;
+  }
+
+  public get isPaused() {
+    return (
+      this.state.status === Status.Paused ||
+      this.state.status === Status.AutoPaused
+    );
   }
 
   /**

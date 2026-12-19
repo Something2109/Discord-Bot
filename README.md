@@ -2,8 +2,8 @@
 
 ## Features
 
-- Playing music from the Youtube url with the `/music` commands.
-- Controlling the minecraft server throught the `/mc-server` commands.
+- Playing music from the Youtube url with the `/music` commands. `/music panel` shows the song playing with buttons to pause, skip, stop and loop, and `/music list` the queue with pages and a menu to remove a song.
+- Controlling the minecraft server throught the `/mc-server` commands. `/mc-server status` shows a panel with buttons to start, stop and choose the world, kept up to date as the server starts, stops and players join or leave.
 
 ## Install
 

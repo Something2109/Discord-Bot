@@ -1,18 +1,9 @@
 import { defineCommand } from "../../utils/command/Command";
-import { ServerStatus } from "../../utils/mc-server/Server";
-import { checkGuild, server, serverReply } from "./_group";
-
-const messages = {
-  [ServerStatus.Online]: "Server is running",
-  [ServerStatus.Offline]: "Server is not running",
-  [ServerStatus.Starting]: "Server is starting",
-  [ServerStatus.Stopping]: "Server is stopping",
-};
+import { checkGuild, serverPanel } from "./_group";
 
 export default defineCommand({
   name: "status",
-  description: "Show the status of the minecraft server",
+  description: "Show the status of the minecraft server, with buttons to control it",
   before: checkGuild,
-  run: async () =>
-    serverReply(messages[await server.status()]),
+  run: (context) => serverPanel("Minecraft server", context),
 });

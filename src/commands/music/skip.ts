@@ -1,5 +1,5 @@
 import { defineCommand } from "../../utils/command/Command";
-import { joinVoice, player, songs } from "./_group";
+import { joinVoice, panel, player } from "./_group";
 
 export default defineCommand<{ number?: number }>({
   name: "skip",
@@ -16,7 +16,8 @@ export default defineCommand<{ number?: number }>({
   run(context) {
     const skipped = player(context).skip(context.options.number ?? null);
 
-    if (skipped.length === 0) return "There's no song playing";
-    return songs(skipped.length > 1 ? "Skip the songs:" : "Skip a song:", skipped);
+    if (skipped.length === 0) return panel(player(context), "There's no song playing");
+    const names = skipped.map((info) => info.title).join(", ");
+    return panel(player(context), `Skipped ${names}`);
   },
 });

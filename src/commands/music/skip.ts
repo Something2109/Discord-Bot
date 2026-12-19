@@ -2,6 +2,7 @@ import {
   CliMusicController,
   DiscordMusicController,
   MusicSubcommand,
+  GuildOption,
 } from "./template";
 import { InteractionType } from "../../utils/controller/Discord";
 import { AudioInfo } from "../../utils/music/Player";
@@ -22,8 +23,8 @@ class Executor extends MusicSubcommand<Options> {
     super("skip", "Skip to the next songs in the queue");
   }
 
-  async execute({ number }: Options) {
-    const result = this.player.skip(Number(number));
+  async execute({ number, guildId }: Options & GuildOption) {
+    const result = this.player(guildId).skip(Number(number));
 
     if (result.length > 0) return result;
 
@@ -42,7 +43,9 @@ class DiscordController extends DiscordMusicController<Options> {
       .setDescription("The number of the song to skip"),
   ];
 
-  async extractOptions(interaction: InteractionType): Promise<Options> {
+  protected async extractMusicOptions(
+    interaction: InteractionType
+  ): Promise<Options> {
     if (interaction instanceof ChatInputCommandInteraction) {
       return {
         number: interaction.options.getNumber("number"),
@@ -74,7 +77,7 @@ class CliController extends CliMusicController<Options> {
     super(executor);
   }
 
-  async extractOptions([number]: string[]): Promise<Options> {
+  protected async extractMusicOptions([number]: string[]): Promise<Options> {
     return { number: number ? Number(number) : null };
   }
 

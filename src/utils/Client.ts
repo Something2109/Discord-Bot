@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { Database } from "./database/Database";
 import { Logger } from "./Logger";
-import { Connection, DefaultConnection } from "./music/Connection";
 const rootPath = path.dirname(path.dirname(__filename));
 
 /**
@@ -14,12 +13,10 @@ const rootPath = path.dirname(path.dirname(__filename));
  */
 class CustomClient extends Client {
   public readonly logger: Logger;
-  public readonly connection: Connection;
 
   constructor(options: ClientOptions) {
     super(options);
 
-    this.connection = new DefaultConnection();
     this.logger = new Logger("BOT");
 
     this.logger.log("Creating client");

@@ -2,6 +2,7 @@ import {
   CliMusicController,
   DiscordMusicController,
   MusicSubcommand,
+  GuildOption,
 } from "./template";
 import { InteractionType } from "../../utils/controller/Discord";
 import { AudioInfo } from "../../utils/music/Player";
@@ -22,8 +23,8 @@ class Executor extends MusicSubcommand<AddOptions> {
     super("add", "Add a song to the player queue");
   }
 
-  async execute({ url }: AddOptions) {
-    const result = await this.player.add(url.toString());
+  async execute({ url, guildId }: AddOptions & GuildOption) {
+    const result = await this.player(guildId).add(url.toString());
 
     if (result.length === 0) return "Invalid link";
 
@@ -43,7 +44,9 @@ class DiscordController extends DiscordMusicController<AddOptions> {
       .setRequired(true),
   ];
 
-  async extractOptions(interaction: InteractionType): Promise<AddOptions> {
+  protected async extractMusicOptions(
+    interaction: InteractionType
+  ): Promise<AddOptions> {
     if (interaction instanceof ChatInputCommandInteraction) {
       return { url: interaction.options.getString("url", true) };
     }
@@ -76,7 +79,7 @@ class CliController extends CliMusicController<AddOptions> {
     super(executor);
   }
 
-  async extractOptions([input]: string[]): Promise<AddOptions> {
+  protected async extractMusicOptions([input]: string[]): Promise<AddOptions> {
     if (!input) return { url: "" };
 
     return { url: input };

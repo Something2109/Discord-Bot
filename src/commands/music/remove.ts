@@ -2,6 +2,7 @@ import {
   CliMusicController,
   DiscordMusicController,
   MusicSubcommand,
+  GuildOption,
 } from "./template";
 import { InteractionType } from "../../utils/controller/Discord";
 import { AudioInfo } from "../../utils/music/Player";
@@ -22,8 +23,12 @@ class Executor extends MusicSubcommand<RemoveOptions> {
     super("remove", "Remove the specified song from the queue");
   }
 
-  async execute({ position, number }: RemoveOptions) {
-    const result = await this.player.remove(position, number);
+  async execute({
+    position,
+    number,
+    guildId,
+  }: RemoveOptions & GuildOption) {
+    const result = await this.player(guildId).remove(position, number);
 
     if (result.length === 0) return "Failed to remove song from the queue";
 
@@ -46,7 +51,9 @@ class DiscordController extends DiscordMusicController<RemoveOptions> {
       .setDescription("The number of the song to remove"),
   ];
 
-  async extractOptions(interaction: InteractionType): Promise<RemoveOptions> {
+  protected async extractMusicOptions(
+    interaction: InteractionType
+  ): Promise<RemoveOptions> {
     if (interaction instanceof ChatInputCommandInteraction) {
       return {
         position: interaction.options.getNumber("position", true),
@@ -83,7 +90,10 @@ class CliController extends CliMusicController<RemoveOptions> {
     super(executor);
   }
 
-  async extractOptions([position, number]: string[]): Promise<RemoveOptions> {
+  protected async extractMusicOptions([
+    position,
+    number,
+  ]: string[]): Promise<RemoveOptions> {
     return {
       position: position ? Number(position) : 1,
       number: number ? Number(number) : null,

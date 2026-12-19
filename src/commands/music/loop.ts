@@ -2,6 +2,7 @@ import {
   CliMusicController,
   DiscordMusicController,
   MusicSubcommand,
+  GuildOption,
 } from "./template";
 import { AudioInfo } from "../../utils/music/Player";
 import { BaseMessageOptions } from "discord.js";
@@ -15,8 +16,8 @@ class Executor extends MusicSubcommand {
     super("loop", "Loop the playing song");
   }
 
-  async execute() {
-    const result = this.player.loop();
+  async execute({ guildId }: GuildOption) {
+    const result = this.player(guildId).loop();
 
     if (result.length > 0) return result;
 

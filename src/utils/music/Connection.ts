@@ -32,11 +32,16 @@ interface Connection {
    * @returns The reply string.
    */
   leave(): void;
+
+  /**
+   * True if there is a voice connection.
+   */
+  get connected(): boolean;
 }
 
 class DefaultConnection implements Connection {
-  private static voiceConnection: VoiceConnection | undefined;
-  private static playerSubscription: PlayerSubscription | undefined;
+  private connection: VoiceConnection | undefined;
+  private subscription: PlayerSubscription | undefined;
   private logger: Logger;
 
   constructor() {
@@ -89,20 +94,8 @@ class DefaultConnection implements Connection {
     this.leave();
   }
 
-  private get connection(): VoiceConnection | undefined {
-    return DefaultConnection.voiceConnection;
-  }
-
-  private set connection(connection: VoiceConnection | undefined) {
-    DefaultConnection.voiceConnection = connection;
-  }
-
-  private get subscription(): PlayerSubscription | undefined {
-    return DefaultConnection.playerSubscription;
-  }
-
-  private set subscription(subscription: PlayerSubscription | undefined) {
-    DefaultConnection.playerSubscription = subscription;
+  public get connected() {
+    return this.connection !== undefined;
   }
 
   public set subcribe(player: AudioPlayer) {

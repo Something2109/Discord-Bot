@@ -2,6 +2,7 @@ import {
   CliMusicController,
   DiscordMusicController,
   MusicSubcommand,
+  GuildOption,
 } from "./template";
 
 class Executor extends MusicSubcommand {
@@ -9,8 +10,8 @@ class Executor extends MusicSubcommand {
     super("unpause", "Unpause the player");
   }
 
-  async execute() {
-    return this.player.unpause()
+  async execute({ guildId }: GuildOption) {
+    return this.player(guildId).unpause()
       ? "Unpaused the player"
       : "Failed to unpause the player";
   }

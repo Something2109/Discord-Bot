@@ -2,6 +2,7 @@ import {
   CliMusicController,
   DiscordMusicController,
   MusicSubcommand,
+  GuildOption,
 } from "./template";
 import { AudioInfo } from "../../utils/music/Player";
 import { BaseMessageOptions } from "discord.js";
@@ -15,8 +16,8 @@ class Executor extends MusicSubcommand {
     super("list", "List the songs in the player queue");
   }
 
-  async execute() {
-    return this.player.list;
+  async execute({ guildId }: GuildOption) {
+    return this.player(guildId).list;
   }
 }
 

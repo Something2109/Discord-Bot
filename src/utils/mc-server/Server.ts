@@ -2,6 +2,7 @@ import { ChildProcess, spawn } from "node:child_process";
 import readline from "node:readline";
 import { Updater } from "../Updater";
 import { Logger } from "../Logger";
+import { javaVersion } from "./Java";
 import { parseLine } from "./LogParser";
 import { ServerConfig } from "./ServerConfig";
 
@@ -63,6 +64,7 @@ class Server {
     try {
       // May download the jar, which takes a while
       await this.Config.prepare();
+      await this.checkJava();
     } catch (error) {
       this.logger.error(error, "Cannot prepare the server");
       this.notify(`Cannot start the server: ${(error as Error).message}`);
@@ -78,6 +80,25 @@ class Server {
 
     this.spawnServer();
     return this.state;
+  }
+
+  /**
+   * Refuse a java older than the one the installed version needs,
+   * the server would crash on start.
+   */
+  private async checkJava() {
+    const needed = this.Config.Jar.installed?.java;
+    if (!needed) return;
+
+    const java = await javaVersion(this.Config.Java);
+    if (java === undefined) {
+      throw new Error(`cannot run "${this.Config.Java}", is Java installed?`);
+    }
+    if (java < needed) {
+      throw new Error(
+        `Minecraft ${this.Config.Jar.installed?.version} needs Java ${needed}, "${this.Config.Java}" is Java ${java}. Install it and set MC_JAVA`
+      );
+    }
   }
 
   /**
@@ -129,10 +150,17 @@ class Server {
   }
 
   /**
-   * Download the latest server release.
+   * The server jar, to see and change its version.
    */
-  async update() {
-    return this.Config.Jar.update();
+  get jar() {
+    return this.Config.Jar;
+  }
+
+  /**
+   * The java program running the server.
+   */
+  get java() {
+    return this.Config.Java;
   }
 
   /**

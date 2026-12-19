@@ -33,14 +33,20 @@ describe("ServerConfig", () => {
     ]);
   });
 
+  it("explains that there is no jar to run", () => {
+    const config = new ServerConfig({ MC_DIR: root });
+    assert.throws(() => config.arguments(), /no server jar, install a version/);
+  });
+
   it("uses absolute folders, so the server finds the worlds", () => {
     const config = new ServerConfig({ MC_DIR: "relative/server" });
     assert.ok(path.isAbsolute(config.Directory));
     assert.ok(path.isAbsolute(config.WorldPath));
-    assert.ok(path.isAbsolute(config.Jar.file));
+    assert.ok(path.isAbsolute(new ServerConfig({ MC_DIR: "own/paper.jar" }).Jar.file!));
   });
 
   it("reads the settings and falls back on bad values", () => {
+    fs.writeFileSync(path.join(root, "server.jar"), "jar");
     const config = new ServerConfig({
       MC_DIR: root,
       MC_GUI: "true",
@@ -83,7 +89,7 @@ describe("ServerConfig", () => {
       MC_WORLD_DIR: path.join(root, "worlds"),
     });
     fs.mkdirSync(config.Directory);
-    fs.writeFileSync(config.Jar.file, "jar");
+    fs.writeFileSync(path.join(config.Directory, "server.jar"), "jar");
 
     await config.prepare();
     assert.ok(fs.existsSync(config.WorldPath));

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -59,7 +60,8 @@ describe("Server", () => {
       ...env,
     });
     fs.mkdirSync(config.Directory, { recursive: true });
-    fs.writeFileSync(config.Jar.file, "jar");
+    // A jar put there by hand, so nothing is downloaded
+    fs.writeFileSync(path.join(config.Directory, "server.jar"), "jar");
 
     const server = new Server(config, spawner);
     servers.push(server);
@@ -244,16 +246,39 @@ describe("Server", () => {
     assert.deepEqual(child.input, ["whitelist add Steve"]);
   });
 
-  it("does not start when the jar cannot be prepared", async () => {
-    const server = makeServer({ MC_DIR: path.join(root, "server", "x.jar") });
-    fs.rmSync(path.join(root, "server", "x.jar"));
-    // Make the download fail fast instead of reaching Mojang
-    (server as any).Config.Jar.update = async () => {
-      throw new Error("no network");
-    };
+  it("does not start when the java cannot run the installed version", async () => {
+    const server = makeServer({ MC_JAVA: "no-such-java-program" });
+    // A version installed by the bot, which needs Java 25
+    const folder = path.join(root, "server", "versions", "1.30");
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "server.jar"), "jar");
+    fs.writeFileSync(
+      path.join(folder, "version.json"),
+      JSON.stringify({
+        version: "1.30",
+        sha1: crypto.createHash("sha1").update("jar").digest("hex"),
+        java: 25,
+      })
+    );
+    fs.writeFileSync(path.join(root, "server", "current-version"), "1.30");
 
     assert.equal(await server.start(), ServerStatus.Offline);
     assert.equal(started.length, 0);
-    assert.ok(updates.includes("Cannot start the server: no network"));
+    assert.ok(
+      updates.includes(
+        'Cannot start the server: cannot run "no-such-java-program", is Java installed?'
+      )
+    );
+  });
+
+  it("does not start when the jar cannot be prepared", async () => {
+    const own = path.join(root, "server", "paper.jar");
+    const server = makeServer({ MC_DIR: own });
+
+    assert.equal(await server.start(), ServerStatus.Offline);
+    assert.equal(started.length, 0);
+    assert.ok(
+      updates.includes(`Cannot start the server: The jar ${own} set in MC_DIR does not exist`)
+    );
   });
 });

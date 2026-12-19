@@ -24,14 +24,15 @@ class ServerConfig {
   private worldName: string;
 
   constructor(env: NodeJS.ProcessEnv = process.env) {
-    let directory = env.MC_DIR || path.join(".", "mc-server");
-    let jarName = "server.jar";
+    let directory = path.resolve(env.MC_DIR || path.join(".", "mc-server"));
+    // A jar given in MC_DIR is used as it is, else the bot downloads them
+    let customJar: string | undefined;
     if (directory.endsWith(".jar")) {
-      jarName = path.basename(directory);
+      customJar = directory;
       directory = path.dirname(directory);
     }
-    this.Directory = path.resolve(directory);
-    this.Jar = new ServerJar(path.join(this.Directory, jarName));
+    this.Directory = directory;
+    this.Jar = new ServerJar(this.Directory, fetch, customJar);
     this.Java = env.MC_JAVA || "java";
     this.WorldPath = path.resolve(env.MC_WORLD_DIR || "world");
     this.memory = [
@@ -71,13 +72,19 @@ class ServerConfig {
     return [
       ...this.memory,
       "-jar",
-      this.Jar.file,
+      this.jarFile,
       ...(this.gui ? [] : ["--nogui"]),
       "--universe",
       this.WorldPath,
       "--world",
       world,
     ];
+  }
+
+  private get jarFile() {
+    const file = this.Jar.file;
+    if (!file) throw new Error("There is no server jar, install a version first");
+    return file;
   }
 
   /**

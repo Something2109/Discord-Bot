@@ -11,7 +11,7 @@
 
 1. Install [Nodejs](https://nodejs.org/en) 22.13 or newer to create the runtime environment to run the bot (the data is saved with its built-in SQLite).
 2. Register your own bot from the [Discord's Developer Portal](https://discord.com/developers/applications) and write down the bot's token and id. Invite it to your server and mark down the server's guild id.
-3. To run the minecraft server, install [Java](https://adoptium.net/) in the version the Minecraft release needs. The bot downloads the latest release server from Mojang when there is no jar, and `/mc-server update` updates it.
+3. To run the minecraft server, install [Java](https://adoptium.net/) in the version the Minecraft release needs. The bot downloads the latest release server from Mojang when there is no jar, and the `mc-version` commands change it.
 4. To let players join from outside your network, open the server port yourself: port forwarding, or a tunnel like [playit.gg](https://playit.gg/) or [Tailscale](https://tailscale.com/) running on its own. Put the address players use in `MC_ADDRESS`, the bot shows it in `/mc-server status`.
 
 ### Install
@@ -43,6 +43,17 @@ When the bot is in only one server, that server is used without choosing it.
 ## Minecraft server
 
 The bot runs the server as a child process. It knows the server is ready, and who joins or leaves, from the server log, and stops it after `MC_TIMEOUT` minutes without players. When the bot exits, it stops the server first so the world is saved.
+
+The version of the server is managed with the `mc-version` commands, downloading from the official version list of Mojang:
+
+- `mc-version current`: the installed version, the latest release, and the Java version found and needed.
+- `mc-version list [snapshots]`: the 20 newest releases, or all versions with snapshots.
+- `mc-version install <version>`, `mc-version update`: install a version or the latest release, while the server is offline. They need Manage Server on Discord. Going back to an older version is only allowed from the console, since Minecraft cannot load a world saved by a newer version.
+- `mc-version cached`, `mc-version remove <version>`: console only, list the downloaded versions and delete one to free space.
+
+Each version is downloaded once into `<MC_DIR>/versions/<version>/`, so switching back to it needs no download, not even Mojang. Its SHA-1 is checked before use, and a damaged jar is downloaded again. A jar set in `MC_DIR` (like Paper or Fabric) is used as it is and never changed.
+
+Before starting, the bot checks that `MC_JAVA` is recent enough for the installed version.
 
 From the console, `mc-server cmd <command>` runs a command in the server console, like `mc-server cmd whitelist add Steve`.
 

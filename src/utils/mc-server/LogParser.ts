@@ -9,14 +9,16 @@ type ServerEvent =
 // "[12:34:56] [Server thread/INFO]: " in vanilla, "[12:34:56 INFO]: " in Paper
 const PREFIX = /^(?:\[[^\]]*\]\s*)+:\s*/;
 const DONE = /^Done \([\d.,]+m?s\)! For help, type "help"/;
-// Player names: 3 to 16 letters, digits and _, and . for Bedrock players
-const JOIN = /^([\w.]{1,16}) joined the game$/;
-const LEAVE = /^([\w.]{1,16}) left the game$/;
+// Player names: 3 to 16 letters, digits and _, and . for Bedrock players.
+// Read from the lines the server writes itself, not from "joined the game",
+// which 26.x logs as "System chat: ..." like any message made by /tellraw
+const JOIN = /^([\w.]{1,16})\[[^\]]*\] logged in with entity id \d+/;
+const LEAVE = /^([\w.]{1,16}) lost connection: /;
 
 /**
  * Read the server event of a log line.
- * Lines written by players, like chat or /say, start with < or [
- * after the prefix, so they never match.
+ * Lines written by players start with < or [ after the prefix, and
+ * the messages of /say or /tellraw with [ or "System chat:", so they never match.
  * @param line One line of the server output.
  * @returns The event, or undefined for the other lines.
  */

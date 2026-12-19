@@ -133,11 +133,11 @@ describe("Server", () => {
     const server = makeServer();
     await server.start();
     child.print('Done (1s)! For help, type "help"');
-    child.print("Steve joined the game");
-    child.print("Steve joined the game");
-    child.print("Alex joined the game");
-    child.print("<Steve> Notch joined the game");
-    child.print("Alex left the game");
+    child.print("Steve[/127.0.0.1:5000] logged in with entity id 1 at (0.5, 64.0, 0.5)");
+    child.print("Steve[/127.0.0.1:5000] logged in with entity id 1 at (0.5, 64.0, 0.5)");
+    child.print("Alex[/127.0.0.1:5000] logged in with entity id 1 at (0.5, 64.0, 0.5)");
+    child.print("<Steve> Notch[/1.2.3.4:5] logged in with entity id 2");
+    child.print("Alex lost connection: Disconnected");
     await tick();
 
     assert.deepEqual(
@@ -152,8 +152,8 @@ describe("Server", () => {
     const server = makeServer({ MC_TIMEOUT: "0.001" });
     await server.start();
     child.print('Done (1s)! For help, type "help"');
-    child.print("Steve joined the game");
-    child.print("Steve left the game");
+    child.print("Steve[/127.0.0.1:5000] logged in with entity id 1 at (0.5, 64.0, 0.5)");
+    child.print("Steve lost connection: Disconnected");
     await sleep(150);
 
     assert.equal(await server.status(), ServerStatus.Stopping);
@@ -173,7 +173,7 @@ describe("Server", () => {
     const server = makeServer();
     await server.start();
     child.print('Done (1s)! For help, type "help"');
-    child.print("Steve joined the game");
+    child.print("Steve[/127.0.0.1:5000] logged in with entity id 1 at (0.5, 64.0, 0.5)");
     await tick();
 
     assert.equal(await server.stop(), ServerStatus.Stopping);

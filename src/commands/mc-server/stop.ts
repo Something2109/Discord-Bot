@@ -12,5 +12,5 @@ export default defineCommand({
   name: "stop",
   description: "Stop the minecraft server",
   before: checkGuild,
-  run: async (context) => serverReply(messages[await server.stop()], context),
+  run: async () => serverReply(messages[await server.stop()]),
 });

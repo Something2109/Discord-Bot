@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  PermissionFlagsBits,
   REST,
   Routes,
   SlashCommandBuilder,
@@ -10,6 +11,7 @@ import { Logger } from "../Logger";
 import {
   AnyCommand,
   Group,
+  Permission,
   GroupInfo,
   OptionSpec,
   Surface,
@@ -92,7 +94,7 @@ class CommandRegistry {
       if (!clientId) throw new Error("The client id is not specified.");
 
       const body = this.list("discord").map((entry) =>
-        this.slashCommand(entry, guildId).toJSON()
+        this.slashCommand(entry).toJSON()
       );
 
       const rest = new REST().setToken(process.env.TOKEN!);
@@ -106,13 +108,33 @@ class CommandRegistry {
     }
   }
 
-  private static slashCommand(entry: Entry, guildId: string) {
+  /**
+   * The permission Discord asks before showing the command. Discord sets it
+   * for a whole command, so a group gets one only if all its subcommands
+   * share it; the others are checked when they run.
+   */
+  private static defaultPermission(entry: Entry): Permission | undefined {
+    const commands = isGroup(entry)
+      ? this.subcommands(entry, "discord")
+      : [entry];
+    const first = commands[0]?.permission;
+    return commands.every((command) => command.permission === first)
+      ? first
+      : undefined;
+  }
+
+  private static slashCommand(entry: Entry) {
     const builder = new SlashCommandBuilder()
       .setName(entry.name)
       .setDescription(entry.description);
 
+    const permission = this.defaultPermission(entry);
+    if (permission) {
+      builder.setDefaultMemberPermissions(PermissionFlagsBits[permission]);
+    }
+
     if (!isGroup(entry)) {
-      this.addOptions(builder, entry.options, guildId);
+      this.addOptions(builder, entry.options);
       return builder;
     }
 
@@ -120,7 +142,7 @@ class CommandRegistry {
       const sub = new SlashCommandSubcommandBuilder()
         .setName(command.name)
         .setDescription(command.description);
-      this.addOptions(sub, command.options, guildId);
+      this.addOptions(sub, command.options);
       builder.addSubcommand(sub);
     }
     return builder;
@@ -128,8 +150,7 @@ class CommandRegistry {
 
   private static addOptions(
     builder: SlashCommandBuilder | SlashCommandSubcommandBuilder,
-    options: OptionSpec[] = [],
-    guildId: string
+    options: OptionSpec[] = []
   ) {
     for (const spec of options) {
       const base = <
@@ -148,12 +169,9 @@ class CommandRegistry {
 
       switch (spec.type ?? "string") {
         case "string":
-          builder.addStringOption((option) => {
-            // Discord allows at most 25 choices
-            const choices = spec.choices?.(guildId, "discord").slice(0, 25);
-            if (choices?.length) option.setChoices(...choices);
-            return base(option);
-          });
+          builder.addStringOption((option) =>
+            base(option).setAutocomplete(spec.autocomplete !== undefined)
+          );
           break;
         case "number":
           builder.addNumberOption(base);

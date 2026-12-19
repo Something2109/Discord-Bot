@@ -6,12 +6,12 @@ export default defineCommand({
   name: "update",
   description: "Update the minecraft server",
   before: checkGuild,
-  async run(context) {
+  async run() {
     if ((await server.status()) !== ServerStatus.Offline) {
-      return serverReply("Cannot update server while it is running", context);
+      return serverReply("Cannot update server while it is running");
     }
 
     await server.update();
-    return serverReply("Server has been updated to the newest version", context);
+    return serverReply("Server has been updated to the newest version");
   },
 });

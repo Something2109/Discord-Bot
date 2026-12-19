@@ -6,11 +6,6 @@ type Ranking = {
   count: number;
 };
 
-interface MinecraftWorld {
-  name: string;
-  value: string;
-}
-
 /**
  * Build the regex to extract the banned words from a text.
  * @param words The banned words.
@@ -125,52 +120,6 @@ class WordList {
 }
 
 /**
- * The Minecraft worlds a guild can start the server with.
- */
-class WorldList {
-  constructor(private store: SqliteStore, private guildId: string) {}
-
-  add(name: string, folderName: string): string | undefined {
-    const { changes } = this.store.db
-      .prepare(
-        "INSERT OR IGNORE INTO world (guild_id, name, folder) VALUES (?, ?, ?)"
-      )
-      .run(this.guildId, name, folderName);
-    return changes > 0 ? name : undefined;
-  }
-
-  get(folderName?: string | null): MinecraftWorld | undefined {
-    if (!folderName) return undefined;
-
-    const row = this.store.db
-      .prepare("SELECT name, folder FROM world WHERE guild_id = ? AND folder = ?")
-      .get(this.guildId, folderName);
-    return row
-      ? { name: row.name as string, value: row.folder as string }
-      : undefined;
-  }
-
-  get worldList(): MinecraftWorld[] {
-    return this.store.db
-      .prepare(
-        "SELECT name, folder FROM world WHERE guild_id = ? ORDER BY rowid"
-      )
-      .all(this.guildId)
-      .map((row) => ({ name: row.name as string, value: row.folder as string }));
-  }
-
-  remove(name: string): string | undefined {
-    const world = this.get(name);
-    if (!world) return undefined;
-
-    this.store.db
-      .prepare("DELETE FROM world WHERE guild_id = ? AND folder = ?")
-      .run(this.guildId, name);
-    return world.name;
-  }
-}
-
-/**
  * The sentences the bot answers with when a banned word is said.
  */
 class SentenceList {
@@ -206,9 +155,7 @@ class SentenceList {
 
 export {
   WordList,
-  WorldList,
   SentenceList,
   Ranking,
-  MinecraftWorld,
   buildBannedRegex,
 };

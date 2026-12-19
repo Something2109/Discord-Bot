@@ -7,6 +7,16 @@ class ConsoleLineInterface {
   private static terminal?: readline.Interface;
   private static timeout?: NodeJS.Timeout;
   private static promptText = "> ";
+  private static completer?: (line: string) => Promise<[string[], string]>;
+
+  /**
+   * Set the function finding the Tab completions of the input line.
+   */
+  public static setCompleter(
+    completer: (line: string) => Promise<[string[], string]>
+  ) {
+    ConsoleLineInterface.completer = completer;
+  }
 
   /**
    * Change the text shown before the input line.
@@ -70,6 +80,18 @@ class ConsoleLineInterface {
     const newInterface = readline.createInterface({
       input,
       output,
+      completer: (
+        line: string,
+        callback: (error: Error | null, result?: [string[], string]) => void
+      ) => {
+        const complete = ConsoleLineInterface.completer;
+        if (!complete) return callback(null, [[], line]);
+        // A failed completion shows nothing rather than stopping the input
+        complete(line).then(
+          (result) => callback(null, result),
+          () => callback(null, [[], line])
+        );
+      },
     });
     newInterface.on("SIGINT", ConsoleLineInterface.exit);
     return newInterface;

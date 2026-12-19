@@ -41,13 +41,59 @@ class SqliteStore {
         PRIMARY KEY (guild_id, sentence)
       );
 
-      CREATE TABLE IF NOT EXISTS world (
-        guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+      -- The information of a world folder, shared by the guilds
+      CREATE TABLE IF NOT EXISTS world_info (
+        folder TEXT PRIMARY KEY,
         name TEXT NOT NULL,
-        folder TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT ''
+      );
+
+      -- The guilds allowed to start each world
+      CREATE TABLE IF NOT EXISTS world_access (
+        guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+        folder TEXT NOT NULL
+          REFERENCES world_info(folder) ON DELETE CASCADE ON UPDATE CASCADE,
         PRIMARY KEY (guild_id, folder)
       );
     `);
+    this.migrate();
+  }
+
+  /**
+   * Update the tables made by an older version of the bot,
+   * using the user_version of the file to know which changes are done.
+   */
+  private migrate() {
+    const { user_version } = this.db.prepare("PRAGMA user_version").get() as {
+      user_version: number;
+    };
+
+    if (user_version < 1) {
+      // Version 1: the "world" table, with a name per guild, is split into
+      // world_info, one name per folder, and world_access.
+      const hasOldTable = this.db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'world'"
+        )
+        .get();
+
+      this.db.exec("BEGIN");
+      try {
+        if (hasOldTable) {
+          this.db.exec(`
+            INSERT OR IGNORE INTO world_info (folder, name)
+              SELECT folder, MIN(name) FROM world GROUP BY folder;
+            INSERT OR IGNORE INTO world_access (guild_id, folder)
+              SELECT guild_id, folder FROM world;
+            DROP TABLE world;
+          `);
+        }
+        this.db.exec("PRAGMA user_version = 1; COMMIT;");
+      } catch (error) {
+        this.db.exec("ROLLBACK");
+        throw error;
+      }
+    }
   }
 
   get guildIds(): string[] {

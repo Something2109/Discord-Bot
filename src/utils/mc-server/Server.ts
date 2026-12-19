@@ -105,18 +105,17 @@ class Server {
   }
 
   /**
-   * Check if the world is in the world folder.
-   * @param world The world name to check.
+   * The folder holding the world folders.
    */
-  isAvailable(world: string) {
-    return this.Config.isAvailable(world);
+  get worldPath() {
+    return this.Config.WorldPath;
   }
 
   /**
-   * Get the list of available worlds the server can run.
+   * The folder of the world the server runs or is starting, if any.
    */
-  get worldList() {
-    return this.Config.worldList;
+  get runningWorld(): string | undefined {
+    return this.process || this.starting ? this.Config.world : undefined;
   }
 
   /**

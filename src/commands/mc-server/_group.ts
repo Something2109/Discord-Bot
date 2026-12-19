@@ -5,21 +5,19 @@ import {
   Result,
   defineGroup,
 } from "../../utils/command/Command";
-import { Database } from "../../utils/database/Database";
-import { Server, ServerStatus } from "../../utils/mc-server/Server";
-import { Updater } from "../../utils/Updater";
+import { ServerStatus } from "../../utils/mc-server/Server";
+import {
+  server,
+  serverUpdater,
+  worlds,
+} from "../../utils/mc-server/instance";
 
 export default defineGroup({
   description: "Control the Minecraft server",
   title: "Minecraft Server",
 });
 
-/**
- * The Minecraft server, shared by all the guilds.
- */
-export const server = new Server();
-const updater = new Updater("Minecraft Server");
-server.updater = updater;
+export { server, worlds };
 
 /**
  * On Discord, refuse the command if the server runs a world of another guild,
@@ -29,27 +27,22 @@ export async function checkGuild(context: Context): Promise<Result | void> {
   const interaction = context.interaction;
   if (!interaction) return;
 
-  const worlds = Database.get(context.guildId)?.worlds;
   const status = await server.status();
-  if (status !== ServerStatus.Offline && !worlds?.get(server.world)) {
+  if (
+    status !== ServerStatus.Offline &&
+    !worlds.canUse(context.guildId, server.world)
+  ) {
     return "Server is running in another guild.";
   }
 
-  updater.channel = interaction.channel as SendableChannels;
+  serverUpdater.channel = interaction.channel as SendableChannels;
 }
 
 /**
  * A reply with the world and the address of the server.
  */
-export async function serverReply(
-  description: string,
-  context: Context
-): Promise<Reply> {
-  // Discord shows the name the guild gave the world, the console its folder
-  const world =
-    context.source === "discord"
-      ? Database.get(context.guildId)?.worlds.get(server.world)?.name
-      : server.world;
+export async function serverReply(description: string): Promise<Reply> {
+  const world = worlds.get(server.world);
   const host =
     (await server.host()) ??
     "Ngrok is not running or being used by other application.";
@@ -57,7 +50,7 @@ export async function serverReply(
   return {
     description,
     fields: [
-      { name: "World", value: world ?? "No world is available now" },
+      { name: "World", value: world?.name ?? "No world is available now" },
       { name: "Host", value: host },
     ],
   };

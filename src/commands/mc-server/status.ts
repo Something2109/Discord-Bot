@@ -12,6 +12,6 @@ export default defineCommand({
   name: "status",
   description: "Show the status of the minecraft server",
   before: checkGuild,
-  run: async (context) =>
-    serverReply(messages[await server.status()], context),
+  run: async () =>
+    serverReply(messages[await server.status()]),
 });

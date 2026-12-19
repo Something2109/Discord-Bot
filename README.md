@@ -40,6 +40,17 @@ The commands for a server (music, word ranking) run for the server chosen with t
 
 When the bot is in only one server, that server is used without choosing it.
 
+## Minecraft worlds
+
+The world folders in `MC_WORLD_DIR` are the worlds of the server: a folder with a `level.dat` is a world, an empty folder a new world the server generates on its first start. The bot saves a name, a description and the servers allowed to start each world, managed with the `world` commands:
+
+- `world list`, `world info <world>`: everyone. On Discord, members see the worlds of their server and admins see all of them.
+- `world rename <world> <name>`, `world describe <world> <description>`: needs Manage Server on Discord, only for the worlds of that server.
+- `world allow <world>`, `world deny <world>`: needs Manage Server. On Discord a server can only take a world no other server uses; sharing a world is done from the console.
+- `world new <folder> [name]`, `world delete <world>`: console only. Deleting moves the folder to `.trash` in the world directory.
+
+The world names are suggested while typing: the Discord autocomplete, and the Tab key in the console.
+
 ## Adding a command
 
 Each file in `src/commands` is a command and each folder a group of subcommands. A file exports its command with `defineCommand`, which works on Discord and in the console:

@@ -136,8 +136,7 @@ function help(entry: Entry): string {
  */
 function readOptions(
   specs: OptionSpec[] = [],
-  args: string[],
-  guildId?: string
+  args: string[]
 ): OptionValues | string {
   const values: OptionValues = {};
 
@@ -181,21 +180,8 @@ function readOptions(
         // Take a mention like <@123> or the id itself
         values[spec.name] = raw.replace(/^<@!?(\d+)>$/, "$1");
         break;
-      default: {
-        const choices = spec.choices?.(guildId, "cli");
-        if (choices?.length) {
-          const choice = choices.find(
-            ({ name, value }) => value === raw || name === raw
-          );
-          if (!choice)
-            return `The option <${spec.name}> must be one of: ${choices
-              .map(({ value }) => value)
-              .join(", ")}`;
-          values[spec.name] = choice.value;
-        } else {
-          values[spec.name] = raw;
-        }
-      }
+      default:
+        values[spec.name] = raw;
     }
   }
   return values;
@@ -248,7 +234,7 @@ async function runCliCommand(line: string): Promise<string> {
     return 'Choose a server first with "guild use <number|name|id>", see "guild list"';
   }
 
-  const options = readOptions(command.options, args, guild?.id);
+  const options = readOptions(command.options, args);
   if (typeof options === "string") {
     const prefix = isGroup(entry) ? `${entry.name} ` : "";
     return `${options}\nUsage: ${usage(command, prefix)}`;
@@ -269,4 +255,51 @@ async function runCliCommand(line: string): Promise<string> {
   return render(result);
 }
 
-export { CliContext, runCliCommand, help, tokenize };
+/**
+ * Find the Tab completions of a console line: the command names,
+ * the subcommand names, then the values suggested by the options.
+ * @returns The completions and the part of the line they complete.
+ */
+async function completeCli(line: string): Promise<[string[], string]> {
+  const words = line.trimStart().split(/\s+/);
+  const typed = words.pop() ?? "";
+  const match = (names: string[]) =>
+    names.filter((name) => name.toLowerCase().startsWith(typed.toLowerCase()));
+
+  if (words.length === 0) {
+    return [match(CommandRegistry.list("cli").map(({ name }) => name)), typed];
+  }
+
+  const entry = CommandRegistry.get(words[0], "cli");
+  if (!entry) return [[], typed];
+
+  let command: AnyCommand | undefined;
+  let args: string[];
+  if (isGroup(entry)) {
+    const commands = CommandRegistry.subcommands(entry, "cli");
+    if (words.length === 1) return [match(commands.map(({ name }) => name)), typed];
+
+    command = commands.find(({ name }) => name === words[1]);
+    args = words.slice(2);
+  } else {
+    command = entry;
+    args = words.slice(1);
+  }
+
+  const options = command?.options ?? [];
+  // The last string option takes all the words left
+  const spec = options[Math.min(args.length, options.length - 1)];
+  if (!spec?.autocomplete) return [[], typed];
+
+  const choices = await spec.autocomplete({
+    source: "cli",
+    guildId: CliContext.guild?.id,
+    typed,
+  });
+  const values = choices.map(({ value }) =>
+    /\s/.test(value) ? `"${value}"` : value
+  );
+  return [match(values), typed];
+}
+
+export { CliContext, runCliCommand, completeCli, help, tokenize };

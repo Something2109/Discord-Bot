@@ -1,4 +1,8 @@
-import { ChatInputCommandInteraction, Client } from "discord.js";
+import {
+  ChatInputCommandInteraction,
+  Client,
+  PermissionFlagsBits,
+} from "discord.js";
 
 /**
  * Where a command can be run from.
@@ -6,6 +10,23 @@ import { ChatInputCommandInteraction, Client } from "discord.js";
 type Surface = "discord" | "cli";
 
 type OptionType = "string" | "number" | "integer" | "boolean" | "user";
+
+/**
+ * A Discord permission, like "ManageGuild".
+ */
+type Permission = keyof typeof PermissionFlagsBits;
+
+type Choice = { name: string; value: string };
+
+/**
+ * What an option suggests its values from.
+ */
+interface AutocompleteQuery {
+  source: Surface;
+  guildId?: string;
+  /** What the user has typed so far. */
+  typed: string;
+}
 
 /**
  * An option of a command, declared once and turned into
@@ -17,11 +38,11 @@ interface OptionSpec {
   /** The value type, a string by default. A user is given as its id. */
   type?: OptionType;
   required?: boolean;
-  /** The values to choose from, they can depend on the guild and the surface. */
-  choices?: (
-    guildId: string | undefined,
-    surface: Surface
-  ) => { name: string; value: string }[];
+  /**
+   * Suggest values while the user types: the Discord autocomplete,
+   * and the Tab completion in the console. Only for string options.
+   */
+  autocomplete?: (query: AutocompleteQuery) => Choice[] | Promise<Choice[]>;
 }
 
 type OptionValue = string | number | boolean | undefined;
@@ -64,6 +85,11 @@ interface BaseCommand {
   options?: OptionSpec[];
   /** Where the command can be run from, both by default. */
   surfaces?: Surface[];
+  /**
+   * The Discord permission needed to run it. The console is not checked,
+   * whoever runs the bot has every permission.
+   */
+  permission?: Permission;
 }
 
 interface Command<Options extends OptionValues = OptionValues>
@@ -127,6 +153,9 @@ function supports(command: { surfaces?: Surface[] }, surface: Surface) {
 
 export {
   Surface,
+  Permission,
+  Choice,
+  AutocompleteQuery,
   OptionSpec,
   OptionValue,
   OptionValues,

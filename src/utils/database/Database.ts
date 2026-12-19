@@ -3,6 +3,7 @@ import { Logger } from "../Logger";
 import { GuildData } from "./GuildData";
 import { importJson } from "./JsonImport";
 import { SqliteStore } from "./Store";
+import { SqliteWorldRepository } from "./SqliteWorldRepository";
 
 /**
  * The database class.
@@ -27,6 +28,13 @@ class Database {
       importJson(this.sqlite, this.path);
     }
     return this.sqlite;
+  }
+
+  /**
+   * The information of the Minecraft worlds, shared by the guilds.
+   */
+  static get worlds() {
+    return new SqliteWorldRepository(this.store);
   }
 
   /**

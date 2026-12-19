@@ -1,6 +1,8 @@
 import {
+  AutocompleteInteraction,
   BaseMessageOptions,
   ChatInputCommandInteraction,
+  PermissionFlagsBits,
 } from "discord.js";
 import { Updater } from "../Updater";
 import {
@@ -60,7 +62,9 @@ function readOptions(
  * Find the command of a slash command interaction.
  * @returns The command and the title of its group, or undefined if none matches.
  */
-function find(interaction: ChatInputCommandInteraction) {
+function find(
+  interaction: ChatInputCommandInteraction | AutocompleteInteraction
+) {
   const entry = CommandRegistry.get(interaction.commandName, "discord");
   if (!entry) return undefined;
   if (!isGroup(entry)) return { command: entry };
@@ -90,6 +94,16 @@ async function runDiscordCommand(interaction: ChatInputCommandInteraction) {
     return true;
   }
 
+  if (
+    command.permission &&
+    !interaction.memberPermissions?.has(PermissionFlagsBits[command.permission])
+  ) {
+    await interaction.editReply(
+      render(`You need the ${command.permission} permission to do this`, title)
+    );
+    return true;
+  }
+
   const context: Context = {
     source: "discord",
     client: interaction.client,
@@ -109,4 +123,29 @@ async function runDiscordCommand(interaction: ChatInputCommandInteraction) {
   return true;
 }
 
-export { runDiscordCommand, render };
+/**
+ * Answer an autocomplete interaction with the suggestions of the option being typed.
+ */
+async function runAutocomplete(interaction: AutocompleteInteraction) {
+  const focused = interaction.options.getFocused(true);
+  const spec = find(interaction)?.command.options?.find(
+    (option) => option.name === focused.name
+  );
+
+  const choices =
+    (await spec?.autocomplete?.({
+      source: "discord",
+      guildId: interaction.guildId ?? undefined,
+      typed: String(focused.value),
+    })) ?? [];
+
+  // Discord shows at most 25 choices, with names of at most 100 characters
+  await interaction.respond(
+    choices.slice(0, 25).map(({ name, value }) => ({
+      name: name.slice(0, 100),
+      value,
+    }))
+  );
+}
+
+export { runDiscordCommand, runAutocomplete, render };

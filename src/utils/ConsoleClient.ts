@@ -1,5 +1,6 @@
 import { Client } from "discord.js";
-import { CliContext, runCliCommand } from "./command/Cli";
+import { CliContext, completeCli, runCliCommand } from "./command/Cli";
+import ConsoleLineInterface from "./logging/Console";
 import { Logger } from "./Logger";
 
 /**
@@ -11,6 +12,7 @@ class ConsoleClient {
   constructor(client: Client) {
     this.logger = new Logger("CLI");
     CliContext.client = client;
+    ConsoleLineInterface.setCompleter(completeCli);
   }
 
   /**

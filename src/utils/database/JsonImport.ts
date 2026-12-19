@@ -36,7 +36,10 @@ function importGuild(store: SqliteStore, guildId: string, folder: string) {
     "INSERT OR IGNORE INTO warning_sentence (guild_id, sentence) VALUES (?, ?)"
   );
   const addWorld = db.prepare(
-    "INSERT OR IGNORE INTO world (guild_id, name, folder) VALUES (?, ?, ?)"
+    "INSERT OR IGNORE INTO world_info (folder, name) VALUES (?, ?)"
+  );
+  const allowWorld = db.prepare(
+    "INSERT OR IGNORE INTO world_access (guild_id, folder) VALUES (?, ?)"
   );
 
   store.addGuild(guildId);
@@ -45,7 +48,10 @@ function importGuild(store: SqliteStore, guildId: string, folder: string) {
     for (const { id, count } of list) addCount.run(guildId, word, id, count);
   }
   for (const sentence of sentences ?? []) addSentence.run(guildId, sentence);
-  for (const { name, value } of worlds ?? []) addWorld.run(guildId, name, value);
+  for (const { name, value } of worlds ?? []) {
+    addWorld.run(value, name);
+    allowWorld.run(guildId, value);
+  }
 }
 
 /**

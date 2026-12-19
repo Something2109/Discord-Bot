@@ -1,10 +1,24 @@
 import { Events, BaseInteraction } from "discord.js";
 import { CustomClient } from "../utils/Client";
-import { runDiscordCommand } from "../utils/command/Discord";
+import {
+  runAutocomplete,
+  runDiscordCommand,
+} from "../utils/command/Discord";
 
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction: BaseInteraction) {
+    if (interaction.isAutocomplete()) {
+      // Suggestions are best effort: on error, show none and log it
+      await runAutocomplete(interaction).catch(async (error) => {
+        (interaction.client as CustomClient).logger.error(
+          error,
+          `Cannot suggest values for ${interaction.commandName}`
+        );
+        await interaction.respond([]).catch(() => {});
+      });
+      return;
+    }
     if (!interaction.isChatInputCommand()) return;
 
     const client = interaction.client as CustomClient;

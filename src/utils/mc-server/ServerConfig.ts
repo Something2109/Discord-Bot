@@ -35,28 +35,12 @@ class ServerConfig {
     this.eulaResolver();
   }
 
-  isAvailable(world: string): boolean {
-    const worldDirectory = path.join(this.WorldPath, world);
-    return fs.existsSync(worldDirectory);
-  }
-
   get world(): string {
     return this.worldName;
   }
 
   set world(name: string) {
     this.worldName = this.writeWorldName(name);
-  }
-
-  get worldList(): string[] {
-    if (fs.existsSync(this.WorldPath)) {
-      return fs
-        .readdirSync(this.WorldPath)
-        .filter((name) =>
-          fs.lstatSync(path.join(this.WorldPath, name)).isDirectory()
-        );
-    }
-    return [];
   }
 
   /**

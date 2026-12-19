@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
-import { render } from "./Discord";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { PermissionFlagsBits, PermissionsBitField } from "discord.js";
+import { encodeId } from "./Components";
+import { runComponent, render } from "./Discord";
+import { CommandRegistry } from "./Registry";
 
 describe("Discord render", () => {
   it("sends a string as a plain message outside a group", () => {
-    assert.deepEqual(render("Pong!"), { content: "Pong!" });
+    assert.deepEqual(render("Pong!"), { content: "Pong!", embeds: [], components: [] });
   });
 
   it("sends a string as an embed with the group title", () => {
@@ -40,5 +46,148 @@ describe("Discord render", () => {
     };
     assert.equal(embed.fields.length, 25);
     assert.deepEqual(embed.fields[24], { name: "And", value: "6 more..." });
+  });
+});
+
+describe("Discord render with components", () => {
+  it("adds the rows of the buttons under the embed", () => {
+    const message = render({
+      description: "Now playing",
+      buttons: [{ label: "Skip", command: "music skip" }],
+    });
+    assert.equal(message.components?.length, 1);
+  });
+
+  it("clears the embeds and rows of a plain message", () => {
+    assert.deepEqual(render("Done"), { content: "Done", embeds: [], components: [] });
+  });
+});
+
+describe("runComponent", () => {
+  let folder: string;
+  const calls: { options: unknown; guildId?: string; source: string }[] = [];
+
+  before(() => {
+    // A small group of commands, instead of the real ones of the bot
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), "components-"));
+    const group = path.join(folder, "panel");
+    fs.mkdirSync(group);
+    fs.writeFileSync(
+      path.join(group, "_group.js"),
+      'exports.default = { description: "Test panel", title: "Panel" };'
+    );
+    fs.writeFileSync(
+      path.join(group, "add.js"),
+      `exports.default = {
+        name: "add",
+        description: "Add",
+        options: [
+          { name: "amount", description: "", type: "integer", required: true },
+          { name: "note", description: "" },
+        ],
+        run(context) {
+          globalThis.__componentCalls.push({
+            options: context.options, guildId: context.guildId, source: context.source,
+          });
+          return {
+            description: "Added " + context.options.amount,
+            buttons: [{ label: "Again", command: "panel add " + context.options.amount }],
+          };
+        },
+      };`
+    );
+    fs.writeFileSync(
+      path.join(group, "admin.js"),
+      `exports.default = {
+        name: "admin", description: "Admin", permission: "ManageGuild", guild: true,
+        run: () => "Admin done",
+      };`
+    );
+    (globalThis as any).__componentCalls = calls;
+    CommandRegistry.use(folder);
+    CommandRegistry.initiate();
+  });
+
+  after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  beforeEach(() => (calls.length = 0));
+
+  /**
+   * A fake button or menu interaction recording what the bot answers.
+   */
+  function click(customId: string, options: { value?: string; permissions?: bigint; guildId?: string | null } = {}) {
+    const log: { type: string; message: any }[] = [];
+    const guildId = options.guildId === undefined ? "g1" : options.guildId;
+    const interaction = {
+      customId,
+      guildId,
+      client: {},
+      user: { displayName: "Steve" },
+      values: options.value !== undefined ? [options.value] : [],
+      deferred: false,
+      replied: false,
+      memberPermissions: new PermissionsBitField(options.permissions ?? 0n),
+      inGuild: () => guildId !== null,
+      isStringSelectMenu: () => options.value !== undefined,
+      reply: async (message: any) => log.push({ type: "reply", message }),
+      deferUpdate: async () => log.push({ type: "deferUpdate", message: undefined }),
+      deferReply: async () => log.push({ type: "deferReply", message: undefined }),
+      editReply: async (message: any) => log.push({ type: "editReply", message }),
+    };
+    return { interaction: interaction as never, log };
+  }
+
+  it("runs the command of a button and replaces its message", async () => {
+    const { interaction, log } = click(encodeId(0, "panel add 3"));
+    assert.equal(await runComponent(interaction), true);
+
+    assert.deepEqual(calls, [{ options: { amount: 3 }, guildId: "g1", source: "discord" }]);
+    assert.deepEqual(log.map((entry) => entry.type), ["deferUpdate", "editReply"]);
+    const edited = log[1].message;
+    assert.equal(edited.content, null);
+    assert.equal(edited.embeds[0].title, "Panel");
+    assert.equal(edited.embeds[0].description, "Added 3");
+    assert.equal(edited.components.length, 1);
+  });
+
+  it("adds the chosen value of a menu to the command", async () => {
+    const { interaction } = click(encodeId(0, "panel add 5"), { value: "big order" });
+    await runComponent(interaction);
+    assert.deepEqual(calls[0].options, { amount: 5, note: "big order" });
+  });
+
+  it("sends a new message when the button asks for it", async () => {
+    const { interaction, log } = click(encodeId(0, "panel add 1", true));
+    await runComponent(interaction);
+    assert.deepEqual(log.map((entry) => entry.type), ["deferReply", "editReply"]);
+  });
+
+  it("explains privately why it cannot run", async () => {
+    const cases: [string, Parameters<typeof click>[1], RegExp][] = [
+      ["panel admin", {}, /ManageGuild permission/],
+      ["panel admin", { permissions: PermissionFlagsBits.ManageGuild, guildId: null }, /only works in a server/],
+      ["panel add many", {}, /must be an integer/],
+      ["panel gone", {}, /does not exist anymore/],
+    ];
+    for (const [line, options, reason] of cases) {
+      const { interaction, log } = click(encodeId(0, line), options);
+      await runComponent(interaction);
+      assert.equal(log.length, 1, line);
+      assert.equal(log[0].type, "reply");
+      assert.match(log[0].message.content, reason);
+      assert.equal(log[0].message.flags, 64); // Ephemeral
+    }
+    assert.equal(calls.length, 0);
+
+    const { interaction, log } = click(encodeId(0, "panel admin"), {
+      permissions: PermissionFlagsBits.ManageGuild,
+    });
+    await runComponent(interaction);
+    assert.equal(log[1].message.embeds[0].description, "Admin done");
+  });
+
+  it("leaves the components made by something else", async () => {
+    const { interaction, log } = click("pagination-next");
+    assert.equal(await runComponent(interaction), false);
+    assert.deepEqual(log, []);
   });
 });

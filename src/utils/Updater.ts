@@ -13,7 +13,8 @@ interface MessageAPI {
   description: string;
   url?: string;
   field?: Array<APIEmbedField>;
-  actionRow?: any;
+  /** The rows of buttons and menus under the message. */
+  components?: BaseMessageOptions["components"];
 }
 
 /**
@@ -63,7 +64,7 @@ class Updater {
     };
     return {
       embeds: [embed],
-      components: message.actionRow ? [message.actionRow] : [],
+      components: message.components ?? [],
     };
   }
 

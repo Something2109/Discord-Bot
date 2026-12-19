@@ -1,6 +1,7 @@
 import {
   ChatInputCommandInteraction,
   Client,
+  MessageComponentInteraction,
   PermissionFlagsBits,
 } from "discord.js";
 
@@ -48,6 +49,37 @@ interface OptionSpec {
 type OptionValue = string | number | boolean | undefined;
 type OptionValues = { [name: string]: OptionValue };
 
+type ButtonStyle = "primary" | "secondary" | "success" | "danger";
+
+/**
+ * A button running a command when clicked, like "music skip".
+ * The command runs as if the user who clicked had typed it.
+ */
+interface Button {
+  label: string;
+  /** The command line to run, with its options: "mc-server start survival". */
+  command: string;
+  style?: ButtonStyle;
+  disabled?: boolean;
+  /**
+   * Send the result as a new message instead of
+   * replacing the message of the button.
+   */
+  newMessage?: boolean;
+}
+
+/**
+ * A menu running a command with the chosen value as its last option.
+ */
+interface SelectMenu {
+  placeholder: string;
+  /** The command line the value is added to: "mc-server start". */
+  command: string;
+  /** At most 25 choices are shown on Discord. */
+  choices: Choice[];
+  newMessage?: boolean;
+}
+
 /**
  * A reply that both Discord (as an embed) and the CLI (as text) can show.
  */
@@ -56,6 +88,10 @@ interface Reply {
   title?: string;
   url?: string;
   fields?: { name: string; value: string }[];
+  /** Buttons under the message, 5 per row. Shown as commands on the CLI. */
+  buttons?: Button[];
+  /** A menu under the message, shown as a command and its choices on the CLI. */
+  select?: SelectMenu;
 }
 
 type Result = string | Reply;
@@ -69,8 +105,11 @@ interface Context<Options extends OptionValues = OptionValues> {
   options: Options;
   /** The guild the command is for: where it was sent on Discord, the selected one on the CLI. */
   guildId?: string;
-  /** Only set when the command comes from Discord. */
-  interaction?: ChatInputCommandInteraction;
+  /**
+   * Only set when the command comes from Discord:
+   * a slash command, or a button or menu of a reply.
+   */
+  interaction?: ChatInputCommandInteraction | MessageComponentInteraction;
 }
 
 /**
@@ -161,6 +200,9 @@ export {
   OptionValues,
   Reply,
   Result,
+  Button,
+  ButtonStyle,
+  SelectMenu,
   Context,
   GuildContext,
   Command,

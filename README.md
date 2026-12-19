@@ -87,3 +87,24 @@ export default defineCommand<{ number?: number }>({
 ```
 
 Files starting with `_` are not commands: `_group.ts` gives the description and title of its folder and can hold the code its commands share.
+
+### Buttons and menus
+
+A reply can have buttons and a menu, each running another command as if the user who clicked had typed it:
+
+```ts
+return {
+  description: "Now playing: ...",
+  buttons: [
+    { label: "Pause", command: "music pause" },
+    { label: "Stop", command: "music stop", style: "danger" },
+  ],
+  select: {
+    placeholder: "Choose a world",
+    command: "mc-server start", // the chosen value is added as the last option
+    choices: [{ name: "Survival", value: "survival" }],
+  },
+};
+```
+
+The command checks its permission and guild for the user who clicked, and its result replaces the message of the button, or comes as a new message with `newMessage: true`. The command is kept in the button itself, so the buttons still work after the bot restarts; a command line can be at most about 90 characters. In the console, the buttons and menu are shown as the commands to type.

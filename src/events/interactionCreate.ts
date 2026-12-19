@@ -1,7 +1,9 @@
-import { Events, BaseInteraction } from "discord.js";
+import { Events, BaseInteraction, MessageFlags } from "discord.js";
 import { CustomClient } from "../utils/Client";
 import {
+  componentLine,
   runAutocomplete,
+  runComponent,
   runDiscordCommand,
 } from "../utils/command/Discord";
 
@@ -17,6 +19,31 @@ module.exports = {
         );
         await interaction.respond([]).catch(() => {});
       });
+      return;
+    }
+    if (interaction.isButton() || interaction.isStringSelectMenu()) {
+      const line = componentLine(interaction)?.line;
+      if (!line) return; // A component handled somewhere else
+
+      const client = interaction.client as CustomClient;
+      const user = interaction.user.displayName;
+      const guild = interaction.guild?.name ?? "direct message";
+      client.logger.log(`Executing ${line} clicked by ${user} in ${guild}.`);
+
+      try {
+        await runComponent(interaction);
+      } catch (error) {
+        client.logger.error(error, `Error executing ${line}`);
+        const reply = {
+          content: `Error executing ${line}`,
+          flags: MessageFlags.Ephemeral,
+        } as const;
+        if (interaction.deferred || interaction.replied) {
+          await interaction.followUp(reply).catch(() => {});
+        } else {
+          await interaction.reply(reply).catch(() => {});
+        }
+      }
       return;
     }
     if (!interaction.isChatInputCommand()) return;

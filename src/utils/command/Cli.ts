@@ -8,6 +8,7 @@ import {
   Result,
   isGroup,
 } from "./Command";
+import { componentsText } from "./Components";
 import { CommandRegistry, Entry } from "./Registry";
 
 /**
@@ -198,6 +199,7 @@ function render(result: Result): string {
           result.title ? `${result.title}: ${result.description}` : result.description,
           ...(result.url ? [`\t${result.url}`] : []),
           ...(result.fields ?? []).map(({ name, value }) => `\t${name}: ${value}`),
+          ...componentsText(result),
         ].join("\n");
 
   return text.replace(/<@!?(\d+)>/g, (mention, id) => {

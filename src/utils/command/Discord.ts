@@ -1,8 +1,12 @@
 import {
   AutocompleteInteraction,
   BaseMessageOptions,
+  ButtonInteraction,
   ChatInputCommandInteraction,
+  MessageComponentInteraction,
+  MessageFlags,
   PermissionFlagsBits,
+  StringSelectMenuInteraction,
 } from "discord.js";
 import { Updater } from "../Updater";
 import {
@@ -12,6 +16,8 @@ import {
   Result,
   isGroup,
 } from "./Command";
+import { readOptions as readCliOptions, tokenize } from "./Cli";
+import { buildRows, decodeId, withValue } from "./Components";
 import { CommandRegistry } from "./Registry";
 
 /**
@@ -20,7 +26,7 @@ import { CommandRegistry } from "./Registry";
  */
 function render(result: Result, title?: string): BaseMessageOptions {
   if (typeof result === "string") {
-    if (!title) return { content: result };
+    if (!title) return { content: result, embeds: [], components: [] };
     result = { description: result };
   }
 
@@ -29,7 +35,38 @@ function render(result: Result, title?: string): BaseMessageOptions {
     description: result.description,
     url: result.url,
     field: result.fields,
+    components: buildRows(result),
   });
+}
+
+/**
+ * The reason the user of the interaction cannot run the command, if any.
+ */
+function refusal(
+  command: AnyCommand,
+  interaction: ChatInputCommandInteraction | MessageComponentInteraction
+): string | undefined {
+  if (command.guild && !interaction.inGuild()) {
+    return "This command only works in a server";
+  }
+  if (
+    command.permission &&
+    !interaction.memberPermissions?.has(PermissionFlagsBits[command.permission])
+  ) {
+    return `You need the ${command.permission} permission to do this`;
+  }
+}
+
+/**
+ * Run the command: its check first, then the command itself.
+ */
+async function execute(command: AnyCommand, context: Context): Promise<Result> {
+  // The guild is checked before for the guild commands
+  const run = command as AnyCommand & {
+    before?: (context: Context) => Promise<Result | void>;
+    run: (context: Context) => Promise<Result> | Result;
+  };
+  return (await run.before?.(context)) ?? (await run.run(context));
 }
 
 /**
@@ -87,39 +124,108 @@ async function runDiscordCommand(interaction: ChatInputCommandInteraction) {
 
   await interaction.deferReply();
 
-  if (command.guild && !interaction.inGuild()) {
-    await interaction.editReply(
-      render("This command only works in a server", title)
-    );
+  const refused = refusal(command, interaction);
+  if (refused) {
+    await interaction.editReply(render(refused, title));
     return true;
   }
 
-  if (
-    command.permission &&
-    !interaction.memberPermissions?.has(PermissionFlagsBits[command.permission])
-  ) {
-    await interaction.editReply(
-      render(`You need the ${command.permission} permission to do this`, title)
-    );
-    return true;
-  }
-
-  const context: Context = {
+  const result = await execute(command, {
     source: "discord",
     client: interaction.client,
     options: readOptions(command, interaction),
     guildId: interaction.guildId ?? undefined,
     interaction,
-  };
-
-  // The guild is checked above for the guild commands
-  const run = command as AnyCommand & {
-    before?: (context: Context) => Promise<Result | void>;
-    run: (context: Context) => Promise<Result> | Result;
-  };
-  const result = (await run.before?.(context)) ?? (await run.run(context));
+  });
 
   await interaction.editReply(render(result, title));
+  return true;
+}
+
+/**
+ * Find the Discord command of a command line, like "music skip 2".
+ * @returns The command, the title of its group and the words left.
+ */
+function findLine(line: string) {
+  const [name, ...args] = tokenize(line);
+  const entry = name ? CommandRegistry.get(name, "discord") : undefined;
+  if (!entry) return undefined;
+  if (!isGroup(entry)) return { command: entry, args };
+
+  const command = CommandRegistry.subcommands(entry, "discord").find(
+    (command) => command.name === args[0]
+  );
+  return command ? { command, title: entry.title, args: args.slice(1) } : undefined;
+}
+
+/**
+ * The command line a button or menu runs, with the chosen value of a menu.
+ * @returns Undefined for a component not made by the commands.
+ */
+function componentLine(
+  interaction: ButtonInteraction | StringSelectMenuInteraction
+) {
+  const action = decodeId(interaction.customId);
+  if (!action) return undefined;
+  const line = interaction.isStringSelectMenu()
+    ? withValue(action.command, interaction.values[0] ?? "")
+    : action.command;
+  return { line, newMessage: action.newMessage };
+}
+
+/**
+ * Run the command of a clicked button or a chosen menu value, as if the
+ * user had typed it. The result replaces the message of the component,
+ * or comes as a new message if the component asks for it.
+ * @returns False if the component was not made by the commands.
+ */
+async function runComponent(
+  interaction: ButtonInteraction | StringSelectMenuInteraction
+) {
+  const action = componentLine(interaction);
+  if (!action) return false;
+
+  // Only the user who clicked sees why it cannot run
+  const refuse = (content: string) =>
+    interaction.reply({ content, flags: MessageFlags.Ephemeral });
+
+  const found = findLine(action.line);
+  if (!found) {
+    await refuse(`The command "${action.line}" does not exist anymore`);
+    return true;
+  }
+  const { command, title, args } = found;
+
+  const refused = refusal(command, interaction);
+  if (refused) {
+    await refuse(refused);
+    return true;
+  }
+
+  const options = readCliOptions(command.options, args);
+  if (typeof options === "string") {
+    await refuse(options);
+    return true;
+  }
+
+  if (action.newMessage) await interaction.deferReply();
+  else await interaction.deferUpdate();
+
+  const result = await execute(command, {
+    source: "discord",
+    client: interaction.client,
+    options,
+    guildId: interaction.guildId ?? undefined,
+    interaction,
+  });
+
+  const message = render(result, title);
+  await interaction.editReply({
+    // Clear what the new message does not have
+    content: message.content ?? null,
+    embeds: message.embeds ?? [],
+    components: message.components ?? [],
+  });
   return true;
 }
 
@@ -148,4 +254,4 @@ async function runAutocomplete(interaction: AutocompleteInteraction) {
   );
 }
 
-export { runDiscordCommand, runAutocomplete, render };
+export { runDiscordCommand, runAutocomplete, runComponent, componentLine, render };

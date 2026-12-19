@@ -22,7 +22,8 @@ interface Player {
    * @param title The title to represent in the list.
    * @param length The length of the song to allocate the buffer.
    * @param channel The channel of the sent request to send update.
-   * @returns The Audio info of the song added to the queue or undefined.
+   * @returns The Audio info of the songs added to the queue, empty if none is found.
+   * @throws When the songs cannot be fetched, like a YouTube API error.
    */
   add(url: string): Promise<AudioInfo[]>;
 
@@ -193,9 +194,9 @@ class DefaultPlayer extends AudioPlayer implements Player {
       this.logger.log(`Added ${NewAudio.length} songs to the player queue`);
       return NewAudio;
     } catch (error) {
-      this.logger.error(error);
+      this.logger.error(error, `Cannot add ${str} to the player queue`);
+      throw error;
     }
-    return [];
   }
 
   public remove(position: number, number: number | null): AudioInfo[] {

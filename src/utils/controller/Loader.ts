@@ -147,7 +147,7 @@ class ControllerLoader {
       const controller = this.create(exported);
 
       if (!controller?.name || typeof controller.execute !== "function") {
-        this.logger.log(`[WARNING] Invalid command exported in ${filePath}`);
+        this.logger.warn(`Invalid command exported in ${filePath}`);
       } else if ("data" in controller) {
         result.discord.push(controller as DiscordController);
       } else if ("help" in controller) {

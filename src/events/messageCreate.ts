@@ -21,7 +21,7 @@ module.exports = {
         let replySentence = guildData.get(WarningSentenceList).get();
         if (!replySentence) replySentence = "Stop saying the banned word";
 
-        message.reply(`${replySentence}, ${message.author}`);
+        await message.reply(`${replySentence}, ${message.author}`);
       }
     }
   },

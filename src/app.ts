@@ -6,6 +6,20 @@ import { Database } from "./utils/database/Database";
 import ConsoleLineInterface from "./utils/logging/Console";
 import { CustomClient } from "./utils/Client";
 import { ConsoleClient } from "./utils/ConsoleClient";
+import { Logger } from "./utils/Logger";
+
+const processLogger = new Logger("PRC");
+
+// A promise rejected with nobody to catch it: log it and keep running
+process.on("unhandledRejection", (reason) => {
+  processLogger.error(reason, "Unhandled promise rejection");
+});
+
+// The state of the bot is unknown after this: log it and stop
+process.on("uncaughtException", (error) => {
+  processLogger.error(error, "Uncaught exception, stopping the bot");
+  ConsoleLineInterface.exit(1);
+});
 
 CommandLoader.use(path.join(__dirname, "commands"));
 
@@ -26,10 +40,16 @@ const client = new CustomClient({
 client.initiateEvent();
 
 // Log in to Discord with your client's token
-client.login(process.env.TOKEN);
-
-client.existingGuildCheck().then(() => {
-  for (const guildId in Database.guilds) {
-    CommandLoader.updateCommands(guildId);
-  }
+client.login(process.env.TOKEN).catch((error) => {
+  client.logger.error(error, "Cannot log in to Discord");
+  ConsoleLineInterface.exit(1);
 });
+
+client
+  .existingGuildCheck()
+  .then(() => {
+    for (const guildId in Database.guilds) {
+      CommandLoader.updateCommands(guildId);
+    }
+  })
+  .catch((error) => client.logger.error(error, "Cannot check the guilds"));

@@ -162,7 +162,8 @@ class Youtube {
    * Send a REST request with the given url and parameters.
    * @param url The URL string.
    * @param param The search param object.
-   * @returns the items if success else undefined.
+   * @returns The items of the response.
+   * @throws When the API answers with an error, like a wrong key or no quota left.
    */
   private async RESTGet<Content extends YoutubeContentDetails>(
     url: string,
@@ -175,7 +176,11 @@ class Youtube {
       const body = await response.json();
       return body.items;
     }
-    return undefined;
+
+    // The url holds the API key, so it is left out of the error
+    const body = await response.json().catch(() => undefined);
+    const reason = body?.error?.message ?? response.statusText;
+    throw new Error(`YouTube API error ${response.status}: ${reason}`);
   }
 
   /**

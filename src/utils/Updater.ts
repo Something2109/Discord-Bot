@@ -5,6 +5,7 @@ import {
   SendableChannels,
   TextBasedChannel,
 } from "discord.js";
+import { Logger } from "./Logger";
 
 const MaxFieldNumber = 25;
 interface MessageAPI {
@@ -21,6 +22,7 @@ interface MessageAPI {
  * type and sending update to the channel set in it.
  */
 class Updater {
+  private static readonly logger = new Logger("UPD");
   private readonly title: string;
   private textChannel: SendableChannels | undefined;
 
@@ -70,7 +72,14 @@ class Updater {
    * @returns The message in Discord format.
    */
   async send(message: MessageAPI): Promise<Message | undefined> {
-    return this.textChannel?.send(this.message(message));
+    try {
+      return await this.textChannel?.send(this.message(message));
+    } catch (error) {
+      // Most often a missing permission in the channel: the update is
+      // not worth stopping the caller for, so only log it.
+      Updater.logger.error(error, `Cannot send the ${this.title} update`);
+      return undefined;
+    }
   }
 
   static field(name: string, value: string): APIEmbedField {

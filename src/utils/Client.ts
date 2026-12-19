@@ -1,4 +1,4 @@
-import { Client, ClientOptions } from "discord.js";
+import { Client, ClientOptions, Events } from "discord.js";
 import fs from "node:fs";
 import path from "node:path";
 import { Database } from "./database/Database";
@@ -20,6 +20,10 @@ class CustomClient extends Client {
     this.logger = new Logger("BOT");
 
     this.logger.log("Creating client");
+
+    // Without a listener, an "error" event is thrown and stops the bot
+    this.on(Events.Error, (error) => this.logger.error(error, "Client error"));
+    this.on(Events.Warn, (message) => this.logger.warn(message));
   }
 
   /**
@@ -51,9 +55,17 @@ class CustomClient extends Client {
     for (const file of eventFiles) {
       const filePath = path.join(eventsPath, file);
       const event = require(filePath);
+      // Log the errors of an event, sync or async, instead of leaving them unhandled
+      const listener = (...args: unknown[]) =>
+        Promise.resolve()
+          .then(() => event.execute(...args))
+          .catch((error) =>
+            this.logger.error(error, `Error in the ${event.name} event`)
+          );
+
       event.once
-        ? this.once(event.name, (...args) => event.execute(...args))
-        : this.on(event.name, (...args) => event.execute(...args));
+        ? this.once(event.name, listener)
+        : this.on(event.name, listener);
     }
   }
 }

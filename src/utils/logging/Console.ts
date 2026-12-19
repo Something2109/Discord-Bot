@@ -1,4 +1,5 @@
 import readline from "readline";
+import FileLog from "./File";
 
 class ConsoleLineInterface {
   // Created when the command listener is added, so that importing
@@ -69,9 +70,10 @@ class ConsoleLineInterface {
    * the exit command or the sigint signal from the interface.
    * @returns The string indicate the exit of the program.
    */
-  static exit() {
+  static exit(code = 0) {
     ConsoleLineInterface.terminal?.close();
-    process.exit();
+    // Wait for the log lines left in the buffer to be written
+    FileLog.close().finally(() => process.exit(code));
   }
 
   /**

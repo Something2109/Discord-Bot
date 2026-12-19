@@ -24,9 +24,15 @@ class Executor extends MusicSubcommand<AddOptions> {
   }
 
   async execute({ url, guildId }: AddOptions & GuildOption) {
-    const result = await this.player(guildId).add(url.toString());
+    let result;
+    try {
+      result = await this.player(guildId).add(url.toString());
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return `Cannot add the song: ${reason}`;
+    }
 
-    if (result.length === 0) return "Invalid link";
+    if (result.length === 0) return "No song found for this link or keyword";
 
     return result;
   }

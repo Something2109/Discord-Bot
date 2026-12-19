@@ -25,9 +25,12 @@ class ConsoleClient {
         this.logger.log(
           `Executing ${commandName} sent from the console line interface.`
         );
-        executor.execute(option).then((result: string) => {
-          this.logger.log(result);
-        });
+        executor
+          .execute(option)
+          .then((result: string) => this.logger.log(result))
+          .catch((error) =>
+            this.logger.error(error, `Error executing ${commandName}`)
+          );
       } else {
         this.logger.log(`Cannot find command name from key ${commandName}`);
       }

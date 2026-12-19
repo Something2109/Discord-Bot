@@ -194,14 +194,17 @@ class DefaultServer implements Server {
    * @param updater The updater to update important info to the user.
    */
   private spawnServer() {
-    this.process = spawn("java", this.Config.Arguments, {
+    const child = spawn("java", this.Config.Arguments, {
       cwd: this.Config.Directory,
     });
-    if (this.process) {
-      this.process.stdout?.on("data", this.onData.bind(this));
-      this.process.stderr?.on("data", this.onError.bind(this));
-      this.process.on("close", this.onClose.bind(this));
-    }
+    this.process = child;
+
+    child.stdout?.on("data", this.onData.bind(this));
+    child.stderr?.on("data", this.onStderr.bind(this));
+    // Emitted when java cannot be started, e.g. it is not installed.
+    // Without a listener it would stop the bot.
+    child.on("error", (error) => this.onError(child, error));
+    child.on("close", (code, signal) => this.onClose(child, code, signal));
   }
 
   /**
@@ -212,7 +215,7 @@ class DefaultServer implements Server {
     const dataStr: string = data.toString();
     const rawMessages = dataStr.split("\n").filter((value) => value.length);
     rawMessages.forEach((rawMessage) => {
-      console.log(rawMessage);
+      this.logger.log(rawMessage);
       if (this.starting) {
         this.onStarting(rawMessage);
       } else if (!rawMessage.match(/<[a-zA-Z0-9_]{2,16}>/)) {
@@ -260,20 +263,54 @@ class DefaultServer implements Server {
 
   /**
    * Function executed when the server process is closed.
+   * @param child The process that closed.
+   * @param code The exit code, null if it was stopped by a signal.
+   * @param signal The signal that stopped it, if any.
    */
-  private onClose() {
-    this.updateSender?.send({
-      description: "Server stops successfully",
-    });
+  private onClose(
+    child: ChildProcess,
+    code: number | null,
+    signal: NodeJS.Signals | null
+  ) {
+    // Already handled: killed by the bot or after a process error
+    if (this.process !== child) return;
+
+    if (code === 0) {
+      this.logger.log("Server stopped");
+      this.updateSender?.send({ description: "Server stops successfully" });
+    } else {
+      const reason = code !== null ? `exit code ${code}` : `signal ${signal}`;
+      this.logger.warn(`Server stopped unexpectedly with ${reason}`);
+      this.updateSender?.send({
+        description: `Server stops unexpectedly (${reason})`,
+      });
+    }
     this.killServer();
   }
 
   /**
-   * Function executed when there is error from the server.
-   * @param data The data error string.
+   * Function executed when the server writes to its error output.
+   * Java and the server also write warnings there,
+   * so it is logged without stopping the server.
+   * @param data The data from the error stream of the server process.
    */
-  private onError(error: any) {
-    this.logger.error(error);
+  private onStderr(data: Buffer) {
+    data
+      .toString()
+      .split("\n")
+      .filter((line) => line.trim().length)
+      .forEach((line) => this.logger.warn(`Server: ${line}`));
+  }
+
+  /**
+   * Function executed when the server process cannot be started or killed.
+   * @param child The process with the error.
+   * @param error The error.
+   */
+  private onError(child: ChildProcess, error: Error) {
+    this.logger.error(error, "Server process error");
+    if (this.process !== child) return;
+
     this.updateSender?.send({ description: "Server encounters error" });
     this.killServer();
   }

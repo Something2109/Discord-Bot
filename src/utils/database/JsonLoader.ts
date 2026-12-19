@@ -14,6 +14,9 @@ abstract class JsonLoader<T> {
   protected static logger: Logger;
   private saveCooldown?: NodeJS.Timeout;
 
+  // Loaders with changes not yet written, flushed when the process exits.
+  private static pending = new Set<JsonLoader<any>>();
+
   constructor(filePath: string) {
     if (!JsonLoader.logger) {
       JsonLoader.logger = new Logger("LDR");
@@ -36,20 +39,27 @@ abstract class JsonLoader<T> {
    * Save the data to Json file.
    */
   protected save() {
-    if (this.saveCooldown) {
-      clearTimeout(this.saveCooldown);
-    }
-    this.saveCooldown = setTimeout(() => {
-      if (!fs.existsSync(this.path)) {
-        fs.mkdirSync(this.path);
-      }
-      fs.writeFileSync(this.path, JSON.stringify(this.list));
-      JsonLoader.logger.log(
-        `Save ${path.basename(this.path)} to ${path.dirname(this.path)}`
-      );
+    clearTimeout(this.saveCooldown);
+    JsonLoader.pending.add(this);
+    this.saveCooldown = setTimeout(() => this.flush(), 10000);
+  }
 
-      this.saveCooldown = undefined;
-    }, 10000);
+  /**
+   * Write the unsaved data to the file immediately.
+   */
+  flush() {
+    if (!JsonLoader.pending.delete(this)) return;
+
+    clearTimeout(this.saveCooldown);
+    this.saveCooldown = undefined;
+
+    // The folder is gone if the guild was removed, nothing to save then.
+    if (!fs.existsSync(path.dirname(this.path))) return;
+
+    fs.writeFileSync(this.path, JSON.stringify(this.list));
+    JsonLoader.logger.log(
+      `Save ${path.basename(this.path)} to ${path.dirname(this.path)}`
+    );
   }
 
   /**
@@ -65,5 +75,9 @@ abstract class JsonLoader<T> {
     }
   }
 }
+
+process.on("exit", () => {
+  JsonLoader["pending"].forEach((loader) => loader.flush());
+});
 
 export { JsonLoader };

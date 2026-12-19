@@ -42,6 +42,10 @@ class Updater {
     this.textChannel = channel;
   }
 
+  get channelId(): string | undefined {
+    return this.textChannel?.id;
+  }
+
   /**
    * Create the message to send to the discord channel.
    * @param message The message to send.

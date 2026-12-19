@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { Collection } from "discord.js";
 import {
   CliContext,
   completeCli,
   readOptions,
   runCliCommand,
+  runLine,
   tokenize,
 } from "./Cli";
+import { CommandRegistry } from "./Registry";
 
 describe("Cli", () => {
   describe("tokenize", () => {
@@ -146,6 +151,34 @@ describe("Cli", () => {
 
     it("ignores an empty line", async () => {
       assert.equal(await runCliCommand("   "), "");
+    });
+  });
+
+  describe("runLine on the web panel", () => {
+    let folder: string;
+
+    before(() => {
+      folder = fs.mkdtempSync(path.join(os.tmpdir(), "web-surface-"));
+      fs.writeFileSync(
+        path.join(folder, "whoami.js"),
+        `exports.default = {
+          name: "whoami", description: "", guild: true,
+          run: (context) => context.source + " in " + context.guildId,
+        };`
+      );
+      CommandRegistry.use(folder);
+      CommandRegistry.initiate();
+    });
+    after(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+    it("runs the commands of every surface, as the web", async () => {
+      assert.equal(await runLine("whoami", "web", "g1"), "web in g1");
+      assert.equal(await runLine("whoami", "web"), "Choose a server first");
+    });
+
+    it("cannot run the commands kept for the console", async () => {
+      for (const line of ["exit", "guild list", "help"])
+        assert.equal(await runLine(line, "web"), `Unknown command "${line.split(" ")[0]}"`);
     });
   });
 

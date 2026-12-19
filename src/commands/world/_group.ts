@@ -15,12 +15,12 @@ export default defineGroup({
 export { worlds };
 
 /**
- * True if the user can manage the worlds: on the console always,
+ * True if the user can manage the worlds: on the console and web panel always,
  * on Discord with the Manage Server permission.
  */
 export function isManager(context: Context) {
   return (
-    context.source === "cli" ||
+    context.source !== "discord" ||
     !!context.interaction?.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
   );
 }

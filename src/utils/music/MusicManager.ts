@@ -66,12 +66,21 @@ class MusicManager {
   }
 
   /**
-   * The ids of the guilds the bot is connected to a voice channel in.
+   * What the player of the guild does now, if it has one.
    */
-  static get connectedGuilds(): string[] {
-    return [...this.sessions]
-      .filter(([, session]) => session.connection.connected)
-      .map(([guildId]) => guildId);
+  static state(guildId: string) {
+    const session = this.sessions.get(guildId);
+    if (!session) return undefined;
+    const { player } = session;
+    return {
+      connected: session.connection.connected,
+      playing: player.current,
+      paused: player.isPaused,
+      looping: player.isLooping,
+      queue: player.list.slice(0, 10),
+      queueLength: player.list.length,
+      updatesChannelId: session.updater.channelId,
+    };
   }
 }
 

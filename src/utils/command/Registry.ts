@@ -46,7 +46,10 @@ class CommandRegistry {
     this.logger.log("Loading commands");
 
     const entries = new Map<string, Entry>();
-    this.folders.forEach((folder) => this.load(folder, entries));
+    this.folders.forEach((folder) => {
+      if (fs.existsSync(folder)) this.load(folder, entries);
+      else this.logger.warn(`The command folder ${folder} does not exist`);
+    });
     this.entries = entries;
   }
 

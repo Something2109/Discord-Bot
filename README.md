@@ -72,6 +72,14 @@ The world names are suggested while typing: the Discord autocomplete, and the Ta
 
 Run `npm test` to compile the bot and run the tests.
 
+## Web panel
+
+Set `WEB_PORT` and `WEB_TOKEN` (at least 12 characters) to open a control panel at `http://<this computer>:<WEB_PORT>`. It shows the Minecraft server, the music and who is in voice in each Discord server, and runs the commands as the bot owner, with the same buttons and menus as on Discord.
+
+- It only answers the local network, link-local addresses and Tailscale (100.64.0.0/10), checked on the connection itself, and needs the token for every request; an address is locked for a minute after 5 wrong tokens.
+- It runs the commands of the `web` surface: every command except those kept for the console (`surfaces: ["cli"]`), like `exit`, `mc-server cmd`, `world delete` or `mc-version remove`. Each command run is logged with the address.
+- The Discord information comes from the gateway cache of the bot, never from the Discord API, so the panel refreshing every few seconds cannot hit the rate limits.
+
 ## Adding a command
 
 Each file in `src/commands` is a command and each folder a group of subcommands. A file exports its command with `defineCommand`, which works on Discord and in the console:

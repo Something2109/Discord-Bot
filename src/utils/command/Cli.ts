@@ -6,6 +6,7 @@ import {
   OptionSpec,
   OptionValues,
   Result,
+  Surface,
   isGroup,
 } from "./Command";
 import { componentsText } from "./Components";
@@ -110,7 +111,7 @@ function usage(command: AnyCommand, prefix = "") {
 /**
  * The help text of a command or group.
  */
-function help(entry: Entry): string {
+function help(entry: Entry, surface: Surface = "cli"): string {
   if (!isGroup(entry)) {
     const lines = [`${usage(entry)}: ${entry.description}`];
     (entry.options ?? []).forEach(({ name, description }) =>
@@ -120,7 +121,7 @@ function help(entry: Entry): string {
   }
 
   const lines = [`${entry.name}: ${entry.description}`];
-  for (const command of CommandRegistry.subcommands(entry, "cli")) {
+  for (const command of CommandRegistry.subcommands(entry, surface)) {
     lines.push(`\t${usage(command, `${entry.name} `)}: ${command.description}`);
     (command.options ?? []).forEach(({ name, description }) =>
       lines.push(`\t\t${name}: ${description}`)
@@ -209,31 +210,39 @@ function render(result: Result): string {
 }
 
 /**
- * Run a console line as a command.
- * @returns The text to show.
+ * Run a command line as the bot owner, from the console or the web panel.
+ * Only the commands of the surface can run: the web panel cannot run
+ * the commands kept for the console, like "exit" or "world delete".
+ * @param guildId The guild the guild commands act on.
+ * @returns The result of the command, or the reason it cannot run.
  */
-async function runCliCommand(line: string): Promise<string> {
+async function runLine(
+  line: string,
+  surface: "cli" | "web",
+  guildId?: string
+): Promise<Result> {
   const [name, ...args] = tokenize(line);
   if (!name) return "";
 
-  const entry = CommandRegistry.get(name, "cli");
-  if (!entry) return `Unknown command "${name}", type "help" for the list`;
+  const entry = CommandRegistry.get(name, surface);
+  if (!entry) return `Unknown command "${name}"`;
 
   let command: AnyCommand;
   if (isGroup(entry)) {
     const subName = args.shift();
-    const sub = CommandRegistry.subcommands(entry, "cli").find(
+    const sub = CommandRegistry.subcommands(entry, surface).find(
       (command) => command.name === subName
     );
-    if (!sub) return help(entry);
+    if (!sub) return help(entry, surface);
     command = sub;
   } else {
     command = entry;
   }
 
-  const guild = CliContext.guild;
-  if (command.guild && !guild) {
-    return 'Choose a server first with "guild use <number|name|id>", see "guild list"';
+  if (command.guild && !guildId) {
+    return surface === "cli"
+      ? 'Choose a server first with "guild use <number|name|id>", see "guild list"'
+      : "Choose a server first";
   }
 
   const options = readOptions(command.options, args);
@@ -243,17 +252,27 @@ async function runCliCommand(line: string): Promise<string> {
   }
 
   const context: Context = {
-    source: "cli",
+    source: surface,
     client: CliContext.client!,
     options,
-    guildId: guild?.id,
+    guildId,
   };
 
   const run = command as AnyCommand & {
     before?: (context: Context) => Promise<Result | void>;
     run: (context: Context) => Promise<Result> | Result;
   };
-  const result = (await run.before?.(context)) ?? (await run.run(context));
+  return (await run.before?.(context)) ?? (await run.run(context));
+}
+
+/**
+ * Run a console line as a command, on the guild chosen in the console.
+ * @returns The text to show.
+ */
+async function runCliCommand(line: string): Promise<string> {
+  const result = await runLine(line, "cli", CliContext.guild?.id);
+  if (typeof result === "string" && result.startsWith("Unknown command"))
+    return `${result}, type "help" for the list`;
   return render(result);
 }
 
@@ -306,6 +325,7 @@ async function completeCli(line: string): Promise<[string[], string]> {
 
 export {
   CliContext,
+  runLine,
   runCliCommand,
   completeCli,
   help,

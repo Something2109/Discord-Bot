@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { AddressInfo } from "node:net";
+import { Server } from "node:http";
+import { createWebPanel, isLocalAddress } from "./WebPanel";
+
+describe("WebPanel", () => {
+  const TOKEN = "a-long-test-token";
+  let server: Server;
+  let base: string;
+  const ran: [string, string | undefined][] = [];
+  const audits: string[] = [];
+
+  before(async () => {
+    const app = createWebPanel({
+      token: TOKEN,
+      run: async (line, guildId) => {
+        ran.push([line, guildId]);
+        return { description: `Ran ${line}`, buttons: [{ label: "Stop", command: "mc-server stop" }] };
+      },
+      state: async (guildId) => ({ guildId: guildId ?? null }),
+      knowsGuild: (guildId) => guildId === "g1",
+      audit: (message) => audits.push(message),
+    });
+    server = app.listen(0, "127.0.0.1");
+    await new Promise((resolve) => server.once("listening", resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  after(() => server.close());
+  beforeEach(() => {
+    ran.length = 0;
+    audits.length = 0;
+  });
+
+  const request = (path: string, options: { token?: string; body?: unknown } = {}) =>
+    fetch(base + path, {
+      method: options.body ? "POST" : "GET",
+      headers: {
+        "content-type": "application/json",
+        ...(options.token !== undefined ? { authorization: `Bearer ${options.token}` } : {}),
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+
+  it("only opens to the local network and Tailscale", () => {
+    for (const ip of ["127.0.0.1", "::1", "::ffff:192.168.1.20", "10.0.0.5", "172.20.1.1", "100.101.102.103", "fd7a:115c::1"])
+      assert.equal(isLocalAddress(ip), true, ip);
+    for (const ip of ["8.8.8.8", "172.32.0.1", "100.128.0.1", "::ffff:1.1.1.1", "2001:4860::8888", ""])
+      assert.equal(isLocalAddress(ip), false, ip);
+  });
+
+  it("serves the page with headers keeping other sites out", async () => {
+    const response = await request("/");
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<title>Bot panel<\/title>/);
+    assert.match(response.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+    assert.equal(response.headers.get("x-powered-by"), null);
+  });
+
+  it("refuses the API without the right token", async () => {
+    assert.equal((await request("/api/state")).status, 401);
+    assert.equal((await request("/api/state", { token: "wrong" })).status, 401);
+    assert.deepEqual(await (await request("/api/state", { token: TOKEN })).json(), { guildId: null });
+  });
+
+  it("runs a command for a guild the bot is in, and tells who ran it", async () => {
+    const response = await request("/api/command", { token: TOKEN, body: { line: "music skip", guild: "g1" } });
+    const { result } = await response.json();
+    assert.equal(result.description, "Ran music skip");
+    assert.equal(result.buttons[0].command, "mc-server stop");
+    assert.deepEqual(ran, [["music skip", "g1"]]);
+    assert.match(audits[0], /127\.0\.0\.1 ran "music skip" in g1/);
+  });
+
+  it("refuses an unknown guild, an empty or too long command", async () => {
+    const cases: [unknown, number][] = [
+      [{ line: "music skip", guild: "other" }, 404],
+      [{ line: "  " }, 400],
+      [{ line: "x".repeat(301) }, 400],
+      [{ guild: "g1" }, 400],
+    ];
+    for (const [body, status] of cases) {
+      assert.equal((await request("/api/command", { token: TOKEN, body })).status, status, JSON.stringify(body));
+    }
+    assert.equal((await request("/api/state?guild=other", { token: TOKEN })).status, 404);
+    assert.deepEqual(ran, []);
+  });
+
+  it("makes an address wait after too many wrong tokens", async () => {
+    for (let i = 0; i < 5; i++) await request("/api/state", { token: `bad${i}` });
+    assert.equal((await request("/api/state", { token: TOKEN })).status, 429);
+  });
+});

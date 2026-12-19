@@ -7,6 +7,7 @@ import ConsoleLineInterface from "./utils/logging/Console";
 import { CustomClient } from "./utils/Client";
 import { ConsoleClient } from "./utils/ConsoleClient";
 import { Logger } from "./utils/Logger";
+import { startWebPanel } from "./utils/web";
 
 const processLogger = new Logger("PRC");
 
@@ -38,6 +39,7 @@ const client = new CustomClient({
 });
 
 client.initiateEvent();
+startWebPanel(client);
 
 const console = new ConsoleClient(client);
 ConsoleLineInterface.addCommandListener(console.execute.bind(console));

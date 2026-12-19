@@ -20,7 +20,7 @@ export default defineCommand({
       description: `${list.length} world${list.length > 1 ? "s" : ""}:`,
       fields: list.map((world) => {
         const access =
-          context.source === "cli"
+          context.source !== "discord"
             ? world.guilds.length
               ? `allowed in ${world.guilds
                   .map((id) => guildName(client, id))

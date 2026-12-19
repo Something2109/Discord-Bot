@@ -1,0 +1,137 @@
+import crypto from "node:crypto";
+import express, { NextFunction, Request, Response } from "express";
+import { Result } from "../command/Command";
+import { PAGE } from "./page";
+
+interface PanelOptions {
+  token: string;
+  /** The state shown on the page, for the chosen guild if any. */
+  state: (guildId?: string) => Promise<unknown>;
+  /** Run a command line of the web surface. */
+  run: (line: string, guildId?: string) => Promise<Result>;
+  /** True if the bot is in this guild. */
+  knowsGuild: (guildId: string) => boolean;
+  /** Told each command run, with the address of who ran it. */
+  audit?: (message: string) => void;
+}
+
+/** Wrong tokens allowed from one address before it waits. */
+const MAX_FAILURES = 5;
+const LOCK_TIME = 60_000;
+
+/**
+ * Loopback, private ranges, link-local and the 100.64.0.0/10 range of Tailscale.
+ */
+function isLocalAddress(address = "") {
+  const ip = address.replace(/^::ffff:/, "");
+  if (ip === "::1" || /^f[cd]|^fe80:/i.test(ip)) return true;
+  const [a, b] = ip.split(".").map(Number);
+  return (
+    a === 127 ||
+    a === 10 ||
+    (a === 192 && b === 168) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 169 && b === 254) ||
+    (a === 100 && b >= 64 && b <= 127)
+  );
+}
+
+function sameToken(given: string, token: string) {
+  const a = crypto.createHash("sha256").update(given).digest();
+  const b = crypto.createHash("sha256").update(token).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * A control panel for the local network, running the commands of the bot
+ * as its owner, behind a token.
+ */
+function createWebPanel({ token, state, run, knowsGuild, audit }: PanelOptions) {
+  const app = express();
+  app.disable("x-powered-by");
+  const failures = new Map<string, { count: number; until: number }>();
+
+  // The socket address, not a header anyone can set
+  app.use((req, res, next) => {
+    if (!isLocalAddress(req.socket.remoteAddress)) {
+      res.status(403).send("Only open to the local network");
+      return;
+    }
+    res.set({
+      "Content-Security-Policy":
+        "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://cdn.discordapp.com; connect-src 'self'; form-action 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Cache-Control": "no-store",
+    });
+    next();
+  });
+
+  app.get("/", (_req, res) => {
+    res.type("html").send(PAGE);
+  });
+
+  const api = express.Router();
+  api.use((req: Request, res: Response, next: NextFunction) => {
+    const ip = req.socket.remoteAddress ?? "";
+    const failure = failures.get(ip);
+    if (failure && failure.count >= MAX_FAILURES && Date.now() < failure.until) {
+      res.status(429).json({ error: "Too many wrong tokens, wait a minute" });
+      return;
+    }
+    // The token only travels in a header: another site cannot send it
+    const given = req.get("authorization")?.replace(/^Bearer /, "") ?? "";
+    if (sameToken(given, token)) {
+      failures.delete(ip);
+      return next();
+    }
+    const count = (failure && Date.now() < failure.until ? failure.count : 0) + 1;
+    failures.set(ip, { count, until: Date.now() + LOCK_TIME });
+    res.status(401).json({ error: "Wrong token" });
+  });
+  api.use(express.json({ limit: "4kb" }));
+
+  /** The guild of the request, refused if the bot is not in it. */
+  const guildOf = (value: unknown) =>
+    typeof value === "string" && value ? value : undefined;
+
+  api.get("/state", async (req, res, next) => {
+    const guildId = guildOf(req.query.guild);
+    if (guildId && !knowsGuild(guildId)) {
+      res.status(404).json({ error: "The bot is not in this server" });
+      return;
+    }
+    try {
+      res.json(await state(guildId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  api.post("/command", async (req, res, next) => {
+    const line = req.body?.line;
+    const guildId = guildOf(req.body?.guild);
+    if (typeof line !== "string" || !line.trim() || line.length > 300) {
+      res.status(400).json({ error: "No command given" });
+      return;
+    }
+    if (guildId && !knowsGuild(guildId)) {
+      res.status(404).json({ error: "The bot is not in this server" });
+      return;
+    }
+    audit?.(`${req.socket.remoteAddress} ran "${line}"${guildId ? ` in ${guildId}` : ""}`);
+    try {
+      res.json({ result: await run(line, guildId) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.use("/api", api);
+  app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    res.status(500).json({ error: error instanceof Error ? error.message : String(error) });
+  });
+  return app;
+}
+
+export { createWebPanel, isLocalAddress };

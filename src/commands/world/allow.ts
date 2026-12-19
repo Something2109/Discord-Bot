@@ -17,7 +17,7 @@ export default defineCommand<{ world: string }>({
             (world) =>
               world.status !== "missing" &&
               !world.guilds.includes(guildId ?? "") &&
-              (source === "cli" || world.guilds.length === 0)
+              (source !== "discord" || world.guilds.length === 0)
           )
           .filter((world) =>
             `${world.name} ${world.folder}`

@@ -9,7 +9,8 @@ import {
 /**
  * Where a command can be run from.
  */
-type Surface = "discord" | "cli";
+/** Where a command runs: the console and the web panel are the bot owner. */
+type Surface = "discord" | "cli" | "web";
 
 type OptionType = "string" | "number" | "integer" | "boolean" | "user";
 

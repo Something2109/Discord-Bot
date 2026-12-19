@@ -1,10 +1,9 @@
 import readline from "readline";
 
 class ConsoleLineInterface {
-  private static terminal = ConsoleLineInterface.createInterface(
-    process.stdin,
-    process.stdout
-  );
+  // Created when the command listener is added, so that importing
+  // this file does not take over the standard input.
+  private static terminal?: readline.Interface;
   private static timeout?: NodeJS.Timeout;
 
   /**
@@ -32,14 +31,18 @@ class ConsoleLineInterface {
    * Will refresh the pause time each time called.
    */
   public static pause() {
+    const terminal = ConsoleLineInterface.terminal;
+    if (!terminal) return;
+
     if (!ConsoleLineInterface.timeout) {
-      ConsoleLineInterface.terminal.pause();
+      terminal.pause();
     } else {
       clearTimeout(ConsoleLineInterface.timeout);
     }
 
     ConsoleLineInterface.timeout = setTimeout(() => {
-      ConsoleLineInterface.terminal.prompt();
+      ConsoleLineInterface.timeout = undefined;
+      terminal.prompt();
     }, 1000);
   }
 
@@ -67,7 +70,7 @@ class ConsoleLineInterface {
    * @returns The string indicate the exit of the program.
    */
   static exit() {
-    ConsoleLineInterface.terminal.close();
+    ConsoleLineInterface.terminal?.close();
     process.exit();
   }
 
@@ -76,9 +79,11 @@ class ConsoleLineInterface {
    * @param commands The collection of commands to be listened.
    */
   static addCommandListener(executor: (input: string) => void) {
-    ConsoleLineInterface.terminal.removeAllListeners("line");
+    const terminal = (ConsoleLineInterface.terminal ??=
+      ConsoleLineInterface.createInterface(process.stdin, process.stdout));
 
-    ConsoleLineInterface.terminal.on("line", executor);
+    terminal.removeAllListeners("line");
+    terminal.on("line", executor);
   }
 }
 

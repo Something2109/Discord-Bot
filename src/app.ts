@@ -4,7 +4,8 @@ import { GatewayIntentBits } from "discord.js";
 import { CommandLoader } from "./utils/controller/Loader";
 import { Database } from "./utils/database/Database";
 import ConsoleLineInterface from "./utils/logging/Console";
-import { ConsoleClient, CustomClient } from "./utils/Client";
+import { CustomClient } from "./utils/Client";
+import { ConsoleClient } from "./utils/ConsoleClient";
 
 CommandLoader.use(path.join(__dirname, "commands"));
 

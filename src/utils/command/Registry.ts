@@ -221,7 +221,9 @@ class CommandRegistry {
   }
 
   private static isCommandFile(file: string) {
-    return file.endsWith(".js") && !file.startsWith("_");
+    return (
+      file.endsWith(".js") && !file.endsWith(".test.js") && !file.startsWith("_")
+    );
   }
 
   private static loadCommand(file: string): AnyCommand | undefined {

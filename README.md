@@ -51,6 +51,10 @@ The world folders in `MC_WORLD_DIR` are the worlds of the server: a folder with 
 
 The world names are suggested while typing: the Discord autocomplete, and the Tab key in the console.
 
+## Tests
+
+Run `npm test` to compile the bot and run the tests.
+
 ## Adding a command
 
 Each file in `src/commands` is a command and each folder a group of subcommands. A file exports its command with `defineCommand`, which works on Discord and in the console:

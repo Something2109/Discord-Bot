@@ -302,4 +302,11 @@ async function completeCli(line: string): Promise<[string[], string]> {
   return [match(values), typed];
 }
 
-export { CliContext, runCliCommand, completeCli, help, tokenize };
+export {
+  CliContext,
+  runCliCommand,
+  completeCli,
+  help,
+  tokenize,
+  readOptions,
+};

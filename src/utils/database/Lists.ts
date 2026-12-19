@@ -14,10 +14,11 @@ function buildBannedRegex(words: string[]): RegExp {
   const escaped = words.map((word) =>
     word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
   );
+  // Not inside a longer word, in any language: \b only knows ASCII letters
   const regex = escaped.length
-    ? `(?:[".(_*-]|\\b|^)(${escaped.join("|")})(?:[".)_*-]|\\b|$)`
+    ? `(?<![\\p{L}\\p{N}])(${escaped.join("|")})(?![\\p{L}\\p{N}])`
     : "a^";
-  return new RegExp(regex, "g");
+  return new RegExp(regex, "giu");
 }
 
 /**

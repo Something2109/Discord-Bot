@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import { Collection } from "discord.js";
+import {
+  CliContext,
+  completeCli,
+  readOptions,
+  runCliCommand,
+  tokenize,
+} from "./Cli";
+
+describe("Cli", () => {
+  describe("tokenize", () => {
+    it("splits on spaces and keeps the quoted parts together", () => {
+      assert.deepEqual(tokenize(`world rename w1 "Season 2" 'it''s'`), [
+        "world",
+        "rename",
+        "w1",
+        "Season 2",
+        "it",
+        "s",
+      ]);
+      assert.deepEqual(tokenize("  spaced   out  "), ["spaced", "out"]);
+      assert.deepEqual(tokenize('empty ""'), ["empty", ""]);
+    });
+  });
+
+  describe("readOptions", () => {
+    it("reads the options in order and converts their type", () => {
+      assert.deepEqual(
+        readOptions(
+          [
+            { name: "position", description: "", type: "integer" },
+            { name: "loud", description: "", type: "boolean" },
+            { name: "who", description: "", type: "user" },
+          ],
+          ["3", "yes", "<@123>"]
+        ),
+        { position: 3, loud: true, who: "123" }
+      );
+    });
+
+    it("gives the words left to the last string option", () => {
+      assert.deepEqual(
+        readOptions(
+          [
+            { name: "world", description: "" },
+            { name: "name", description: "" },
+          ],
+          ["w1", "Survival", "Season", "2"]
+        ),
+        { world: "w1", name: "Survival Season 2" }
+      );
+    });
+
+    it("explains a missing or invalid option", () => {
+      const position = [
+        { name: "position", description: "", type: "integer" as const, required: true },
+      ];
+      assert.equal(readOptions(position, []), "Missing the option <position>");
+      assert.equal(
+        readOptions(position, ["1.5"]),
+        "The option <position> must be an integer"
+      );
+      assert.equal(
+        readOptions([{ name: "n", description: "", type: "number" }], ["x"]),
+        "The option <n> must be a number"
+      );
+      assert.equal(
+        readOptions([{ name: "b", description: "", type: "boolean" }], ["maybe"]),
+        "The option <b> must be true or false"
+      );
+    });
+
+    it("leaves out the optional options not given", () => {
+      assert.deepEqual(
+        readOptions([{ name: "number", description: "", type: "integer" }], []),
+        {}
+      );
+    });
+  });
+
+  describe("guild context", () => {
+    const guilds = (...list: [string, string][]) => ({
+      guilds: {
+        cache: new Collection(list.map(([id, name]) => [id, { id, name }])),
+      },
+      users: { cache: new Collection() },
+    });
+
+    afterEach(() => CliContext.select(undefined));
+
+    it("uses the only guild of the bot without choosing it", () => {
+      CliContext.client = guilds(["1", "Alpha"]) as never;
+      assert.equal(CliContext.guild?.id, "1");
+      assert.equal(CliContext.isSelected, false);
+    });
+
+    it("needs a choice when the bot is in more than one guild", () => {
+      CliContext.client = guilds(["1", "Alpha"], ["2", "Beta"]) as never;
+      // Read through a function, assert.equal narrows the getter's type
+      const current = () => CliContext.guild?.id;
+      assert.equal(current(), undefined);
+
+      CliContext.select(CliContext.find("beta") as never);
+      assert.equal(current(), "2");
+      assert.equal(CliContext.isSelected, true);
+    });
+
+    it("finds a guild by number, id, name or a unique part", () => {
+      CliContext.client = guilds(["1", "Alpha"], ["2", "Alpine"], ["3", "Beta"]) as never;
+      // Sorted by name: Alpha, Alpine, Beta
+      assert.equal((CliContext.find("2") as { id: string }).id, "2");
+      assert.equal((CliContext.find("3") as { id: string }).id, "3");
+      assert.equal((CliContext.find("alpine") as { id: string }).id, "2");
+      assert.match(CliContext.find("alp") as string, /More than one server/);
+      assert.match(CliContext.find("gamma") as string, /No server matches/);
+    });
+
+    it("runs the guild commands", async () => {
+      CliContext.client = guilds(["1", "Alpha"], ["2", "Beta"]) as never;
+      assert.match(await runCliCommand("guild list"), /1\. Alpha \(1\)\n\t2\. Beta \(2\)/);
+      assert.equal(await runCliCommand("guild use 2"), "Selected Beta (2)");
+      assert.equal(await runCliCommand("guild current"), "Current server: Beta (2)");
+      assert.equal(await runCliCommand("guild clear"), "Cleared the selected server");
+    });
+  });
+
+  describe("runCliCommand", () => {
+    it("explains an unknown command", async () => {
+      assert.equal(
+        await runCliCommand("nope"),
+        'Unknown command "nope", type "help" for the list'
+      );
+    });
+
+    it("shows the help of a group without a subcommand", async () => {
+      assert.match(await runCliCommand("guild"), /^guild: [\s\S]*guild use <server>/);
+    });
+
+    it("shows the usage when an option is missing", async () => {
+      assert.equal(
+        await runCliCommand("guild use"),
+        "Missing the option <server>\nUsage: guild use <server>"
+      );
+    });
+
+    it("ignores an empty line", async () => {
+      assert.equal(await runCliCommand("   "), "");
+    });
+  });
+
+  describe("completeCli", () => {
+    it("completes the command names", async () => {
+      assert.deepEqual(await completeCli("gu"), [["guild"], "gu"]);
+      assert.deepEqual(await completeCli("he"), [["help"], "he"]);
+    });
+
+    it("completes the subcommand names", async () => {
+      assert.deepEqual(await completeCli("guild c"), [["clear", "current"], "c"]);
+    });
+
+    it("completes nothing for an unknown command", async () => {
+      assert.deepEqual(await completeCli("nope x"), [[], "x"]);
+    });
+  });
+});

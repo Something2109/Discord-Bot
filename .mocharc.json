@@ -1,0 +1,5 @@
+{
+  "spec": "dist/**/*.test.js",
+  "recursive": true,
+  "timeout": 5000
+}

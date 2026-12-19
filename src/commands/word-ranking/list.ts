@@ -1,44 +1,14 @@
-import { userMention } from "discord.js";
-import { Updater } from "../../utils/Updater";
-import { Ranking } from "../../utils/database/List/WordList";
-import {
-  DiscordWordRankingController,
-  WordRankingSubcommand,
-} from "./template";
+import { defineCommand } from "../../utils/command/Command";
+import { noGuildData, rankingReply, wordList } from "./_group";
 
-export class ListCommand extends WordRankingSubcommand<undefined, Ranking[]> {
-  constructor() {
-    super("list", "Show the banned word list");
-  }
+export default defineCommand({
+  name: "list",
+  description: "Show the banned word list",
+  guild: true,
+  run(context) {
+    const list = wordList(context);
+    if (!list) return noGuildData;
 
-  async execute() {
-    return this.wordList!.wordList();
-  }
-}
-class DiscordController extends DiscordWordRankingController<
-  undefined,
-  Ranking[]
-> {
-  constructor(executor: ListCommand) {
-    super(executor);
-  }
-
-  async createReply(result: Ranking[]) {
-    const description = result.length > 0 ? "Tracking word list" : "Empty list";
-
-    return this.updater.message({
-      description,
-      field: result.map(({ id, word, count }, index) =>
-        Updater.field(
-          `#${index + 1}. Typed count: ${count}`,
-          id ? userMention(id) : word ? word : ""
-        )
-      ),
-    });
-  }
-}
-
-const Exe = new ListCommand();
-const Discord = new DiscordController(Exe);
-
-export { Discord };
+    return rankingReply("Tracking word list", list.wordList());
+  },
+});

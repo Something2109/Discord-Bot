@@ -4,70 +4,6 @@ import { Logger } from "../Logger";
 import { ServerConfig } from "./ServerConfig";
 
 /**
- * Server interface to use in other classes or functions.
- * Used to control the minecraft server.
- * Implement this to use in other default classes.
- */
-interface Server {
-  /**
-   * Start the Minecraft server.
-   * @returns The server status showing the state of the server.
-   */
-  start(): Promise<ServerStatus>;
-
-  /**
-   * Check if these is a connection to server.
-   * @returns The server status showing the state of connection
-   */
-  status(): Promise<ServerStatus>;
-
-  /**
-   * Get the current world of the server if available.
-   */
-  get world(): string;
-
-  /**
-   * Change the world to the given world.
-   * @param world The world name to change to.
-   */
-  set world(name: string);
-
-  /**
-   * Check if the world is in the world folder.
-   * @param world The world name to check.
-   */
-  isAvailable(world: string): boolean;
-
-  /**
-   * Get the list of available worlds the server can run.
-   */
-  get worldList(): string[];
-
-  /**
-   * The list of the players.
-   */
-  get playerList(): Array<PlayerInfo>;
-
-  /**
-   * Get the host of the server.
-   */
-  host(): Promise<string | undefined>;
-
-  /**
-   * Stop the minecraftv server.
-   * @returns The server status showing the state of the server.
-   */
-  stop(): Promise<ServerStatus>;
-
-  /**
-   * Update the server version to the newest version.
-   */
-  update(): Promise<void>;
-
-  set updater(updater: Updater);
-}
-
-/**
  * Server status.
  */
 enum ServerStatus {
@@ -84,7 +20,7 @@ interface PlayerInfo {
 /**
  * Minecraft server class used to control the minecraft server.
  */
-class DefaultServer implements Server {
+class Server {
   protected readonly Config: ServerConfig;
 
   private process: ChildProcess | undefined;
@@ -112,6 +48,10 @@ class DefaultServer implements Server {
     );
   }
 
+  /**
+   * Start the Minecraft server.
+   * @returns The server status showing the state of the server.
+   */
   public async start(): Promise<ServerStatus> {
     let connection = await this.status();
     try {
@@ -130,6 +70,10 @@ class DefaultServer implements Server {
     return connection;
   }
 
+  /**
+   * Check if these is a connection to server.
+   * @returns The server status showing the state of connection
+   */
   public async status(): Promise<ServerStatus> {
     let status = ServerStatus.Starting;
     if (!this.starting) {
@@ -138,10 +82,17 @@ class DefaultServer implements Server {
     return status;
   }
 
+  /**
+   * Get the current world of the server if available.
+   */
   get world(): string {
     return this.Config.world;
   }
 
+  /**
+   * Change the world to the given world.
+   * @param world The world name to change to.
+   */
   set world(name: string) {
     if (!this.process && this.Config.world !== name) {
       this.Config.world = name;
@@ -153,22 +104,39 @@ class DefaultServer implements Server {
     this.updateSender = updater;
   }
 
+  /**
+   * Check if the world is in the world folder.
+   * @param world The world name to check.
+   */
   isAvailable(world: string) {
     return this.Config.isAvailable(world);
   }
 
+  /**
+   * Get the list of available worlds the server can run.
+   */
   get worldList() {
     return this.Config.worldList;
   }
 
+  /**
+   * The list of the players.
+   */
   public get playerList() {
     return this.players;
   }
 
+  /**
+   * Get the host of the server.
+   */
   public async host() {
     return await this.Config.Host.get();
   }
 
+  /**
+   * Stop the minecraftv server.
+   * @returns The server status showing the state of the server.
+   */
   public async stop(): Promise<ServerStatus> {
     let connection = await this.status();
     try {
@@ -185,6 +153,9 @@ class DefaultServer implements Server {
     return connection;
   }
 
+  /**
+   * Update the server version to the newest version.
+   */
   async update(): Promise<void> {
     await this.Config.downloadJar();
   }
@@ -381,4 +352,4 @@ class DefaultServer implements Server {
   }
 }
 
-export { Server, DefaultServer, ServerStatus, PlayerInfo };
+export { Server, ServerStatus, PlayerInfo };

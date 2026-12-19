@@ -1,15 +1,7 @@
-import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
+import { defineCommand } from "../utils/command/Command";
 
-const discord = {
+export default defineCommand({
   name: "ping",
-  data: (guildId: string) =>
-    new SlashCommandBuilder()
-      .setName("ping")
-      .setDescription("Replies with Pong!"),
-  async execute(interaction: ChatInputCommandInteraction) {
-    await interaction.reply("Pong!");
-    await interaction.editReply("Pong again!");
-  },
-};
-
-export { discord };
+  description: "Replies with Pong!",
+  run: () => "Pong!",
+});

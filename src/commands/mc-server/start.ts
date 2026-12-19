@@ -1,112 +1,61 @@
-import {
-  CliServerController,
-  DiscordServerController,
-  ServerSubcommand,
-} from "./template";
+import { Context, defineCommand } from "../../utils/command/Command";
 import { Database } from "../../utils/database/Database";
-import { WorldList } from "../../utils/database/List/WorldList";
 import { ServerStatus } from "../../utils/mc-server/Server";
-import { Updater } from "../../utils/Updater";
-import { BaseMessageOptions, SlashCommandStringOption } from "discord.js";
-import { InteractionType } from "../../utils/controller/Discord";
+import { checkGuild, playersReply, server } from "./_group";
 
-type Options = { world: string | undefined };
+type Options = { world?: string };
 
-export class StartCommand extends ServerSubcommand<Options> {
-  constructor() {
-    super("start", "Start the minecraft server");
+/**
+ * The world folder to start: on Discord one of the worlds of the guild,
+ * on the console any world folder of the server.
+ */
+function chooseWorld({ source, guildId, options }: Context<Options>) {
+  if (source === "cli") {
+    if (!options.world) return server.world;
+    return server.isAvailable(options.world) ? options.world : undefined;
   }
 
-  async execute({ world }: Options) {
-    let status = await this.server.status();
+  const worlds = Database.get(guildId)?.worlds;
+  if (!worlds) return undefined;
+  return (
+    worlds.get(options.world)?.value ??
+    worlds.get(server.world)?.value ??
+    worlds.worldList[0]?.value
+  );
+}
+
+export default defineCommand<Options>({
+  name: "start",
+  description: "Start the minecraft server",
+  options: [
+    {
+      name: "world",
+      description: "The world to load",
+      // The console takes any world folder, checked when starting
+      choices: (guildId, surface) =>
+        surface === "discord"
+          ? Database.get(guildId)?.worlds.worldList ?? []
+          : [],
+    },
+  ],
+  before: checkGuild,
+  async run(context) {
+    let status = await server.status();
     if (status === ServerStatus.Offline) {
+      const world = chooseWorld(context);
       if (!world) return "No valid world is available run";
 
-      this.server.world = world.toString();
-      status = await this.server.start();
+      server.world = world;
+      status = await server.start();
     }
 
     switch (status) {
       case ServerStatus.Online:
-        return "Server has already started";
+        return playersReply("Server has already started");
       case ServerStatus.Offline:
-        return "Failed to start server";
+        return playersReply("Failed to start server");
       case ServerStatus.Starting:
-        return "Server is starting";
+        return playersReply("Server is starting");
     }
-  }
-}
-
-class DiscordController extends DiscordServerController<Options> {
-  constructor(executor: StartCommand) {
-    super(executor);
-  }
-
-  options = (guildId: string) => {
-    const options = new SlashCommandStringOption()
-      .setName("world")
-      .setDescription("The world to load");
-    const guildWorldList = Database.get(guildId)?.get(WorldList);
-    if (guildWorldList) {
-      options.setChoices(...guildWorldList.worldList);
-    }
-    return [options];
-  };
-
-  async extractOptions(interaction: InteractionType): Promise<Options> {
-    if (interaction.isChatInputCommand()) {
-      let world = interaction.options.getString("world");
-
-      if (this.worldData) {
-        world =
-          this.worldData.get(world?.toString())?.value ??
-          this.worldData.get(ServerSubcommand.server.world)?.value ??
-          this.worldData.worldList[0]?.value;
-
-        return { world };
-      }
-    }
-
-    return { world: undefined };
-  }
-
-  async createReply(description: string): Promise<BaseMessageOptions> {
-    const field = ServerSubcommand.server.playerList.map((player) =>
-      Updater.field(player.name, `Time joined: ${player.time.toLocaleString()}`)
-    );
-    return DiscordController.updater.message({ description, field });
-  }
-}
-
-class CliController extends CliServerController<Options> {
-  constructor(executor: StartCommand) {
-    super(executor);
-  }
-
-  options = [{ name: "world", description: "The world to load" }];
-
-  async extractOptions(input: string[]) {
-    let world = input.shift();
-    if (world) {
-      world = ServerSubcommand.server.isAvailable(world) ? world : undefined;
-    } else {
-      world = ServerSubcommand.server.world;
-    }
-
-    return { world };
-  }
-
-  async createReply(description: string): Promise<string> {
-    const players = ServerSubcommand.server.playerList.map(
-      (player) =>
-        `\n\t${player.name}: Time joined: ${player.time.toLocaleString()}`
-    );
-    return description.concat(...players);
-  }
-}
-
-const Exe = new StartCommand();
-const Discord = new DiscordController(Exe);
-const Cli = new CliController(Exe);
-
-export { Discord, Cli };
+  },
+});

@@ -55,7 +55,8 @@ class Updater {
     }
     const embed = {
       color: 0x0099ff,
-      title: this.title,
+      // An empty title is refused by Discord
+      title: message.title ?? (this.title || undefined),
       url: message.url,
       description: message.description,
       fields: message.field,

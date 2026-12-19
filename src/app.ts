@@ -1,7 +1,7 @@
 require("dotenv").config();
 import path from "node:path";
 import { GatewayIntentBits } from "discord.js";
-import { CommandLoader } from "./utils/controller/Loader";
+import { CommandRegistry } from "./utils/command/Registry";
 import { Database } from "./utils/database/Database";
 import ConsoleLineInterface from "./utils/logging/Console";
 import { CustomClient } from "./utils/Client";
@@ -21,11 +21,7 @@ process.on("uncaughtException", (error) => {
   ConsoleLineInterface.exit(1);
 });
 
-CommandLoader.use(path.join(__dirname, "commands"));
-
-const console = new ConsoleClient();
-
-ConsoleLineInterface.addCommandListener(console.execute.bind(console));
+CommandRegistry.use(path.join(__dirname, "commands"));
 
 // Create a new client instance
 const client = new CustomClient({
@@ -39,6 +35,9 @@ const client = new CustomClient({
 
 client.initiateEvent();
 
+const console = new ConsoleClient(client);
+ConsoleLineInterface.addCommandListener(console.execute.bind(console));
+
 // Log in to Discord with your client's token
 client.login(process.env.TOKEN).catch((error) => {
   client.logger.error(error, "Cannot log in to Discord");
@@ -49,7 +48,7 @@ client
   .existingGuildCheck()
   .then(() => {
     for (const guildId in Database.guilds) {
-      CommandLoader.updateCommands(guildId);
+      CommandRegistry.updateCommands(guildId);
     }
   })
   .catch((error) => client.logger.error(error, "Cannot check the guilds"));

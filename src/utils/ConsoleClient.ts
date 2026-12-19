@@ -1,4 +1,5 @@
-import { CommandLoader } from "./controller/Loader";
+import { Client } from "discord.js";
+import { CliContext, runCliCommand } from "./command/Cli";
 import { Logger } from "./Logger";
 
 /**
@@ -7,34 +8,22 @@ import { Logger } from "./Logger";
 class ConsoleClient {
   public readonly logger: Logger;
 
-  constructor() {
+  constructor(client: Client) {
     this.logger = new Logger("CLI");
+    CliContext.client = client;
   }
 
   /**
    * The function called when the readline interface has a new input line inserted.
-   * The function search the command based on the splitted input string and execute it.
    * @param input The input string from the readline interface.
    */
   execute(input: string) {
-    if (input.length > 0) {
-      const [commandName, ...option] = input.split(" ");
-      const executor = commandName ? CommandLoader.cli.get(commandName) : null;
+    if (input.trim().length === 0) return;
 
-      if (executor) {
-        this.logger.log(
-          `Executing ${commandName} sent from the console line interface.`
-        );
-        executor
-          .execute(option)
-          .then((result: string) => this.logger.log(result))
-          .catch((error) =>
-            this.logger.error(error, `Error executing ${commandName}`)
-          );
-      } else {
-        this.logger.log(`Cannot find command name from key ${commandName}`);
-      }
-    }
+    this.logger.log(`Executing "${input}" sent from the console line interface.`);
+    runCliCommand(input)
+      .then((result) => result && this.logger.print(result))
+      .catch((error) => this.logger.error(error, `Error executing "${input}"`));
   }
 }
 

@@ -9,7 +9,7 @@
 
 ### Presiquite
 
-1. Install [Nodejs](https://nodejs.org/en) to create the runtime environment to run the bot.
+1. Install [Nodejs](https://nodejs.org/en) 22.13 or newer to create the runtime environment to run the bot (the data is saved with its built-in SQLite).
 2. Register your own bot from the [Discord's Developer Portal](https://discord.com/developers/applications) and write down the bot's token and id. Invite it to your server and mark down the server's guild id.
 3. To run the minecraft server, you must install [Java](https://www.java.com/en/) and download the [Minecraft Server](https://www.minecraft.net/en-us/download/server) jar file to your computer/server.
 4. This is the [Ngrok](https://ngrok.com/) version of the bot, so make sure to download it (it's recommended to install this as a service to your computer/server to make sure it always runs when the bot is running, read how to do it from [here](https://ngrok.com/docs/secure-tunnels/ngrok-agent/installing-as-a-service/)). If you want to install the non-Ngrok version, please change to the `non-ngrok` branch.
@@ -24,3 +24,34 @@
 ## Run
 
 To start the bot, run the command `npm run start` in the directory of the bot. Make sure the bot update all the commands to the discord remote server.
+
+The data of the servers is saved in `database/bot.sqlite`. If you used an older version that saved it in json files, they are imported the first time the bot starts and moved to `database/json-backup`.
+
+## Console commands
+
+The bot can also be controlled from the terminal it runs in. Type `help` to see the commands.
+
+The commands for a server (music, word ranking) run for the server chosen with the `guild` commands, so its id does not have to be typed every time:
+
+- `guild list`: list the servers the bot is in, with their numbers.
+- `guild use <number|name|id>`: choose a server. Its name is shown in the prompt.
+- `guild current`: show the chosen server.
+- `guild clear`: clear the choice.
+
+When the bot is in only one server, that server is used without choosing it.
+
+## Adding a command
+
+Each file in `src/commands` is a command and each folder a group of subcommands. A file exports its command with `defineCommand`, which works on Discord and in the console:
+
+```ts
+export default defineCommand<{ number?: number }>({
+  name: "skip",
+  description: "Skip to the next songs in the queue",
+  options: [{ name: "number", description: "The number of songs", type: "integer" }],
+  guild: true, // needs a server: where it was sent, or the one chosen in the console
+  run: (context) => `Skipped ${context.options.number ?? 1} songs`,
+});
+```
+
+Files starting with `_` are not commands: `_group.ts` gives the description and title of its folder and can hold the code its commands share.

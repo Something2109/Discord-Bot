@@ -1,24 +1,11 @@
-import {
-  CliMusicController,
-  DiscordMusicController,
-  MusicSubcommand,
-  GuildOption,
-} from "./template";
+import { defineCommand } from "../../utils/command/Command";
+import { joinVoice, player } from "./_group";
 
-class Executor extends MusicSubcommand {
-  constructor() {
-    super("pause", "Pause the player");
-  }
-
-  async execute({ guildId }: GuildOption) {
-    return this.player(guildId).pause()
-      ? "Paused the player"
-      : "Failed to pause the player";
-  }
-}
-
-const Exe = new Executor();
-const Discord = new DiscordMusicController(Exe);
-const Cli = new CliMusicController(Exe);
-
-export { Discord, Cli };
+export default defineCommand({
+  name: "pause",
+  description: "Pause the player",
+  guild: true,
+  before: joinVoice,
+  run: (context) =>
+    player(context).pause() ? "Paused the player" : "Failed to pause the player",
+});

@@ -1,30 +1,16 @@
-import {
-  CliServerController,
-  DiscordServerController,
-  ServerSubcommand,
-} from "./template";
+import { defineCommand } from "../../utils/command/Command";
 import { ServerStatus } from "../../utils/mc-server/Server";
+import { checkGuild, server, serverReply } from "./_group";
 
-export class StopCommand extends ServerSubcommand {
-  constructor() {
-    super("stop", "Stop the minecraft server");
-  }
+const messages = {
+  [ServerStatus.Online]: "Failed to stop server",
+  [ServerStatus.Offline]: "Server has already stopped",
+  [ServerStatus.Starting]: "Server is stopping",
+};
 
-  async execute() {
-    let status = await this.server.stop();
-    switch (status) {
-      case ServerStatus.Online:
-        return "Failed to stop server";
-      case ServerStatus.Offline:
-        return "Server has already stopped";
-      case ServerStatus.Starting:
-        return "Server is stopping";
-    }
-  }
-}
-
-const Exe = new StopCommand();
-const Discord = new DiscordServerController(Exe);
-const Cli = new CliServerController(Exe);
-
-export { Discord, Cli };
+export default defineCommand({
+  name: "stop",
+  description: "Stop the minecraft server",
+  before: checkGuild,
+  run: async (context) => serverReply(messages[await server.stop()], context),
+});

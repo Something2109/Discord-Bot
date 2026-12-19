@@ -1,23 +1,13 @@
-import {
-  CliMusicController,
-  DiscordMusicController,
-  MusicSubcommand,
-  GuildOption,
-} from "./template";
+import { defineCommand } from "../../utils/command/Command";
+import { joinVoice, player } from "./_group";
 
-class Executor extends MusicSubcommand {
-  constructor() {
-    super("stop", "Stop the player");
-  }
-
-  async execute({ guildId }: GuildOption) {
-    this.player(guildId).stop();
+export default defineCommand({
+  name: "stop",
+  description: "Stop the player",
+  guild: true,
+  before: joinVoice,
+  run(context) {
+    player(context).stop();
     return "Music stopped";
-  }
-}
-
-const Exe = new Executor();
-const Discord = new DiscordMusicController(Exe);
-const Cli = new CliMusicController(Exe);
-
-export { Discord, Cli };
+  },
+});

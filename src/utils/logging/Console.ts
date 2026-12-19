@@ -6,6 +6,16 @@ class ConsoleLineInterface {
   // this file does not take over the standard input.
   private static terminal?: readline.Interface;
   private static timeout?: NodeJS.Timeout;
+  private static promptText = "> ";
+
+  /**
+   * Change the text shown before the input line.
+   * @param text The new prompt, like "My server> ".
+   */
+  public static setPrompt(text: string) {
+    ConsoleLineInterface.promptText = text;
+    ConsoleLineInterface.terminal?.setPrompt(text);
+  }
 
   /**
    * Print a line to the console without messing up the input line.
@@ -84,6 +94,7 @@ class ConsoleLineInterface {
     const terminal = (ConsoleLineInterface.terminal ??=
       ConsoleLineInterface.createInterface(process.stdin, process.stdout));
 
+    terminal.setPrompt(ConsoleLineInterface.promptText);
     terminal.removeAllListeners("line");
     terminal.on("line", executor);
   }

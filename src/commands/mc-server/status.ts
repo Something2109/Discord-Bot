@@ -1,30 +1,17 @@
-import {
-  CliServerController,
-  DiscordServerController,
-  ServerSubcommand,
-} from "./template";
+import { defineCommand } from "../../utils/command/Command";
 import { ServerStatus } from "../../utils/mc-server/Server";
+import { checkGuild, server, serverReply } from "./_group";
 
-export class StatusCommand extends ServerSubcommand {
-  constructor() {
-    super("status", "Show the status of the minecraft server");
-  }
+const messages = {
+  [ServerStatus.Online]: "Server is running",
+  [ServerStatus.Offline]: "Server is not running",
+  [ServerStatus.Starting]: "Server is starting or stopping",
+};
 
-  async execute() {
-    const status = await this.server.status();
-    switch (status) {
-      case ServerStatus.Online:
-        return "Server is running";
-      case ServerStatus.Offline:
-        return "Server is not running";
-      case ServerStatus.Starting:
-        return "Server is starting or stopping";
-    }
-  }
-}
-
-const Exe = new StatusCommand();
-const Discord = new DiscordServerController(Exe);
-const Cli = new CliServerController(Exe);
-
-export { Discord, Cli };
+export default defineCommand({
+  name: "status",
+  description: "Show the status of the minecraft server",
+  before: checkGuild,
+  run: async (context) =>
+    serverReply(messages[await server.status()], context),
+});

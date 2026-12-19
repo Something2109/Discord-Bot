@@ -1,29 +1,17 @@
-import {
-  CliServerController,
-  DiscordServerController,
-  ServerSubcommand,
-} from "./template";
+import { defineCommand } from "../../utils/command/Command";
 import { ServerStatus } from "../../utils/mc-server/Server";
+import { checkGuild, server, serverReply } from "./_group";
 
-export class UpdateCommand extends ServerSubcommand {
-  constructor() {
-    super("update", "Update the minecraft server");
-  }
-
-  async execute() {
-    let status = await this.server.status();
-    if (status !== ServerStatus.Offline) {
-      return "Cannot update server while it is running";
+export default defineCommand({
+  name: "update",
+  description: "Update the minecraft server",
+  before: checkGuild,
+  async run(context) {
+    if ((await server.status()) !== ServerStatus.Offline) {
+      return serverReply("Cannot update server while it is running", context);
     }
 
-    await this.server.update();
-
-    return "Server has been updated to the newest version";
-  }
-}
-
-const Exe = new UpdateCommand();
-const Discord = new DiscordServerController(Exe);
-const Cli = new CliServerController(Exe);
-
-export { Discord, Cli };
+    await server.update();
+    return serverReply("Server has been updated to the newest version", context);
+  },
+});

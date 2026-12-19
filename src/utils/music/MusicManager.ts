@@ -1,6 +1,6 @@
 import { Updater } from "../Updater";
-import { Connection, DefaultConnection } from "./Connection";
-import { DefaultPlayer, Player } from "./Player";
+import { Connection } from "./Connection";
+import { Player } from "./Player";
 
 /**
  * The music state of one guild: its own player queue,
@@ -12,8 +12,8 @@ class GuildMusic {
   readonly updater: Updater;
 
   constructor() {
-    this.player = new DefaultPlayer();
-    this.connection = new DefaultConnection();
+    this.player = new Player();
+    this.connection = new Connection();
     this.updater = new Updater("Music Player");
     this.player.updater = this.updater;
   }

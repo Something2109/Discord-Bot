@@ -1,22 +1,12 @@
-import {
-  CliMusicController,
-  DiscordMusicController,
-  MusicSubcommand,
-  GuildOption,
-} from "./template";
+import { defineCommand } from "../../utils/command/Command";
+import { joinVoice } from "./_group";
 
-class Executor extends MusicSubcommand {
-  constructor() {
-    super("join", "Force the player to join channel");
-  }
-
-  async execute(_: GuildOption) {
-    return "Join the voice channel";
-  }
-}
-
-const Exe = new Executor();
-const Discord = new DiscordMusicController(Exe);
-const Cli = new CliMusicController(Exe);
-
-export { Discord, Cli };
+export default defineCommand({
+  name: "join",
+  description: "Force the player to join channel",
+  // Joins the voice channel of the user, so only from Discord
+  surfaces: ["discord"],
+  guild: true,
+  before: joinVoice,
+  run: () => "Join the voice channel",
+});

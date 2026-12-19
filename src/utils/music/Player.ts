@@ -9,90 +9,16 @@ import { Updater } from "../Updater";
 import { Youtube } from "./Youtube";
 import { Logger } from "../Logger";
 
-interface Player {
-  /**
-   * Get the audio player to subcribe to the voice connection.
-   * @returns The player.
-   */
-  get player(): AudioPlayer;
-
-  /**
-   * Add a song to the player queue.
-   * @param url The link of the Youtube song.
-   * @param title The title to represent in the list.
-   * @param length The length of the song to allocate the buffer.
-   * @param channel The channel of the sent request to send update.
-   * @returns The Audio info of the songs added to the queue, empty if none is found.
-   * @throws When the songs cannot be fetched, like a YouTube API error.
-   */
-  add(url: string): Promise<AudioInfo[]>;
-
-  /**
-   * Remove songs from the queue.
-   * @param position The position of the first element to be removed.
-   * @param number The number of the song in the queue.
-   * @returns the audio info of the song removed from the queue or undefined.
-   */
-  remove(position: number, number: number | null): AudioInfo[];
-
-  /**
-   * Skip the playing song and next song in the queue.
-   * @param number The number of the song to be skipped.
-   * @returns The audio info of the skipped song.
-   */
-  skip(number: number | null): AudioInfo[];
-
-  /**
-   * Stop the player from continue playing.
-   */
-  stop(force?: boolean): boolean;
-
-  /**
-   * Get a list of the songs in the queue.
-   * @returns The audio info array of the songs in the queue.
-   */
-  get list(): Array<AudioInfo>;
-
-  /**
-   * Clear the player queue.
-   * @returns The old queue.
-   */
-  clearqueue(): Array<AudioInfo>;
-
-  /**
-   * Pause the player.
-   * @returns The reply string.
-   */
-  pause(): boolean;
-
-  /**
-   * Make the player continue to play.
-   * @returns The reply string.
-   */
-  unpause(): boolean;
-
-  /**
-   * Make the player starts playing loop.
-   * @returns The audio info of the current (loop) song.
-   */
-  loop(): AudioInfo[];
-
-  /**
-   * Make the player stops playing loop.
-   * @returns The audio info of the current song.
-   */
-  unloop(): AudioInfo[];
-
-  set updater(updater: Updater);
-}
-
 interface AudioInfo {
   url: string;
   length?: number;
   title: string;
 }
 
-class DefaultPlayer extends AudioPlayer implements Player {
+/**
+ * The audio player of a guild, playing the songs of its queue.
+ */
+class Player extends AudioPlayer {
   private looping: boolean;
   private playing?: AudioInfo;
   private queue: Array<AudioInfo>;
@@ -177,10 +103,23 @@ class DefaultPlayer extends AudioPlayer implements Player {
     }
   }
 
+  /**
+   * Get the audio player to subcribe to the voice connection.
+   * @returns The player.
+   */
   public get player(): AudioPlayer {
     return this;
   }
 
+  /**
+   * Add a song to the player queue.
+   * @param url The link of the Youtube song.
+   * @param title The title to represent in the list.
+   * @param length The length of the song to allocate the buffer.
+   * @param channel The channel of the sent request to send update.
+   * @returns The Audio info of the songs added to the queue, empty if none is found.
+   * @throws When the songs cannot be fetched, like a YouTube API error.
+   */
   public async add(str: string): Promise<AudioInfo[]> {
     try {
       const NewAudio = await this.audioDownloader.get(str);
@@ -199,6 +138,12 @@ class DefaultPlayer extends AudioPlayer implements Player {
     }
   }
 
+  /**
+   * Remove songs from the queue.
+   * @param position The position of the first element to be removed.
+   * @param number The number of the song in the queue.
+   * @returns the audio info of the song removed from the queue or undefined.
+   */
   public remove(position: number, number: number | null): AudioInfo[] {
     if (!number || number < 1) {
       number = 1;
@@ -209,6 +154,11 @@ class DefaultPlayer extends AudioPlayer implements Player {
     return removed;
   }
 
+  /**
+   * Skip the playing song and next song in the queue.
+   * @param number The number of the song to be skipped.
+   * @returns The audio info of the skipped song.
+   */
   public skip(number: number | null): AudioInfo[] {
     const result = [];
     if (this.playing) {
@@ -223,6 +173,9 @@ class DefaultPlayer extends AudioPlayer implements Player {
     return result;
   }
 
+  /**
+   * Stop the player from continue playing.
+   */
   public stop(force?: boolean) {
     this.clearqueue();
     this.playing = undefined;
@@ -231,10 +184,18 @@ class DefaultPlayer extends AudioPlayer implements Player {
     return super.stop(true);
   }
 
+  /**
+   * Get a list of the songs in the queue.
+   * @returns The audio info array of the songs in the queue.
+   */
   public get list() {
     return this.queue;
   }
 
+  /**
+   * Clear the player queue.
+   * @returns The old queue.
+   */
   public clearqueue() {
     const oldQueue = this.queue;
     this.queue = [];
@@ -243,6 +204,10 @@ class DefaultPlayer extends AudioPlayer implements Player {
     return oldQueue;
   }
 
+  /**
+   * Make the player starts playing loop.
+   * @returns The audio info of the current (loop) song.
+   */
   loop(): AudioInfo[] {
     this.looping = true;
 
@@ -255,6 +220,10 @@ class DefaultPlayer extends AudioPlayer implements Player {
     return result;
   }
 
+  /**
+   * Make the player stops playing loop.
+   * @returns The audio info of the current song.
+   */
   unloop(): AudioInfo[] {
     this.looping = false;
 
@@ -268,4 +237,4 @@ class DefaultPlayer extends AudioPlayer implements Player {
   }
 }
 
-export { Player, DefaultPlayer, AudioInfo };
+export { Player, AudioInfo };

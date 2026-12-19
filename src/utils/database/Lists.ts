@@ -1,14 +1,34 @@
 import { SqliteStore } from "./Store";
-import { BannedWordList, Ranking, buildBannedRegex } from "../List/WordList";
-import { WorldList } from "../List/WorldList";
-import { WarningSentenceList } from "../List/SentenceList";
+
+type Ranking = {
+  id?: string;
+  word?: string;
+  count: number;
+};
+
+interface MinecraftWorld {
+  name: string;
+  value: string;
+}
 
 /**
- * The sqlite versions of the guild lists.
- * They have the same methods as the json lists,
- * so the code using the lists works with both.
+ * Build the regex to extract the banned words from a text.
+ * @param words The banned words.
  */
-class SqliteWordList {
+function buildBannedRegex(words: string[]): RegExp {
+  const escaped = words.map((word) =>
+    word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  );
+  const regex = escaped.length
+    ? `(?:[".(_*-]|\\b|^)(${escaped.join("|")})(?:[".)_*-]|\\b|$)`
+    : "a^";
+  return new RegExp(regex, "g");
+}
+
+/**
+ * The banned words of a guild and how many times each user said them.
+ */
+class WordList {
   constructor(private store: SqliteStore, private guildId: string) {}
 
   get bannedWords(): RegExp {
@@ -104,7 +124,10 @@ class SqliteWordList {
   }
 }
 
-class SqliteWorldList {
+/**
+ * The Minecraft worlds a guild can start the server with.
+ */
+class WorldList {
   constructor(private store: SqliteStore, private guildId: string) {}
 
   add(name: string, folderName: string): string | undefined {
@@ -116,7 +139,7 @@ class SqliteWorldList {
     return changes > 0 ? name : undefined;
   }
 
-  get(folderName?: string | null) {
+  get(folderName?: string | null): MinecraftWorld | undefined {
     if (!folderName) return undefined;
 
     const row = this.store.db
@@ -127,7 +150,7 @@ class SqliteWorldList {
       : undefined;
   }
 
-  get worldList() {
+  get worldList(): MinecraftWorld[] {
     return this.store.db
       .prepare(
         "SELECT name, folder FROM world WHERE guild_id = ? ORDER BY rowid"
@@ -147,7 +170,10 @@ class SqliteWorldList {
   }
 }
 
-class SqliteSentenceList {
+/**
+ * The sentences the bot answers with when a banned word is said.
+ */
+class SentenceList {
   constructor(private store: SqliteStore, private guildId: string) {}
 
   add(sentence: string) {
@@ -178,13 +204,11 @@ class SqliteSentenceList {
   }
 }
 
-type SqliteList = new (store: SqliteStore, guildId: string) => unknown;
-
-// The sqlite list used in place of each json list.
-const sqliteLists = new Map<unknown, SqliteList>([
-  [BannedWordList, SqliteWordList],
-  [WorldList, SqliteWorldList],
-  [WarningSentenceList, SqliteSentenceList],
-]);
-
-export { sqliteLists };
+export {
+  WordList,
+  WorldList,
+  SentenceList,
+  Ranking,
+  MinecraftWorld,
+  buildBannedRegex,
+};

@@ -1,44 +1,18 @@
-import { SlashCommandStringOption } from "discord.js";
-import { InteractionType } from "../../utils/controller/Discord";
-import {
-  DiscordWordRankingController,
-  WordRankingSubcommand,
-} from "./template";
+import { defineCommand } from "../../utils/command/Command";
+import { noGuildData, wordList } from "./_group";
 
-type Options = { word: string };
+export default defineCommand<{ word: string }>({
+  name: "add",
+  description: "Add word to ban",
+  options: [{ name: "word", description: "The word to track", required: true }],
+  guild: true,
+  run(context) {
+    const list = wordList(context);
+    if (!list) return noGuildData;
 
-class AddCommand extends WordRankingSubcommand<Options> {
-  constructor() {
-    super("add", "Add word to ban");
-  }
-
-  async execute({ word }: Options) {
-    if (this.wordList) {
-      if (this.wordList.add(word.toString())) {
-        return `Added the word ${word} to the tracking list.`;
-      }
-    }
-    return `Failed to add the word`;
-  }
-}
-
-class DiscordController extends DiscordWordRankingController<Options> {
-  options = () => [
-    new SlashCommandStringOption()
-      .setName("word")
-      .setDescription("The word to track")
-      .setRequired(true),
-  ];
-
-  async extractOptions(interaction: InteractionType): Promise<Options> {
-    if (interaction.isChatInputCommand()) {
-      return { word: interaction.options.getString("word", true) };
-    }
-    return { word: "" };
-  }
-}
-
-const Exe = new AddCommand();
-const Discord = new DiscordController(Exe);
-
-export { Discord };
+    const { word } = context.options;
+    return list.add(word)
+      ? `Added the word ${word} to the tracking list.`
+      : `Failed to add the word`;
+  },
+});

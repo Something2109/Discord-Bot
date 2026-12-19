@@ -1,0 +1,221 @@
+import fs from "node:fs";
+import path from "node:path";
+import {
+  REST,
+  Routes,
+  SlashCommandBuilder,
+  SlashCommandSubcommandBuilder,
+} from "discord.js";
+import { Logger } from "../Logger";
+import {
+  AnyCommand,
+  Group,
+  GroupInfo,
+  OptionSpec,
+  Surface,
+  isGroup,
+  supports,
+} from "./Command";
+
+type Entry = AnyCommand | Group;
+
+/**
+ * Loads the commands from the command folders.
+ * Each file is a command, each folder a group of subcommands.
+ * Files starting with "_" are not commands: "_group" gives the
+ * information of its folder, the others hold shared code.
+ */
+class CommandRegistry {
+  private static entries?: Map<string, Entry>;
+  private static readonly logger = new Logger("CML");
+  private static readonly folders = new Set([path.join(__dirname, "default")]);
+
+  /**
+   * Add a folder to load the commands from.
+   */
+  static use(folder: string) {
+    this.folders.add(folder);
+  }
+
+  /**
+   * Load the commands again from the folders.
+   */
+  static initiate() {
+    this.logger.log("Loading commands");
+
+    const entries = new Map<string, Entry>();
+    this.folders.forEach((folder) => this.load(folder, entries));
+    this.entries = entries;
+  }
+
+  private static get all() {
+    if (!this.entries) this.initiate();
+    return this.entries!;
+  }
+
+  /**
+   * Get a command or group by name, if it can be run from the surface.
+   */
+  static get(name: string, surface: Surface): Entry | undefined {
+    const entry = this.all.get(name);
+    return entry && this.available(entry, surface) ? entry : undefined;
+  }
+
+  /**
+   * The commands and groups that can be run from the surface.
+   */
+  static list(surface: Surface): Entry[] {
+    return [...this.all.values()].filter((entry) =>
+      this.available(entry, surface)
+    );
+  }
+
+  /**
+   * The subcommands of a group that can be run from the surface.
+   */
+  static subcommands(group: Group, surface: Surface) {
+    return group.commands.filter((command) => supports(command, surface));
+  }
+
+  private static available(entry: Entry, surface: Surface) {
+    return isGroup(entry)
+      ? this.subcommands(entry, surface).length > 0
+      : supports(entry, surface);
+  }
+
+  /**
+   * Send the slash commands to a guild, replacing the old ones.
+   */
+  static async updateCommands(guildId: string) {
+    try {
+      const clientId = process.env.CLIENT_ID;
+      if (!clientId) throw new Error("The client id is not specified.");
+
+      const body = this.list("discord").map((entry) =>
+        this.slashCommand(entry, guildId).toJSON()
+      );
+
+      const rest = new REST().setToken(process.env.TOKEN!);
+      await rest.put(Routes.applicationGuildCommands(clientId, guildId), {
+        body,
+      });
+
+      this.logger.log(`Reloaded the slash commands of the guild ${guildId}`);
+    } catch (error) {
+      this.logger.error(error, `Cannot reload the commands of ${guildId}`);
+    }
+  }
+
+  private static slashCommand(entry: Entry, guildId: string) {
+    const builder = new SlashCommandBuilder()
+      .setName(entry.name)
+      .setDescription(entry.description);
+
+    if (!isGroup(entry)) {
+      this.addOptions(builder, entry.options, guildId);
+      return builder;
+    }
+
+    for (const command of this.subcommands(entry, "discord")) {
+      const sub = new SlashCommandSubcommandBuilder()
+        .setName(command.name)
+        .setDescription(command.description);
+      this.addOptions(sub, command.options, guildId);
+      builder.addSubcommand(sub);
+    }
+    return builder;
+  }
+
+  private static addOptions(
+    builder: SlashCommandBuilder | SlashCommandSubcommandBuilder,
+    options: OptionSpec[] = [],
+    guildId: string
+  ) {
+    for (const spec of options) {
+      const base = <
+        T extends {
+          setName(n: string): T;
+          setDescription(d: string): T;
+          setRequired(r: boolean): T;
+        }
+      >(
+        option: T
+      ) =>
+        option
+          .setName(spec.name)
+          .setDescription(spec.description)
+          .setRequired(spec.required ?? false);
+
+      switch (spec.type ?? "string") {
+        case "string":
+          builder.addStringOption((option) => {
+            // Discord allows at most 25 choices
+            const choices = spec.choices?.(guildId, "discord").slice(0, 25);
+            if (choices?.length) option.setChoices(...choices);
+            return base(option);
+          });
+          break;
+        case "number":
+          builder.addNumberOption(base);
+          break;
+        case "integer":
+          builder.addIntegerOption(base);
+          break;
+        case "boolean":
+          builder.addBooleanOption(base);
+          break;
+        case "user":
+          builder.addUserOption(base);
+          break;
+      }
+    }
+  }
+
+  private static load(folder: string, entries: Map<string, Entry>) {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const entryPath = path.join(folder, entry.name);
+
+      if (entry.isDirectory()) {
+        const group = this.loadGroup(entry.name, entryPath);
+        if (group) entries.set(group.name, group);
+      } else if (this.isCommandFile(entry.name)) {
+        const command = this.loadCommand(entryPath);
+        if (command) entries.set(command.name, command);
+      }
+    }
+  }
+
+  private static loadGroup(name: string, folder: string): Group | undefined {
+    const infoFile = path.join(folder, "_group.js");
+    const info: GroupInfo | undefined = fs.existsSync(infoFile)
+      ? require(infoFile).default
+      : undefined;
+
+    const commands = fs
+      .readdirSync(folder)
+      .filter((file) => this.isCommandFile(file))
+      .map((file) => this.loadCommand(path.join(folder, file)))
+      .filter((command): command is AnyCommand => command !== undefined);
+
+    if (commands.length === 0) return undefined;
+
+    return { name, description: name, ...info, commands };
+  }
+
+  private static isCommandFile(file: string) {
+    return file.endsWith(".js") && !file.startsWith("_");
+  }
+
+  private static loadCommand(file: string): AnyCommand | undefined {
+    const command = require(file).default;
+
+    if (!command?.name || typeof command.run !== "function") {
+      this.logger.warn(`No command exported by default in ${file}`);
+      return undefined;
+    }
+    this.logger.log(`Loaded the command ${command.name} from ${file}`);
+    return command;
+  }
+}
+
+export { CommandRegistry, Entry };

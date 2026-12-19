@@ -11,35 +11,10 @@ import {
 import { VoiceBasedChannel } from "discord.js";
 import { Logger } from "../Logger";
 
-interface Connection {
-  /**
-   * Subcribe an audio player to let it play resources.
-   */
-  set subcribe(player: AudioPlayer);
-
-  /**
-   * Check the voice connection of the user create the command.
-   * If there is no voice connection then notify user to join one.
-   * If in the different channel then leave the old connection and join the new one.
-   * @param interaction The interaction command.
-   * @returns True if the user has voice connection else false.
-   */
-  connect(channel: VoiceBasedChannel | null): boolean;
-
-  /**
-   * Disconnect the connection to the current voice channel.
-   * Clear the player queue.
-   * @returns The reply string.
-   */
-  leave(): void;
-
-  /**
-   * True if there is a voice connection.
-   */
-  get connected(): boolean;
-}
-
-class DefaultConnection implements Connection {
+/**
+ * The voice connection of a guild, playing the audio of its player.
+ */
+class Connection {
   private connection: VoiceConnection | undefined;
   private subscription: PlayerSubscription | undefined;
   private logger: Logger;
@@ -94,14 +69,27 @@ class DefaultConnection implements Connection {
     this.leave();
   }
 
+  /**
+   * True if there is a voice connection.
+   */
   public get connected() {
     return this.connection !== undefined;
   }
 
+  /**
+   * Subcribe an audio player to let it play resources.
+   */
   public set subcribe(player: AudioPlayer) {
     this.subscription = this.connection?.subscribe(player);
   }
 
+  /**
+   * Check the voice connection of the user create the command.
+   * If there is no voice connection then notify user to join one.
+   * If in the different channel then leave the old connection and join the new one.
+   * @param interaction The interaction command.
+   * @returns True if the user has voice connection else false.
+   */
   public connect(channel: VoiceBasedChannel | null): boolean {
     if (!this.connection && channel) {
       this.connection = getVoiceConnection(channel.guildId);
@@ -122,6 +110,11 @@ class DefaultConnection implements Connection {
     return false;
   }
 
+  /**
+   * Disconnect the connection to the current voice channel.
+   * Clear the player queue.
+   * @returns The reply string.
+   */
   public leave() {
     this.subscription?.player.stop();
 
@@ -135,4 +128,4 @@ class DefaultConnection implements Connection {
   }
 }
 
-export { Connection, DefaultConnection };
+export { Connection };

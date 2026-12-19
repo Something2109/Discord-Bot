@@ -1,5 +1,4 @@
 import {
-  ApplicationCommandOptionBase,
   Attachment,
   Channel,
   Role,

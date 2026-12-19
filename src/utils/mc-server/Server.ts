@@ -1,4 +1,6 @@
 import { ChildProcess, spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import readline from "node:readline";
 import { Updater } from "../Updater";
 import { Logger } from "../Logger";
@@ -53,6 +55,8 @@ class Server {
     this.logger.log(
       `Server in ${this.Config.Directory}, worlds in ${this.Config.WorldPath}, last world ${this.Config.world}`
     );
+    const left = this.leftRunning();
+    if (left) this.logger.warn(`The server of the last run is still running (pid ${left})`);
   }
 
   /**
@@ -64,6 +68,13 @@ class Server {
     this.state = ServerStatus.Starting;
 
     try {
+      // Two servers on the same world would damage it
+      const left = this.leftRunning();
+      if (left) {
+        throw new Error(
+          `the server of the last run is still running (pid ${left}), stop it first, or delete ${this.pidFile} if it is not java`
+        );
+      }
       // May download the jar, which takes a while
       await this.Config.prepare();
       await this.checkJava();
@@ -214,11 +225,36 @@ class Server {
     return this.Config.Address;
   }
 
+  private get pidFile() {
+    return path.join(this.Config.Directory, "server.pid");
+  }
+
+  /**
+   * The pid of the server started by a bot that was killed, if it still runs.
+   */
+  private leftRunning(): number | undefined {
+    if (this.process || !fs.existsSync(this.pidFile)) return undefined;
+    const pid = Number(fs.readFileSync(this.pidFile, "utf8"));
+    if (pid > 0) {
+      try {
+        process.kill(pid, 0);
+        return pid;
+      } catch (error) {
+        // It runs, but as another user
+        if ((error as NodeJS.ErrnoException).code === "EPERM") return pid;
+      }
+    }
+    fs.rmSync(this.pidFile, { force: true });
+    return undefined;
+  }
+
   private spawnServer() {
     const child = this.spawner(this.Config.Java, this.Config.arguments(), {
       cwd: this.Config.Directory,
     });
     this.process = child;
+    // Kept while it runs, to find it if the bot is killed
+    if (child.pid) fs.writeFileSync(this.pidFile, String(child.pid));
     this.exited = new Promise((resolve) => (this.resolveExit = resolve));
 
     // Read whole lines: a chunk of output may end in the middle of one
@@ -268,6 +304,7 @@ class Server {
     signal: NodeJS.Signals | null
   ) {
     if (this.process !== child) return;
+    fs.rmSync(this.pidFile, { force: true });
 
     if (code === 0) {
       this.logger.log("Server stopped");

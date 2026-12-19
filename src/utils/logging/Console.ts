@@ -73,7 +73,8 @@ class ConsoleLineInterface {
 
     ConsoleLineInterface.timeout = setTimeout(() => {
       ConsoleLineInterface.timeout = undefined;
-      terminal.prompt();
+      // Closed meanwhile if the input ended
+      if (ConsoleLineInterface.terminal === terminal) terminal.prompt();
     }, 1000);
   }
 
@@ -104,6 +105,11 @@ class ConsoleLineInterface {
       },
     });
     newInterface.on("SIGINT", () => ConsoleLineInterface.exit());
+    // Without a terminal, like in a service, the input ends at once:
+    // keep running and print the lines without the input line
+    newInterface.on("close", () => {
+      if (ConsoleLineInterface.terminal === newInterface) ConsoleLineInterface.terminal = undefined;
+    });
     return newInterface;
   }
 

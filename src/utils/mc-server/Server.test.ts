@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -20,6 +21,8 @@ class FakeProcess extends EventEmitter {
   stdin = new PassThrough();
   input: string[] = [];
   killed = false;
+  // A process that runs, for the pid file
+  pid = process.pid;
 
   constructor() {
     super();
@@ -199,6 +202,25 @@ describe("Server", () => {
     assert.ok(child.killed);
     assert.equal(await server.status(), ServerStatus.Offline);
     assert.ok(updates.includes("Server stops unexpectedly (signal SIGTERM)"));
+  });
+
+  it("keeps the pid while running, and refuses to start beside a server left running", async () => {
+    const server = makeServer();
+    const pidFile = path.join(root, "server", "server.pid");
+    await server.start();
+    assert.equal(fs.readFileSync(pidFile, "utf8"), String(process.pid));
+    child.emit("close", 0, null);
+    assert.equal(fs.existsSync(pidFile), false);
+
+    // Left by a bot that was killed, its java still running
+    fs.writeFileSync(pidFile, String(process.pid));
+    const next = makeServer();
+    assert.equal(await next.start(), ServerStatus.Offline);
+    assert.match(updates[updates.length - 1], /server of the last run is still running \(pid \d+\)/);
+
+    // Its java is gone: the file is removed and the server starts
+    fs.writeFileSync(pidFile, String(spawnSync(process.execPath, ["-e", ""]).pid));
+    assert.equal(await makeServer().start(), ServerStatus.Starting);
   });
 
   it("waits for the server to stop when the bot exits", async () => {

@@ -27,6 +27,22 @@ To start the bot, run the command `npm run start` in the directory of the bot. M
 
 The data of the servers is saved in `database/bot.sqlite`. If you used an older version that saved it in json files, they are imported the first time the bot starts and moved to `database/json-backup`.
 
+### As a Windows service
+
+To start the bot with Windows and again after a crash, install it as a service with [NSSM](https://nssm.cc) in the `PATH`, from an administrator PowerShell:
+
+```powershell
+npm run compile
+.\scripts\service.ps1 install
+Start-Service DiscordBot
+```
+
+`Stop-Service DiscordBot` sends Ctrl+C, so the bot stops the Minecraft server and saves the world, like in a terminal. The output goes to `log/service.log`. A service has no console to type in: use the web panel instead. `.\scripts\service.ps1 remove` removes it.
+
+The service runs as the system account: set `mc.java` to the full path of java if it is only in your own `PATH`.
+
+If the bot is killed without stopping the server, its java keeps running. The bot keeps its pid in `<MC_DIR>/server.pid`, warns about it at the next start, and does not start a second server on the same world while it runs.
+
 ## Console commands
 
 The bot can also be controlled from the terminal it runs in. Type `help` to see the commands.
@@ -96,7 +112,7 @@ The world names are suggested while typing: the Discord autocomplete, and the Ta
 
 ## Tests
 
-Run `npm test` to compile the bot and run the tests.
+Run `npm test` to compile the bot and run the tests. GitHub Actions runs them on every push, on Windows and Linux with Node 22.13 and 24.
 
 ## Web panel
 

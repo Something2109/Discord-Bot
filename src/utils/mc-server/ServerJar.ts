@@ -389,4 +389,4 @@ class ServerJar {
   }
 }
 
-export { ServerJar, Fetch, VersionEntry, InstalledJar, InstallResult };
+export { ServerJar, Fetch };

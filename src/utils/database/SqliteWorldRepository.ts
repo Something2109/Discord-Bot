@@ -53,14 +53,6 @@ class SqliteWorldRepository implements WorldRepository {
     this.db.prepare("DELETE FROM world_info WHERE folder = ?").run(folder);
   }
 
-  move(folder: string, newFolder: string) {
-    // world_access follows with ON UPDATE CASCADE
-    const { changes } = this.db
-      .prepare("UPDATE world_info SET folder = ? WHERE folder = ?")
-      .run(newFolder, folder);
-    return changes > 0;
-  }
-
   allow(guildId: string, folder: string) {
     const { changes } = this.db
       .prepare(

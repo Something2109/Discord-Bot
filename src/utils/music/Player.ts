@@ -117,14 +117,6 @@ class Player extends AudioPlayer {
   }
 
   /**
-   * Get the audio player to subcribe to the voice connection.
-   * @returns The player.
-   */
-  public get player(): AudioPlayer {
-    return this;
-  }
-
-  /**
    * Add a song to the player queue.
    * @param url The link of the Youtube song.
    * @param title The title to represent in the list.
@@ -189,7 +181,7 @@ class Player extends AudioPlayer {
   /**
    * Stop the player from continue playing.
    */
-  public stop(force?: boolean) {
+  public stop() {
     this.clearqueue();
     this.playing = undefined;
 

@@ -36,4 +36,4 @@ function parseLine(line: string): ServerEvent | undefined {
   return undefined;
 }
 
-export { parseLine, ServerEvent };
+export { parseLine };

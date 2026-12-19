@@ -259,4 +259,4 @@ class WorldService {
   }
 }
 
-export { WorldService, World, WorldStatus };
+export { WorldService, World };

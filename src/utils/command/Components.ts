@@ -122,4 +122,10 @@ function componentsText(reply: Reply): string[] {
   return lines;
 }
 
-export { buildRows, componentsText, decodeId, encodeId, withValue, ComponentAction };
+export {
+  buildRows,
+  componentsText,
+  decodeId,
+  encodeId,
+  withValue,
+};

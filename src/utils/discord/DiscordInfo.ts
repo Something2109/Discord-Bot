@@ -82,4 +82,4 @@ function describe(guild: Guild): GuildInfo {
   };
 }
 
-export { DiscordInfo, GuildInfo };
+export { DiscordInfo };

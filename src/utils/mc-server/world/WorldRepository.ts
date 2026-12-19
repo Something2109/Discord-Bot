@@ -27,11 +27,6 @@ interface WorldRepository {
    */
   remove(folder: string): void;
 
-  /**
-   * Move the information of a world to another folder name.
-   * @returns False if there is no information for the old folder.
-   */
-  move(folder: string, newFolder: string): boolean;
 
   /**
    * Allow a guild to start a world. The world must be saved first.

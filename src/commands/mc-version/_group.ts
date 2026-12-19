@@ -16,7 +16,7 @@ export { server };
 /**
  * The reason the version cannot be changed now, if any.
  */
-export async function cannotInstall(): Promise<string | undefined> {
+async function cannotInstall(): Promise<string | undefined> {
   if ((await server.status()) !== ServerStatus.Offline) {
     return "Stop the server before changing its version";
   }

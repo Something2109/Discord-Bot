@@ -203,7 +203,7 @@ function render(result: Result): string {
           ...componentsText(result),
         ].join("\n");
 
-  return text.replace(/<@!?(\d+)>/g, (mention, id) => {
+  return text.replace(/<@!?(\d+)>/g, (_mention, id) => {
     const user = CliContext.client?.users.cache.get(id);
     return user ? `@${user.username}` : `@${id}`;
   });

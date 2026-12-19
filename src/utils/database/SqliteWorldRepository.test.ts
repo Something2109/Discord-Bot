@@ -42,16 +42,12 @@ describe("SqliteWorldRepository", () => {
     assert.deepEqual(repository.get("w1")?.guilds, ["g2"]);
   });
 
-  it("moving a world keeps its guilds, removing it drops them", () => {
+  it("removing a world drops its guilds", () => {
     const { store, repository } = setup();
     repository.save({ folder: "w1", name: "One", description: "" });
     repository.allow("g1", "w1");
 
-    assert.equal(repository.move("w1", "w2"), true);
-    assert.equal(repository.get("w1"), undefined);
-    assert.deepEqual(repository.get("w2")?.guilds, ["g1"]);
-
-    repository.remove("w2");
+    repository.remove("w1");
     assert.deepEqual(repository.all(), []);
     const access = store.db.prepare("SELECT * FROM world_access").all();
     assert.equal(access.length, 0);

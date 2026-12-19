@@ -3,7 +3,6 @@ import {
   BaseMessageOptions,
   Message,
   SendableChannels,
-  TextBasedChannel,
 } from "discord.js";
 import { Logger } from "./Logger";
 import { Button } from "./command/Command";
@@ -101,4 +100,4 @@ class Updater {
   }
 }
 
-export { Updater, MessageAPI };
+export { Updater };

@@ -1,4 +1,5 @@
 import { GuildData } from "./GuildData";
+import { SqliteStore } from "./Sqlite/Store";
 import fs from "fs";
 import path from "node:path";
 import { Logger } from "../Logger";
@@ -13,6 +14,7 @@ class Database {
     [guild_id: string]: GuildData;
   };
   private static path = path.join(".", "database");
+  private static store?: SqliteStore;
   private static readonly logger = new Logger("DTB");
 
   static get guilds(): typeof this.list {
@@ -36,6 +38,18 @@ class Database {
    */
   static use(folderPath: string) {
     this.path = folderPath;
+    this.store = undefined;
+  }
+
+  /**
+   * The sqlite store if the database is set to use sqlite (DB_TYPE=sqlite),
+   * else undefined for the json files.
+   */
+  private static get sqlite() {
+    if (process.env.DB_TYPE !== "sqlite") return undefined;
+
+    this.store ??= new SqliteStore(path.join(this.path, "bot.sqlite"));
+    return this.store;
   }
 
   /**
@@ -44,15 +58,19 @@ class Database {
    */
   private static create() {
     const newGuilds: typeof this.list = {};
-    if (!fs.existsSync(this.path)) {
-      fs.mkdirSync(this.path);
-    }
-    const guildList = fs
-      .readdirSync(this.path)
-      .filter((name) => fs.lstatSync(path.join(this.path, name)).isDirectory());
+    const store = this.sqlite;
+    fs.mkdirSync(this.path, { recursive: true });
+
+    const guildList =
+      store?.guildIds ??
+      fs
+        .readdirSync(this.path)
+        .filter((name) =>
+          fs.lstatSync(path.join(this.path, name)).isDirectory()
+        );
 
     guildList.forEach((guildId) => {
-      newGuilds[guildId] = new GuildData(guildId, this.path);
+      newGuilds[guildId] = new GuildData(guildId, this.path, store);
     });
     return newGuilds;
   }
@@ -64,8 +82,13 @@ class Database {
    */
   static add(guildId: string) {
     if (this.guilds[guildId] == undefined) {
-      fs.mkdirSync(path.join(this.path, guildId));
-      this.guilds[guildId] = new GuildData(guildId, this.path);
+      const store = this.sqlite;
+      if (store) {
+        store.addGuild(guildId);
+      } else {
+        fs.mkdirSync(path.join(this.path, guildId), { recursive: true });
+      }
+      this.guilds[guildId] = new GuildData(guildId, this.path, store);
 
       this.logger.log(`Added the guild ${guildId} to the database`);
       return guildId;
@@ -96,7 +119,15 @@ class Database {
    */
   static remove(guildId: string) {
     if (this.guilds[guildId] !== undefined) {
-      fs.rmSync(path.join(this.path, guildId));
+      const store = this.sqlite;
+      if (store) {
+        store.removeGuild(guildId);
+      } else {
+        fs.rmSync(path.join(this.path, guildId), {
+          recursive: true,
+          force: true,
+        });
+      }
       delete this.guilds[guildId];
 
       this.logger.log(`Removed the guild ${guildId} to the database`);

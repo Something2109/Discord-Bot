@@ -13,6 +13,20 @@ type Ranking = {
 };
 
 /**
+ * Build the regex to extract the banned words from a text.
+ * @param words The banned words.
+ */
+function buildBannedRegex(words: string[]): RegExp {
+  const escaped = words.map((word) =>
+    word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  );
+  const regex = escaped.length
+    ? `(?:[".(_*-]|\\b|^)(${escaped.join("|")})(?:[".)_*-]|\\b|$)`
+    : "a^";
+  return new RegExp(regex, "g");
+}
+
+/**
  * Contains the saved words and the number count of each user to each word.
  */
 class WordList extends JsonLoader<WordRankingList> {
@@ -25,12 +39,7 @@ class WordList extends JsonLoader<WordRankingList> {
    * Get the regex to extract banned word from text.
    */
   get bannedWords(): RegExp {
-    const regex = !this.isEmpty()
-      ? `(?:[".(_*-]|\\b|^)(${this.list
-          .map((x) => x.word)
-          .join("|")})(?:[".)_*-]|\\b|$)`
-      : "a^";
-    return new RegExp(regex, "g");
+    return buildBannedRegex(this.list.map((x) => x.word));
   }
 
   /**
@@ -162,4 +171,4 @@ class WordList extends JsonLoader<WordRankingList> {
   }
 }
 
-export { WordList as BannedWordList, Ranking };
+export { WordList as BannedWordList, Ranking, buildBannedRegex };

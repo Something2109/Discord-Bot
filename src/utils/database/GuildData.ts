@@ -3,6 +3,8 @@ import path from "node:path";
 import { WorldList } from "./List/WorldList";
 import { WarningSentenceList } from "./List/SentenceList";
 import { JsonLoader } from "./JsonLoader";
+import { SqliteStore } from "./Sqlite/Store";
+import { sqliteLists } from "./Sqlite/Lists";
 
 /**
  * The cache save cell.
@@ -23,8 +25,14 @@ class GuildData {
   private readonly savePath: string;
   private readonly cache: { [key: string]: CacheRecord };
 
-  constructor(id: string, basePath: string) {
+  private readonly store?: SqliteStore;
+
+  /**
+   * @param store The sqlite store to use. If not given, the json files are used.
+   */
+  constructor(id: string, basePath: string, store?: SqliteStore) {
     this.id = id;
+    this.store = store;
     this.savePath = path.join(basePath, this.id);
     this.cache = {};
   }
@@ -38,6 +46,13 @@ class GuildData {
    * @returns
    */
   get<T extends JsonLoader<any>>(c: { new (path: string): T }): T {
+    if (this.store) {
+      const List = sqliteLists.get(c);
+      if (!List) throw new Error(`No sqlite list for ${c.name}`);
+      // The sqlite list has the same public methods as the json list.
+      return new List(this.store, this.id) as T;
+    }
+
     const key = c.name;
     if (!this.cache[key]) {
       this.cache[key] = {

@@ -1,5 +1,6 @@
 import { defineCommand } from "../../utils/command/Command";
-import { server } from "./_group";
+import { checkGuild, server } from "./_group";
+import { allowedOnDiscord, DISCORD_HELP } from "./_console";
 
 export default defineCommand<{ command: string }>({
   name: "cmd",
@@ -7,15 +8,22 @@ export default defineCommand<{ command: string }>({
   options: [
     {
       name: "command",
-      description: "The command, like: say hello or whitelist add Steve",
+      description: `The command, on Discord only: ${DISCORD_HELP}`,
       required: true,
     },
   ],
-  // Any command of the server, so only for the owner of the bot
-  surfaces: ["cli"],
-  run({ options }) {
-    return server.command(options.command)
-      ? `Sent "${options.command}", the answer is in the server log`
+  permission: "ManageGuild",
+  before: checkGuild,
+  run({ options, source }) {
+    const command = options.command.trim().replace(/^\//, "");
+    // A new line would send a second command to the server
+    if (/[\r\n]/.test(command)) return "Send one command at a time";
+    if (source === "discord" && !allowedOnDiscord(command)) {
+      return `This command can only be sent from the console, Discord can send: ${DISCORD_HELP}`;
+    }
+
+    return server.command(command)
+      ? `Sent "${command}", the answer is in the server log`
       : "Server is not running";
   },
 });

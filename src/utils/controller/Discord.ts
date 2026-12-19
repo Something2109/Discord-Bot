@@ -4,19 +4,11 @@ import {
   BaseMessageOptions,
   SlashCommandBuilder,
   SlashCommandSubcommandBuilder,
-  ApplicationCommandOptionType,
   ApplicationCommandOptionBase,
-  CommandInteractionOption,
 } from "discord.js";
 import { OptionExtraction, Executor } from "./Executor";
 
 type InteractionType = ChatInputCommandInteraction | ButtonInteraction;
-
-type DiscordOptionData = (guildId: string) => ApplicationCommandOptionBase[];
-
-type DiscordSubcommandOption = {
-  [key in string]: DiscordOptionData;
-};
 
 /**
  * The interface for the custom client to identify the command the bot can use.
@@ -43,49 +35,6 @@ interface DiscordController {
   execute: (interaction: InteractionType) => Promise<void>;
 }
 
-interface APIDiscordExecuteFlow<
-  Options extends OptionExtraction | undefined = undefined,
-  Result extends any = string
-> {
-  readonly executor: Executor<Options, Result>;
-
-  /**
-   * The function run before the executor function.
-   * Can be used to set up the required conditions to run the main function.
-   * The main controller will run if this function return undefined,
-   * else will return the message created by this function.
-   * @param interaction The interaction created the execution line.
-   * @returns The message if conditions don't meet, else undefined.
-   */
-  preExecute(
-    interaction: InteractionType
-  ): Promise<BaseMessageOptions | undefined>;
-
-  /**
-   * Extract the subcommand and related options from the interaction.
-   * @param interaction The interaction to extract.
-   * @returns An object contains all the extracted options
-   */
-  extractOptions(interaction: InteractionType): Promise<Options>;
-
-  /**
-   * Get the discord reply to the command result.
-   * Take the options and the result string as the input.
-   * @param options The options of the interaction.
-   * @param result Description of the result.
-   * @returns The reply string.
-   */
-  createReply(result: Result, options: Options): Promise<BaseMessageOptions>;
-
-  /**
-   * The function run after the message has been sent.
-   * Can be used for modifying the message with new info or
-   * destroying the unnessary data.
-   * @param interaction The interaction created the execution line.
-   */
-  postExecute(interaction: InteractionType): Promise<void>;
-}
-
 /**
  * A prototype discord controller for the bot.
  * Contains basic information and a simple pipeline for a command to run.
@@ -93,7 +42,7 @@ interface APIDiscordExecuteFlow<
 abstract class DiscordCommandController<
   Options extends OptionExtraction | undefined = undefined,
   Result extends any = string
-> implements DiscordController, APIDiscordExecuteFlow<Options, Result>
+> implements DiscordController
 {
   readonly executor: Executor<Options, Result>;
   readonly options?: (guildId: string) => ApplicationCommandOptionBase[];
@@ -148,43 +97,6 @@ abstract class DiscordCommandController<
 
   async postExecute(interaction: InteractionType): Promise<void> {
     return;
-  }
-
-  /**
-   * Extract the chat input options into the result object
-   * from the received interaction option object.
-   * @param result The result object to be extracted into.
-   * @param options The source interaction option object.
-   */
-  private extractChatInputOptions(
-    result: OptionExtraction,
-    options?: Readonly<CommandInteractionOption[]>
-  ) {
-    if (options) {
-      options.forEach((option) => {
-        switch (option.type) {
-          case ApplicationCommandOptionType.Subcommand: {
-            result.subcommand = option.name;
-            this.extractChatInputOptions(result, option.options);
-            break;
-          }
-          case ApplicationCommandOptionType.User: {
-            result[option.name] = option.user?.id;
-            break;
-          }
-          case ApplicationCommandOptionType.Channel: {
-            result[option.name] = option.channel?.id;
-            break;
-          }
-          case ApplicationCommandOptionType.Role: {
-            result[option.name] = option.role?.id;
-            break;
-          }
-          default:
-            result[option.name] = option.value;
-        }
-      });
-    }
   }
 }
 
@@ -245,6 +157,5 @@ export {
   InteractionType,
   DiscordController,
   DiscordCommandController,
-  DiscordSubcommandOption,
   DiscordSubcommandController,
 };

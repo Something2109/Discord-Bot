@@ -29,56 +29,15 @@ type CliOptionData = {
   description: string;
 };
 
-interface APIConsoleExecuteFlow<
-  Options extends OptionExtraction | undefined = undefined,
-  Result extends any = string
-> {
-  readonly executor: Executor<Options, Result>;
-
-  /**
-   * The function run before the executor function.
-   * Can be used to set up the required conditions to run the main function.
-   * The main controller will run if this function return undefined,
-   * else will return the message created by this function.
-   * @param interaction The interaction created the execution line.
-   * @returns The message if conditions don't meet, else undefined.
-   */
-  preExecute(): Promise<string | undefined>;
-
-  /**
-   * Extract the subcommand and related options from the interaction.
-   * @param interaction The interaction to extract.
-   * @returns An object contains all the extracted options
-   */
-  extractOptions(input: string[]): Promise<Options>;
-
-  /**
-   * Get the discord reply to the command result.
-   * Take the options and the result string as the input.
-   * @param options The options of the interaction.
-   * @param result Description of the result.
-   * @returns The reply string.
-   */
-  createReply(result: Result, options: Options): Promise<string>;
-
-  /**
-   * The function run after the message has been sent.
-   * Can be used for modifying the message with new info or
-   * destroying the unnessary data.
-   * @param interaction The interaction created the execution line.
-   */
-  // postExecute(input: string[]): Promise<void>;
-}
-
 abstract class CliCommandController<
   Options extends OptionExtraction | undefined = undefined,
   Result extends any = string
-> implements CliController, APIConsoleExecuteFlow<Options, Result>
+> implements CliController
 {
   readonly executor: Executor<Options, Result>;
   readonly options?: CliOptionData[];
 
-  constructor(executor: Executor<Options, Result>, options?: CliOptionData[]) {
+  constructor(executor: Executor<Options, Result>) {
     this.executor = executor;
   }
 

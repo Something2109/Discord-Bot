@@ -1,0 +1,259 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { PassThrough } from "node:stream";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Updater } from "../Updater";
+import { Server, ServerStatus, Spawner } from "./Server";
+import { ServerConfig } from "./ServerConfig";
+
+/**
+ * A fake java process: lines are written to its output by the test.
+ */
+class FakeProcess extends EventEmitter {
+  stdout = new PassThrough();
+  stderr = new PassThrough();
+  stdin = new PassThrough();
+  input: string[] = [];
+  killed = false;
+
+  constructor() {
+    super();
+    this.stdin.on("data", (data) => this.input.push(...String(data).split("\n").filter(Boolean)));
+  }
+
+  print(message: string) {
+    this.stdout.write(`[12:00:00] [Server thread/INFO]: ${message}\n`);
+  }
+
+  close(code: number | null, signal: string | null = null) {
+    this.emit("close", code, signal);
+  }
+
+  kill() {
+    this.killed = true;
+    setImmediate(() => this.close(null, "SIGTERM"));
+    return true;
+  }
+}
+
+describe("Server", () => {
+  let root: string;
+  let started: { command: string; args: string[]; cwd: string }[];
+  let child: FakeProcess;
+  let updates: string[];
+  let servers: Server[];
+
+  const spawner: Spawner = (command, args, options) => {
+    started.push({ command, args, cwd: options.cwd });
+    child = new FakeProcess();
+    return child as never;
+  };
+
+  function makeServer(env: Record<string, string> = {}) {
+    const config = new ServerConfig({
+      MC_DIR: path.join(root, "server"),
+      MC_WORLD_DIR: path.join(root, "worlds"),
+      ...env,
+    });
+    fs.mkdirSync(config.Directory, { recursive: true });
+    fs.writeFileSync(config.Jar.file, "jar");
+
+    const server = new Server(config, spawner);
+    servers.push(server);
+    server.updater = {
+      send: async (reply: { description: string }) => {
+        updates.push(reply.description);
+      },
+    } as unknown as Updater;
+    return server;
+  }
+
+  // Let the streams and events run
+  const tick = () => sleep(10);
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "server-"));
+    started = [];
+    updates = [];
+    servers = [];
+  });
+
+  afterEach(async () => {
+    // Close the fake processes left running, and their timers with them
+    for (const server of servers) {
+      const process = (server as any).process as FakeProcess | undefined;
+      process?.close(0);
+    }
+    await tick();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("starts java with the world and is online once done", async () => {
+    const server = makeServer();
+    server.world = "survival";
+
+    assert.equal(await server.start(), ServerStatus.Starting);
+    assert.equal(started.length, 1);
+    assert.equal(started[0].command, "java");
+    assert.deepEqual(started[0].args.slice(-4), [
+      "--universe",
+      path.join(root, "worlds"),
+      "--world",
+      "survival",
+    ]);
+    assert.equal(server.runningWorld, "survival");
+
+    // A line split in two chunks is still read whole
+    child.stdout.write('[12:00:00] [Server thread/INFO]: Done (3.1s)! For');
+    await tick();
+    assert.equal(await server.status(), ServerStatus.Starting);
+    child.stdout.write(' help, type "help"\n');
+    await tick();
+
+    assert.equal(await server.status(), ServerStatus.Online);
+    assert.ok(updates.includes("Server starts successfully"));
+    assert.equal(await server.start(), ServerStatus.Online);
+    assert.equal(started.length, 1);
+  });
+
+  it("does not change the world while running", async () => {
+    const server = makeServer();
+    server.world = "a";
+    await server.start();
+    server.world = "b";
+    assert.equal(server.world, "a");
+  });
+
+  it("keeps the list of players without duplicates", async () => {
+    const server = makeServer();
+    await server.start();
+    child.print('Done (1s)! For help, type "help"');
+    child.print("Steve joined the game");
+    child.print("Steve joined the game");
+    child.print("Alex joined the game");
+    child.print("<Steve> Notch joined the game");
+    child.print("Alex left the game");
+    await tick();
+
+    assert.deepEqual(
+      server.playerList.map((player) => player.name),
+      ["Steve"]
+    );
+    assert.ok(updates.includes("Alex left the game"));
+  });
+
+  it("stops after the idle time without players", async () => {
+    // 0.001 minute is 60 ms
+    const server = makeServer({ MC_TIMEOUT: "0.001" });
+    await server.start();
+    child.print('Done (1s)! For help, type "help"');
+    child.print("Steve joined the game");
+    child.print("Steve left the game");
+    await sleep(150);
+
+    assert.equal(await server.status(), ServerStatus.Stopping);
+    assert.deepEqual(child.input, ["stop"]);
+    assert.ok(updates.includes("Server is stopping due to no player playing"));
+  });
+
+  it("never stops by itself with a timeout of 0", async () => {
+    const server = makeServer({ MC_TIMEOUT: "0" });
+    await server.start();
+    child.print('Done (1s)! For help, type "help"');
+    await sleep(50);
+    assert.equal(await server.status(), ServerStatus.Online);
+  });
+
+  it("stops cleanly when asked", async () => {
+    const server = makeServer();
+    await server.start();
+    child.print('Done (1s)! For help, type "help"');
+    child.print("Steve joined the game");
+    await tick();
+
+    assert.equal(await server.stop(), ServerStatus.Stopping);
+    assert.equal(await server.stop(), ServerStatus.Stopping);
+    assert.equal(await server.start(), ServerStatus.Stopping);
+    assert.deepEqual(child.input, ["stop"]);
+
+    child.close(0);
+    await tick();
+    assert.equal(await server.status(), ServerStatus.Offline);
+    assert.deepEqual(server.playerList, []);
+    assert.equal(server.runningWorld, undefined);
+    assert.ok(updates.includes("Server stops successfully"));
+  });
+
+  it("kills a server that does not stop in time", async () => {
+    const server = makeServer({ MC_STOP_TIMEOUT: "0.05" });
+    await server.start();
+    await server.stop();
+    await sleep(100);
+
+    assert.ok(child.killed);
+    assert.equal(await server.status(), ServerStatus.Offline);
+    assert.ok(updates.includes("Server stops unexpectedly (signal SIGTERM)"));
+  });
+
+  it("waits for the server to stop when the bot exits", async () => {
+    const server = makeServer();
+    await server.start();
+    child.print('Done (1s)! For help, type "help"');
+    await tick();
+
+    let done = false;
+    const shutdown = server.shutdown().then(() => (done = true));
+    await tick();
+    assert.equal(done, false);
+    assert.deepEqual(child.input, ["stop"]);
+
+    child.close(0);
+    await shutdown;
+    assert.equal(await server.status(), ServerStatus.Offline);
+    await makeServer().shutdown(); // Nothing to stop
+  });
+
+  it("reports a crash and a java that cannot start", async () => {
+    const server = makeServer();
+    await server.start();
+    child.close(1);
+    await tick();
+    assert.equal(await server.status(), ServerStatus.Offline);
+    assert.ok(updates.includes("Server stops unexpectedly (exit code 1)"));
+
+    await server.start();
+    child.emit("error", Object.assign(new Error("spawn java ENOENT"), { code: "ENOENT" }));
+    await tick();
+    assert.equal(await server.status(), ServerStatus.Offline);
+    assert.ok(updates.includes("Server encounters error: spawn java ENOENT"));
+  });
+
+  it("runs console commands only while online", async () => {
+    const server = makeServer();
+    assert.equal(server.command("say hi"), false);
+
+    await server.start();
+    assert.equal(server.command("say hi"), false);
+    child.print('Done (1s)! For help, type "help"');
+    await tick();
+
+    assert.equal(server.command("/whitelist add Steve"), true);
+    assert.deepEqual(child.input, ["whitelist add Steve"]);
+  });
+
+  it("does not start when the jar cannot be prepared", async () => {
+    const server = makeServer({ MC_DIR: path.join(root, "server", "x.jar") });
+    fs.rmSync(path.join(root, "server", "x.jar"));
+    // Make the download fail fast instead of reaching Mojang
+    (server as any).Config.Jar.update = async () => {
+      throw new Error("no network");
+    };
+
+    assert.equal(await server.start(), ServerStatus.Offline);
+    assert.equal(started.length, 0);
+    assert.ok(updates.includes("Cannot start the server: no network"));
+  });
+});

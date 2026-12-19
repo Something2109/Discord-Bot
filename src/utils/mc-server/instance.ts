@@ -1,4 +1,5 @@
 import { Database } from "../database/Database";
+import ConsoleLineInterface from "../logging/Console";
 import { Updater } from "../Updater";
 import { Server } from "./Server";
 import { WorldService } from "./world/WorldService";
@@ -13,6 +14,8 @@ const server = new Server();
  */
 const serverUpdater = new Updater("Minecraft Server");
 server.updater = serverUpdater;
+// Save the world before the bot exits
+ConsoleLineInterface.onExit(() => server.shutdown());
 
 /**
  * The worlds of the server, with their information saved in the database.

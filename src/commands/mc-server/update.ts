@@ -1,17 +1,23 @@
 import { defineCommand } from "../../utils/command/Command";
 import { ServerStatus } from "../../utils/mc-server/Server";
-import { checkGuild, server, serverReply } from "./_group";
+import { checkGuild, server } from "./_group";
 
 export default defineCommand({
   name: "update",
-  description: "Update the minecraft server",
+  description: "Update the minecraft server to the latest release",
   before: checkGuild,
   async run() {
     if ((await server.status()) !== ServerStatus.Offline) {
-      return serverReply("Cannot update server while it is running");
+      return "Cannot update the server while it is running";
     }
 
-    await server.update();
-    return serverReply("Server has been updated to the newest version");
+    try {
+      const { version, downloaded } = await server.update();
+      return downloaded
+        ? `Server has been updated to ${version}`
+        : `Server is already on the latest release, ${version}`;
+    } catch (error) {
+      return `Cannot update the server: ${(error as Error).message}`;
+    }
   },
 });

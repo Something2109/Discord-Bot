@@ -11,8 +11,8 @@
 
 1. Install [Nodejs](https://nodejs.org/en) 22.13 or newer to create the runtime environment to run the bot (the data is saved with its built-in SQLite).
 2. Register your own bot from the [Discord's Developer Portal](https://discord.com/developers/applications) and write down the bot's token and id. Invite it to your server and mark down the server's guild id.
-3. To run the minecraft server, you must install [Java](https://www.java.com/en/) and download the [Minecraft Server](https://www.minecraft.net/en-us/download/server) jar file to your computer/server.
-4. This is the [Ngrok](https://ngrok.com/) version of the bot, so make sure to download it (it's recommended to install this as a service to your computer/server to make sure it always runs when the bot is running, read how to do it from [here](https://ngrok.com/docs/secure-tunnels/ngrok-agent/installing-as-a-service/)). If you want to install the non-Ngrok version, please change to the `non-ngrok` branch.
+3. To run the minecraft server, install [Java](https://adoptium.net/) in the version the Minecraft release needs. The bot downloads the latest release server from Mojang when there is no jar, and `/mc-server update` updates it.
+4. To let players join from outside your network, open the server port yourself: port forwarding, or a tunnel like [playit.gg](https://playit.gg/) or [Tailscale](https://tailscale.com/) running on its own. Put the address players use in `MC_ADDRESS`, the bot shows it in `/mc-server status`.
 
 ### Install
 
@@ -39,6 +39,12 @@ The commands for a server (music, word ranking) run for the server chosen with t
 - `guild clear`: clear the choice.
 
 When the bot is in only one server, that server is used without choosing it.
+
+## Minecraft server
+
+The bot runs the server as a child process. It knows the server is ready, and who joins or leaves, from the server log, and stops it after `MC_TIMEOUT` minutes without players. When the bot exits, it stops the server first so the world is saved.
+
+From the console, `mc-server cmd <command>` runs a command in the server console, like `mc-server cmd whitelist add Steve`.
 
 ## Minecraft worlds
 

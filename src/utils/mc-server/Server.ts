@@ -1,6 +1,8 @@
-import { ChildProcess, spawn } from "child_process";
+import { ChildProcess, spawn } from "node:child_process";
+import readline from "node:readline";
 import { Updater } from "../Updater";
 import { Logger } from "../Logger";
+import { parseLine } from "./LogParser";
 import { ServerConfig } from "./ServerConfig";
 
 /**
@@ -10,6 +12,7 @@ enum ServerStatus {
   Online,
   Offline,
   Starting,
+  Stopping,
 }
 
 interface PlayerInfo {
@@ -17,84 +20,133 @@ interface PlayerInfo {
   time: Date;
 }
 
+type Spawner = (
+  command: string,
+  args: string[],
+  options: { cwd: string }
+) => ChildProcess;
+
 /**
- * Minecraft server class used to control the minecraft server.
+ * The Minecraft server, run by the bot as a child process.
  */
 class Server {
   protected readonly Config: ServerConfig;
+  protected logger = new Logger("MCS");
 
-  private process: ChildProcess | undefined;
-  private starting: boolean;
-  private players: Array<PlayerInfo>;
-  private stopTimeout?: NodeJS.Timeout;
+  private state = ServerStatus.Offline;
+  private process?: ChildProcess;
+  private players = new Map<string, Date>();
+  private idleTimer?: NodeJS.Timeout;
+  private killTimer?: NodeJS.Timeout;
   private updateSender?: Updater;
-  protected logger: Logger;
+  private exited?: Promise<void>;
+  private resolveExit?: () => void;
 
-  constructor(config?: ServerConfig) {
-    this.process = undefined;
-    this.starting = false;
-    this.players = new Array();
-    this.logger = new Logger("MCS");
-
-    this.Config = config ?? new ServerConfig();
+  constructor(
+    config = new ServerConfig(),
+    private readonly spawner: Spawner = spawn
+  ) {
+    this.Config = config;
     this.logger.log(
-      `Server configures with directory: ${this.Config.Directory}, arguments: ${this.Config.Arguments}`
-    );
-    this.logger.log(
-      `World configures with directory: ${this.Config.WorldPath}, name: ${this.Config.world}`
-    );
-    this.logger.log(
-      `Set server's timeout to ${this.Config.TimeoutTime} minutes`
+      `Server in ${this.Config.Directory}, worlds in ${this.Config.WorldPath}, last world ${this.Config.world}`
     );
   }
 
   /**
-   * Start the Minecraft server.
-   * @returns The server status showing the state of the server.
+   * Start the server with its world.
+   * @returns Starting if it starts, else the status it was in.
    */
-  public async start(): Promise<ServerStatus> {
-    let connection = await this.status();
+  async start(): Promise<ServerStatus> {
+    if (this.state !== ServerStatus.Offline) return this.state;
+    this.state = ServerStatus.Starting;
+
     try {
-      if (connection == ServerStatus.Offline) {
-        this.starting = true;
-
-        await this.Config.jarCheck();
-        this.spawnServer();
-
-        connection = ServerStatus.Starting;
-      }
+      // May download the jar, which takes a while
+      await this.Config.prepare();
     } catch (error) {
-      this.logger.error(error);
-      this.killServer();
+      this.logger.error(error, "Cannot prepare the server");
+      this.notify(`Cannot start the server: ${(error as Error).message}`);
+      this.state = ServerStatus.Offline;
+      return this.state;
     }
-    return connection;
+
+    // Stopped while preparing
+    if (this.state !== ServerStatus.Starting) {
+      this.state = ServerStatus.Offline;
+      return this.state;
+    }
+
+    this.spawnServer();
+    return this.state;
   }
 
   /**
-   * Check if these is a connection to server.
-   * @returns The server status showing the state of connection
+   * Ask the server to stop, and kill it if it takes too long.
+   * @returns Stopping if it stops, else the status it was in.
    */
-  public async status(): Promise<ServerStatus> {
-    let status = ServerStatus.Starting;
-    if (!this.starting) {
-      status = this.process ? ServerStatus.Online : ServerStatus.Offline;
+  async stop(): Promise<ServerStatus> {
+    if (
+      this.state === ServerStatus.Offline ||
+      this.state === ServerStatus.Stopping
+    ) {
+      return this.state;
     }
-    return status;
+
+    this.state = ServerStatus.Stopping;
+    this.clearIdleTimer();
+    if (!this.process) return this.state; // Still preparing
+
+    this.write("stop");
+    this.killTimer = setTimeout(() => {
+      this.logger.warn(
+        `Server did not stop in ${this.Config.StopTimeout} seconds, killing it`
+      );
+      this.process?.kill();
+    }, this.Config.StopTimeout * 1000);
+    return this.state;
   }
 
   /**
-   * Get the current world of the server if available.
+   * Stop the server and wait until it is closed, before the bot exits.
+   */
+  async shutdown() {
+    if (!this.process) return;
+    await this.stop();
+    await this.exited;
+  }
+
+  async status(): Promise<ServerStatus> {
+    return this.state;
+  }
+
+  /**
+   * Run a command in the server console.
+   * @returns False if the server is not running.
+   */
+  command(text: string): boolean {
+    if (this.state !== ServerStatus.Online) return false;
+    return this.write(text.replace(/^\//, ""));
+  }
+
+  /**
+   * Download the latest server release.
+   */
+  async update() {
+    return this.Config.Jar.update();
+  }
+
+  /**
+   * The folder of the world the server loads.
    */
   get world(): string {
     return this.Config.world;
   }
 
   /**
-   * Change the world to the given world.
-   * @param world The world name to change to.
+   * Change the world, only while the server is offline.
    */
   set world(name: string) {
-    if (!this.process && this.Config.world !== name) {
+    if (this.state === ServerStatus.Offline && this.Config.world !== name) {
       this.Config.world = name;
       this.logger.log(`Set the server's world to ${name}`);
     }
@@ -115,240 +167,145 @@ class Server {
    * The folder of the world the server runs or is starting, if any.
    */
   get runningWorld(): string | undefined {
-    return this.process || this.starting ? this.Config.world : undefined;
+    return this.state === ServerStatus.Offline ? undefined : this.Config.world;
   }
 
   /**
-   * The list of the players.
+   * The players in the server, with the time they joined.
    */
-  public get playerList() {
-    return this.players;
+  get playerList(): PlayerInfo[] {
+    return [...this.players].map(([name, time]) => ({ name, time }));
   }
 
   /**
-   * Get the host of the server.
+   * The address players connect to, if set.
    */
-  public async host() {
-    return await this.Config.Host.get();
+  get address() {
+    return this.Config.Address;
   }
 
-  /**
-   * Stop the minecraftv server.
-   * @returns The server status showing the state of the server.
-   */
-  public async stop(): Promise<ServerStatus> {
-    let connection = await this.status();
-    try {
-      if (connection == ServerStatus.Online) {
-        this.starting = true;
-
-        this.sendCommand("stop");
-
-        connection = ServerStatus.Starting;
-      }
-    } catch (error) {
-      this.logger.error(error);
-    }
-    return connection;
-  }
-
-  /**
-   * Update the server version to the newest version.
-   */
-  async update(): Promise<void> {
-    await this.Config.downloadJar();
-  }
-
-  /**
-   * Run the server in the server directory given in the .env file.
-   * @param updater The updater to update important info to the user.
-   */
   private spawnServer() {
-    const child = spawn("java", this.Config.Arguments, {
+    const child = this.spawner(this.Config.Java, this.Config.arguments(), {
       cwd: this.Config.Directory,
     });
     this.process = child;
+    this.exited = new Promise((resolve) => (this.resolveExit = resolve));
 
-    child.stdout?.on("data", this.onData.bind(this));
-    child.stderr?.on("data", this.onStderr.bind(this));
+    // Read whole lines: a chunk of output may end in the middle of one
+    if (child.stdout) {
+      readline
+        .createInterface({ input: child.stdout })
+        .on("line", (line) => this.onLine(line));
+    }
+    if (child.stderr) {
+      readline
+        .createInterface({ input: child.stderr })
+        .on("line", (line) => line.trim() && this.logger.warn(`Server: ${line}`));
+    }
     // Emitted when java cannot be started, e.g. it is not installed.
-    // Without a listener it would stop the bot.
     child.on("error", (error) => this.onError(child, error));
     child.on("close", (code, signal) => this.onClose(child, code, signal));
   }
 
-  /**
-   * Function executed when there is output from the server.
-   * @param data The data from the output stream of the server process.
-   */
-  private onData(data: any) {
-    const dataStr: string = data.toString();
-    const rawMessages = dataStr.split("\n").filter((value) => value.length);
-    rawMessages.forEach((rawMessage) => {
-      this.logger.log(rawMessage);
-      if (this.starting) {
-        this.onStarting(rawMessage);
-      } else if (!rawMessage.match(/<[a-zA-Z0-9_]{2,16}>/)) {
-        this.onRunning(rawMessage);
-      }
-    });
-  }
+  private onLine(line: string) {
+    if (!line.trim()) return;
+    this.logger.log(line);
 
-  /**
-   * Execute messages when the server is in starting state.
-   * @param rawMessage The message string.
-   */
-  private onStarting(rawMessage: string) {
-    if (rawMessage.includes("Done")) {
-      this.starting = false;
-      this.updateSender?.send({
-        description: "Server starts successfully",
-      });
-      this.stopTimeoutManager();
+    const event = parseLine(line);
+    switch (event?.type) {
+      case "done":
+        if (this.state !== ServerStatus.Starting) return;
+        this.state = ServerStatus.Online;
+        this.notify("Server starts successfully");
+        this.checkIdle();
+        break;
+      case "join":
+        this.players.set(event.player, new Date());
+        this.notify(`${event.player} joined the game`);
+        this.checkIdle();
+        break;
+      case "leave":
+        this.players.delete(event.player);
+        this.notify(`${event.player} left the game`);
+        this.checkIdle();
+        break;
     }
   }
 
-  /**
-   * Execute messages when the server is in running state.
-   * @param rawMessage The message string.
-   */
-  private onRunning(rawMessage: string) {
-    const message = rawMessage
-      .replace(/\[(\d|\:)*\] \[(\d|\w| |\/|\:|\#|\-)*\]\:/, "")
-      .trim();
-
-    if (message.includes("joined") || message.includes("left")) {
-      this.updateSender?.send({
-        description: message,
-      });
-      const playerName = message.split(" ", 1)[0];
-
-      message.includes("joined")
-        ? this.addPlayerToList(playerName)
-        : this.removePlayerFromList(playerName);
-
-      this.stopTimeoutManager();
-    }
-  }
-
-  /**
-   * Function executed when the server process is closed.
-   * @param child The process that closed.
-   * @param code The exit code, null if it was stopped by a signal.
-   * @param signal The signal that stopped it, if any.
-   */
   private onClose(
     child: ChildProcess,
     code: number | null,
     signal: NodeJS.Signals | null
   ) {
-    // Already handled: killed by the bot or after a process error
     if (this.process !== child) return;
 
     if (code === 0) {
       this.logger.log("Server stopped");
-      this.updateSender?.send({ description: "Server stops successfully" });
+      this.notify("Server stops successfully");
     } else {
       const reason = code !== null ? `exit code ${code}` : `signal ${signal}`;
       this.logger.warn(`Server stopped unexpectedly with ${reason}`);
-      this.updateSender?.send({
-        description: `Server stops unexpectedly (${reason})`,
-      });
+      this.notify(`Server stops unexpectedly (${reason})`);
     }
-    this.killServer();
+    this.reset();
   }
 
-  /**
-   * Function executed when the server writes to its error output.
-   * Java and the server also write warnings there,
-   * so it is logged without stopping the server.
-   * @param data The data from the error stream of the server process.
-   */
-  private onStderr(data: Buffer) {
-    data
-      .toString()
-      .split("\n")
-      .filter((line) => line.trim().length)
-      .forEach((line) => this.logger.warn(`Server: ${line}`));
-  }
-
-  /**
-   * Function executed when the server process cannot be started or killed.
-   * @param child The process with the error.
-   * @param error The error.
-   */
   private onError(child: ChildProcess, error: Error) {
     this.logger.error(error, "Server process error");
     if (this.process !== child) return;
 
-    this.updateSender?.send({ description: "Server encounters error" });
-    this.killServer();
+    this.notify(`Server encounters error: ${error.message}`);
+    child.kill();
+    this.reset();
   }
 
   /**
-   * Handle the timeout counter to close the server when there is no player playing.
+   * Stop the server after some time without players.
    */
-  private stopTimeoutManager() {
-    if (this.players.length == 0 && !this.stopTimeout) {
-      this.updateSender?.send({
-        description: `Server has no player playing, close in ${this.Config.TimeoutTime} minutes`,
-      });
+  private checkIdle() {
+    const timeout = this.Config.TimeoutTime;
+    if (this.state !== ServerStatus.Online || timeout <= 0) return;
 
-      this.stopTimeout = setTimeout(() => {
-        this.updateSender?.send({
-          description: "Server is stopping due to no player playing",
-        });
+    if (this.players.size > 0) {
+      this.clearIdleTimer();
+    } else if (!this.idleTimer) {
+      this.notify(`Server has no player playing, close in ${timeout} minutes`);
+      this.idleTimer = setTimeout(() => {
+        this.idleTimer = undefined;
+        this.notify("Server is stopping due to no player playing");
         this.stop();
-      }, this.Config.TimeoutTime * 60000);
-    } else if (this.players.length > 0 && this.stopTimeout) {
-      clearTimeout(this.stopTimeout);
-
-      this.stopTimeout = undefined;
+      }, timeout * 60000);
     }
   }
 
-  /**
-   * Add a player to the list of players.
-   * @param name Name of the player.
-   */
-  private addPlayerToList(name: string) {
-    this.players.push({
-      name: name,
-      time: new Date(),
-    });
+  private clearIdleTimer() {
+    clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+  }
+
+  private write(text: string): boolean {
+    const stdin = this.process?.stdin;
+    if (!stdin?.writable) return false;
+    stdin.write(`${text}\n`);
+    return true;
+  }
+
+  private notify(description: string) {
+    this.updateSender?.send({ description });
   }
 
   /**
-   * Remove a player to the list of players.
-   * @param name Name of the player.
+   * Forget the closed process.
    */
-  private removePlayerFromList(name: string) {
-    const info = this.players.find((info) => info.name === name);
-    if (info) {
-      this.players.splice(this.players.indexOf(info), 1);
-    }
-  }
-
-  /**
-   * Send the command to the Minecraft server.
-   * @param command The command to execute in the Minecraft server.
-   * @returns The boolean showing the state of the sent command.
-   */
-  private sendCommand(command: string) {
-    return this.process?.stdin?.write(`/${command}\n`);
-  }
-
-  /**
-   * Kill the current running server.
-   */
-  private killServer() {
-    this.process?.kill("SIGINT");
+  private reset() {
     this.process = undefined;
-    this.starting = false;
-    this.players.length = 0;
-    clearTimeout(this.stopTimeout);
-    this.stopTimeout = undefined;
+    this.state = ServerStatus.Offline;
+    this.players.clear();
+    this.clearIdleTimer();
+    clearTimeout(this.killTimer);
+    this.killTimer = undefined;
+    this.resolveExit?.();
   }
 }
 
-export { Server, ServerStatus, PlayerInfo };
+export { Server, ServerStatus, PlayerInfo, Spawner };

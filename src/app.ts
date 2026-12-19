@@ -21,6 +21,10 @@ process.on("uncaughtException", (error) => {
   ConsoleLineInterface.exit(1);
 });
 
+// Ctrl+C or a stop from the system: exit cleanly, stopping the Minecraft server
+process.on("SIGINT", () => ConsoleLineInterface.exit());
+process.on("SIGTERM", () => ConsoleLineInterface.exit());
+
 CommandRegistry.use(path.join(__dirname, "commands"));
 
 // Create a new client instance

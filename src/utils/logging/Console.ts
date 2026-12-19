@@ -8,6 +8,16 @@ class ConsoleLineInterface {
   private static timeout?: NodeJS.Timeout;
   private static promptText = "> ";
   private static completer?: (line: string) => Promise<[string[], string]>;
+  private static exitHooks: Array<() => Promise<unknown>> = [];
+  private static exiting = false;
+
+  /**
+   * Run a function before the program exits, like stopping a server.
+   * The program waits for it at most 2 minutes.
+   */
+  public static onExit(hook: () => Promise<unknown>) {
+    ConsoleLineInterface.exitHooks.push(hook);
+  }
 
   /**
    * Set the function finding the Tab completions of the input line.
@@ -93,7 +103,7 @@ class ConsoleLineInterface {
         );
       },
     });
-    newInterface.on("SIGINT", ConsoleLineInterface.exit);
+    newInterface.on("SIGINT", () => ConsoleLineInterface.exit());
     return newInterface;
   }
 
@@ -103,9 +113,18 @@ class ConsoleLineInterface {
    * @returns The string indicate the exit of the program.
    */
   static exit(code = 0) {
+    if (ConsoleLineInterface.exiting) return;
+    ConsoleLineInterface.exiting = true;
     ConsoleLineInterface.terminal?.close();
-    // Wait for the log lines left in the buffer to be written
-    FileLog.close().finally(() => process.exit(code));
+
+    const hooks = Promise.allSettled(
+      ConsoleLineInterface.exitHooks.map((hook) => hook())
+    );
+    const limit = new Promise((resolve) => setTimeout(resolve, 120_000).unref());
+    Promise.race([hooks, limit])
+      // Wait for the log lines left in the buffer to be written
+      .then(() => FileLog.close())
+      .finally(() => process.exit(code));
   }
 
   /**

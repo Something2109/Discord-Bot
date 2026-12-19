@@ -43,15 +43,13 @@ export async function checkGuild(context: Context): Promise<Result | void> {
  */
 export async function serverReply(description: string): Promise<Reply> {
   const world = worlds.get(server.world);
-  const host =
-    (await server.host()) ??
-    "Ngrok is not running or being used by other application.";
+  const host = server.address ?? "No address set, ask the bot owner";
 
   return {
     description,
     fields: [
       { name: "World", value: world?.name ?? "No world is available now" },
-      { name: "Host", value: host },
+      { name: "Address", value: host },
     ],
   };
 }

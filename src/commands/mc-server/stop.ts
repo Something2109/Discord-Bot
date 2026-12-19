@@ -5,7 +5,8 @@ import { checkGuild, server, serverReply } from "./_group";
 const messages = {
   [ServerStatus.Online]: "Failed to stop server",
   [ServerStatus.Offline]: "Server has already stopped",
-  [ServerStatus.Starting]: "Server is stopping",
+  [ServerStatus.Starting]: "Server is starting",
+  [ServerStatus.Stopping]: "Server is stopping",
 };
 
 export default defineCommand({

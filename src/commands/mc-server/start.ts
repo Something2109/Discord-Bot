@@ -57,6 +57,8 @@ export default defineCommand<Options>({
         return playersReply("Failed to start server");
       case ServerStatus.Starting:
         return playersReply("Server is starting");
+      case ServerStatus.Stopping:
+        return "Server is stopping, start it again once it has stopped";
     }
   },
 });

@@ -17,7 +17,9 @@ export default defineCommand({
       case ServerStatus.Offline:
         return "Server is not running";
       case ServerStatus.Starting:
-        return "Server is starting or stopping";
+        return "Server is starting";
+      case ServerStatus.Stopping:
+        return "Server is stopping";
     }
   },
 });

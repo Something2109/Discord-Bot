@@ -242,6 +242,27 @@ describe("ServerJar", () => {
     );
   });
 
+  it("uses the old version list when Mojang cannot be reached", async () => {
+    let down = false;
+    const online = mojang(all);
+    const jar = store((async (input: string) => {
+      if (down) throw new Error("fetch failed");
+      return online(input);
+    }) as Fetch);
+    await jar.versions();
+
+    // The list is too old, but Mojang is down
+    down = true;
+    const now = Date.now;
+    Date.now = () => now() + 60 * 60 * 1000;
+    try {
+      assert.equal((await jar.latest()).release, "1.30");
+    } finally {
+      Date.now = now;
+    }
+    await assert.rejects(store((async () => Promise.reject(new Error("fetch failed"))) as Fetch).versions(), /fetch failed/);
+  });
+
   it("compares versions by their release date", async () => {
     const jar = store();
     assert.equal(await jar.isOlder("1.29", "1.30"), true);

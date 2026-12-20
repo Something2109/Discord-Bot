@@ -3,11 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { Logger } from "../Logger";
 
 const MANIFEST_URL =
   "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 /** How long the version list is kept before asking Mojang again. */
 const MANIFEST_CACHE_MS = 10 * 60 * 1000;
+const logger = new Logger("JAR");
 
 type Fetch = typeof fetch;
 
@@ -318,9 +320,17 @@ class ServerJar {
     if (cached && Date.now() - cached.time < MANIFEST_CACHE_MS) {
       return cached.data;
     }
-    const data: Manifest = await this.getJson(MANIFEST_URL);
-    if (!data.latest || !Array.isArray(data.versions)) {
-      throw new Error("The version list of Mojang has an unknown format");
+    let data: Manifest;
+    try {
+      data = await this.getJson(MANIFEST_URL);
+      if (!data.latest || !Array.isArray(data.versions)) {
+        throw new Error("The version list of Mojang has an unknown format");
+      }
+    } catch (error) {
+      // Mojang down or no network: an old list is better than none
+      if (!cached) throw error;
+      logger.warn(`Using the version list of ${new Date(cached.time).toLocaleString()}: ${(error as Error).message}`);
+      return cached.data;
     }
     this.manifest = { data, time: Date.now() };
     return data;

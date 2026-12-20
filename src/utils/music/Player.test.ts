@@ -1,17 +1,56 @@
 import assert from "node:assert/strict";
 import { AudioPlayerStatus } from "@discordjs/voice";
+import { Readable } from "node:stream";
 import { Updater } from "../Updater";
 import { Player } from "./Player";
 
 describe("Player", () => {
-  // A player checks that there is a key on creation, it is never used here
-  const savedKey = process.env.YOUTUBE_API_KEY;
-  before(() => {
-    process.env.YOUTUBE_API_KEY = "test-key";
+  it("moves on when the song is skipped while its audio loads, without playing it", async () => {
+    const player = new Player();
+    const loads: { url: string; finish: (stream: Readable) => void }[] = [];
+    (player as any).audioDownloader = {
+      get: async () => [
+        { url: "https://youtu.be/a", title: "A" },
+        { url: "https://youtu.be/b", title: "B" },
+      ],
+      source: (url: string) =>
+        new Promise((resolve) => loads.push({ url, finish: (stream) => resolve({ stream, opus: true }) })),
+    };
+
+    await player.add("anything");
+    assert.equal(player.current?.title, "A");
+    player.skip(null);
+    assert.equal(player.current?.title, "B");
+
+    // The late audio of A is dropped, B is the one loading
+    const late = new Readable({ read() {} });
+    loads[0].finish(late);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(late.destroyed, true);
+    assert.equal(loads.length, 2);
+    assert.equal(loads[1].url, "https://youtu.be/b");
+    assert.equal(player.state.status, AudioPlayerStatus.Idle);
   });
-  after(() => {
-    if (savedKey === undefined) delete process.env.YOUTUBE_API_KEY;
-    else process.env.YOUTUBE_API_KEY = savedKey;
+
+  it("reports a song that cannot start instead of throwing, and keeps the queue", async () => {
+    const player = new Player();
+    const sent: any[] = [];
+    player.updater = { send: async (message: any) => sent.push(message) } as unknown as Updater;
+    (player as any).audioDownloader = {
+      get: async () => [
+        { url: "https://youtu.be/a", title: "A" },
+        { url: "https://youtu.be/b", title: "B" },
+      ],
+      source() {
+        throw new Error("FFmpeg/avconv not found!");
+      },
+    };
+
+    const added = await player.add("anything");
+    assert.equal(added.length, 2);
+    assert.equal(player.current, undefined);
+    assert.deepEqual(player.list.map((song) => song.title), ["B"]);
+    assert.equal(sent[0].description, "Error when playing A: FFmpeg/avconv not found!");
   });
 
   it("announces a new song with buttons, but not a song resumed after a pause", () => {

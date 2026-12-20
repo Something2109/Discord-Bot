@@ -2,17 +2,18 @@
 
 ## Features
 
-- Playing music from the Youtube url with the `/music` commands. `/music panel` shows the song playing with buttons to pause, skip, stop and loop, and `/music list` the queue with pages and a menu to remove a song.
+- Playing music from a Youtube link, a playlist (the first 100 songs) or keywords with the `/music` commands, with no Youtube API key. `/music panel` shows the song playing with buttons to pause, skip, stop and loop, and `/music list` the queue with pages and a menu to remove a song.
 - Controlling the minecraft server throught the `/mc-server` commands. `/mc-server status` shows a panel with buttons to start, stop and choose the world, kept up to date as the server starts, stops and players join or leave.
 
 ## Install
 
 ### Presiquite
 
-1. Install [Nodejs](https://nodejs.org/en) 22.13 or newer to create the runtime environment to run the bot (the data is saved with its built-in SQLite).
+1. Install [Nodejs](https://nodejs.org/en) 22.22.2 or newer (or 24.15.0 or newer) to create the runtime environment to run the bot (the data is saved with its built-in SQLite).
 2. Register your own bot from the [Discord's Developer Portal](https://discord.com/developers/applications) and write down the bot's token and id. Invite it to your server and mark down the server's guild id.
 3. To run the minecraft server, install [Java](https://adoptium.net/) in the version the Minecraft release needs. The bot downloads the latest release server from Mojang when there is no jar, and the `mc-version` commands change it.
 4. To let players join from outside your network, open the server port yourself: port forwarding, or a tunnel like [playit.gg](https://playit.gg/) or [Tailscale](https://tailscale.com/) running on its own. Put the address players use in `MC_ADDRESS`, the bot shows it in `/mc-server status`.
+5. Music plays the WebM/Opus audio of Youtube as it is, which needs nothing more. Only a video without it needs FFmpeg to convert it: the `ffmpeg-static` package downloads it with `npm install`. If a song reports "FFmpeg/avconv not found", run `npm rebuild ffmpeg-static`, or install FFmpeg in the `PATH`. For videos asking to sign in, put the cookies exported from your browser in `youtube.cookie.json`.
 
 ### Install
 
@@ -112,7 +113,7 @@ The world names are suggested while typing: the Discord autocomplete, and the Ta
 
 ## Tests
 
-Run `npm test` to compile the bot and run the tests. GitHub Actions runs them on every push, on Windows and Linux with Node 22.13 and 24.
+Run `npm test` to compile the bot and run the tests. GitHub Actions runs them on every push, on Windows and Linux with Node 22.22.2 and 24.
 
 ## Web panel
 

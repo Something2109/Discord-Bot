@@ -11,8 +11,8 @@ jobs:
       matrix:
         # The bot runs on Windows, Linux keeps it portable
         os: [windows-latest, ubuntu-latest]
-        # 22.13 is the oldest with node:sqlite, see engines in package.json
-        node: ["22.13", "24"]
+        # The oldest Node the Youtube library supports, see engines in package.json
+        node: ["22.22.2", "24"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

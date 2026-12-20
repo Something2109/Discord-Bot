@@ -90,6 +90,6 @@ describe("Config", () => {
     const shown = Object.fromEntries(config.list().map((item) => [item.name, item.value]));
     assert.equal(shown["token"], "(hidden)");
     assert.equal(shown["web.token"], "(hidden)");
-    assert.equal(shown["youtube.key"], "not set");
+    assert.equal(shown["mc.address"], "not set");
   });
 });

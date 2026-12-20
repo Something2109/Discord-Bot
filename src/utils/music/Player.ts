@@ -1,6 +1,7 @@
 import {
   AudioPlayer,
   createAudioResource,
+  StreamType,
   AudioPlayerStatus as Status,
   AudioPlayerState as State,
   AudioPlayerError as Error,
@@ -21,6 +22,8 @@ interface AudioInfo {
 class Player extends AudioPlayer {
   private looping: boolean;
   private playing?: AudioInfo;
+  /** The song whose audio is loading. */
+  private starting?: AudioInfo;
   private queue: Array<AudioInfo>;
   private updateSender?: Updater;
   private logger: Logger;
@@ -107,12 +110,37 @@ class Player extends AudioPlayer {
    * Play the song saved in the #playing field.
    */
   public play() {
-    if (this.playing) {
-      const stream = this.audioDownloader.source(this.playing.url);
-      if (stream) {
-        const resource = createAudioResource(stream);
-        super.play(resource);
+    const song = this.playing;
+    if (!song) return;
+    this.starting = song;
+    this.start(song);
+  }
+
+  /**
+   * Load the audio of the song and play it. Skipped or stopped while loading,
+   * the song is left alone.
+   */
+  private async start(song: AudioInfo) {
+    try {
+      const { stream, opus } = await this.audioDownloader.source(song.url);
+      if (this.starting !== song) {
+        stream.on("error", () => {});
+        stream.destroy();
+        return;
       }
+      this.starting = undefined;
+      super.play(
+        createAudioResource(stream, {
+          inputType: opus ? StreamType.WebmOpus : StreamType.Arbitrary,
+        })
+      );
+    } catch (error) {
+      if (this.starting !== song) return;
+      // Like a missing FFmpeg: thrown from a state event, it would stop the bot.
+      // The song is dropped and the rest of the queue waits for the next one.
+      this.starting = undefined;
+      this.onError(error as Error);
+      this.playing = undefined;
     }
   }
 
@@ -173,6 +201,11 @@ class Player extends AudioPlayer {
       }
     }
     super.stop();
+    // Skipped while loading: the player is idle, so no event moves on
+    if (this.starting) {
+      this.starting = undefined;
+      this.onIdle();
+    }
 
     this.logger.log(`Skipped ${result.length} songs from playing`);
     return result;
@@ -184,6 +217,7 @@ class Player extends AudioPlayer {
   public stop() {
     this.clearqueue();
     this.playing = undefined;
+    this.starting = undefined;
 
     this.logger.log(`Stopped the player`);
     return super.stop(true);

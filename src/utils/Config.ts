@@ -57,7 +57,6 @@ function port(value: string) {
 
 const SETTINGS: Setting[] = [
   { name: "token", env: "TOKEN", description: "The Discord bot token", required: true, secret: true, parse: botToken },
-  { name: "youtube.key", env: "YOUTUBE_API_KEY", description: "The Youtube API key, to search the songs", secret: true, parse: text },
   { name: "mc.dir", env: "MC_DIR", description: "The server folder, or your own .jar file", fallback: "mc-server", parse: text },
   { name: "mc.world_dir", env: "MC_WORLD_DIR", description: "The folder holding the worlds", fallback: "world", parse: text },
   { name: "mc.java", env: "MC_JAVA", description: "The java program running the server", fallback: "java", live: true, parse: text },

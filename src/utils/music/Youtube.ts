@@ -1,102 +1,84 @@
-import ytdl, { Agent } from "@distube/ytdl-core";
+import { FormatCriteria, Quality, Ytdl, VideoSummary } from "@distube/ytdl-core";
 import fs from "fs";
-import { config } from "../Config";
+import { Readable } from "node:stream";
+import { Logger } from "../Logger";
 import { AudioInfo } from "./Player";
 
-type YoutubeResponse<Content extends YoutubeContentDetails> = {
-  kind: string;
-  etag: string;
-  id: { kind: string; videoId: string };
-  snippet: YoutubeSnippet;
-  contentDetails: Content;
-};
+const COOKIE_FILE = "youtube.cookie.json";
+/** The most songs taken from a playlist. */
+const PLAYLIST_LIMIT = 100;
 
-type YoutubeSnippet = {
-  publishedAt: string;
-  channelId: string;
-  title: string;
-  description: string;
-  channelTitle: string;
-};
+const logger = new Logger("YTB");
+let shared: Ytdl | undefined;
 
-type YoutubePlaylistContentDetails = {
-  itemCount: number;
-};
-
-type YoutubeVideoContentDetails = {
-  duration: string;
-  contentRating: Object;
-};
-
-type YoutubePlaylistItemContentDetails = {
-  videoId: string;
-};
-
-type YoutubeContentDetails =
-  | YoutubePlaylistContentDetails
-  | YoutubePlaylistItemContentDetails
-  | YoutubeVideoContentDetails;
-
-enum YoutubeSearchType {
-  Playlist = "playlist",
-  Video = "video",
+/**
+ * One session for every player, as YouTube remembers the visitor.
+ * A signed in cookie (the json export of the browser) is read if the file exists.
+ */
+function client() {
+  if (!shared) {
+    let cookie: string | undefined;
+    if (fs.existsSync(COOKIE_FILE)) {
+      const cookies = JSON.parse(fs.readFileSync(COOKIE_FILE, "utf-8")) as {
+        name: string;
+        value: string;
+      }[];
+      cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+    }
+    shared = new Ytdl({ cookie });
+  }
+  return shared;
 }
 
 class Youtube {
-  private readonly apiUrl = "https://www.googleapis.com/youtube/v3";
-  private readonly apiKey;
   private readonly validPath =
     /^(https:\/\/)?youtu\.be\/|((www|music|gaming)\.)?youtube\.com\/(embed|v|shorts|watch|playlist)/;
-  private readonly agent?: Agent;
-
-  constructor() {
-    const key = config.get("youtube.key");
-    if (!key) throw Error("Set YOUTUBE_API_KEY in .env to search Youtube");
-    if (fs.existsSync("youtube.cookie.json")) {
-      const cookies = JSON.parse(
-        fs.readFileSync("youtube.cookie.json", "utf-8")
-      );
-      this.agent = ytdl.createAgent(cookies);
-    }
-    this.apiKey = String(key);
-  }
 
   /**
    * Create the source stream for Player to run.
+   * The audio in WebM with Opus is taken when the video has it, as Discord
+   * plays it as it is: any other format needs FFmpeg to be converted.
    * @param url The url to create.
-   * @returns The stream of video download.
+   * @returns The stream of the audio, and if it is WebM with Opus.
    */
-  public source(url: string): any | undefined {
-    const info = url;
-    if (info) {
-      return ytdl(url, {
-        agent: this.agent,
-        filter: "audioonly",
-        highWaterMark: 20 * 60 * 1024 * 1024,
-      });
-    }
-    return undefined;
+  public async source(url: string): Promise<{ stream: Readable; opus: boolean }> {
+    const yt = client();
+    const info = await yt.getInfo(url);
+    const opusOnly: FormatCriteria = {
+      hasAudio: true,
+      hasVideo: false,
+      container: "webm",
+      audioCodec: "opus",
+    };
+    const opus = info.formats.some(
+      (format) =>
+        format.hasAudio &&
+        !format.hasVideo &&
+        format.container === "webm" &&
+        format.audioCodec?.startsWith("opus")
+    );
+
+    const stream = yt.download(info, {
+      quality: Quality.HighestAudio,
+      filter: opus ? opusOnly : { hasAudio: true, hasVideo: false },
+      highWaterMark: 20 * 1024 * 1024,
+    });
+    return { stream, opus };
   }
 
   /**
    * Get the corresponding info from the given string.
    * @param str The Youtube url or keywords.
    * @returns The info array.
+   * @throws When YouTube cannot be reached or the video is not available.
    */
   public async get(str: string): Promise<AudioInfo[]> {
     if (str.match(this.validPath)) {
       return await this.getInfoFromUrl(str);
     }
-    const searchList = await this.search(str);
-    if (searchList) {
-      for (let result of searchList) {
-        const info = await this.validCheck(result.id.videoId);
-        if (info) {
-          return [info];
-        }
-      }
-    }
-    return [];
+    const found = await client().search(str, { limit: 5 });
+    const song = found.find((video) => this.playable(video));
+    return song ? [this.info(song)] : [];
   }
 
   /**
@@ -105,151 +87,49 @@ class Youtube {
    * @returns The info array.
    */
   private async getInfoFromUrl(str: string): Promise<AudioInfo[]> {
-    const url = new URL(str);
-    const listId = url.searchParams.get("list");
-    const videoId = str.match(/youtu\.be/)
-      ? url.pathname.replace("/", "")
-      : url.searchParams.get("v");
+    const url = new URL(str.startsWith("http") ? str : `https://${str}`);
+    const hasVideo =
+      url.searchParams.has("v") || /youtu\.be|\/(embed|v|shorts)\//.test(url.href);
 
-    let result: AudioInfo[] = [];
-    if (listId) {
-      const videoList = await this.list(listId);
-      if (videoList) {
-        const infoList = await Promise.all(
-          videoList.map((video) => {
-            const detail = video.contentDetails;
-            return this.validCheck(detail.videoId);
-          })
-        );
-        infoList.forEach((info) => {
-          if (info) {
-            result.push(info);
-          }
+    if (url.searchParams.has("list")) {
+      try {
+        const playlist = await client().getPlaylist(url.href, {
+          limit: PLAYLIST_LIMIT,
         });
-      }
-    } else if (videoId) {
-      const info = await this.validCheck(videoId);
-      if (info) {
-        result.push(info);
-      }
-    }
-    return result;
-  }
-
-  /**
-   * Check if the audio can be played by the player.
-   * @param id The youtube id.
-   * @returns The info of the audio if valid else undefined.
-   */
-  private async validCheck(id: string): Promise<AudioInfo | undefined> {
-    const info = await this.info<YoutubeVideoContentDetails>(
-      id,
-      YoutubeSearchType.Video
-    );
-    if (info) {
-      const detail = info!.contentDetails;
-      if (Object.keys(detail.contentRating).length == 0) {
-        return {
-          url: `https://youtu.be/${id}`,
-          title: info.snippet.title,
-        };
+        return playlist.videos
+          .filter((video) => this.playable(video))
+          .map((video) => this.info(video));
+      } catch (error) {
+        // A mix or a private list: play the video of the link, if any
+        if (!hasVideo) throw error;
+        logger.warn(
+          `Cannot read the playlist of ${url.href}: ${(error as Error).message}`
+        );
       }
     }
-    return undefined;
+
+    const { videoDetails } = await client().getInfo(url.href);
+    if (videoDetails.isLive) return [];
+    return [
+      {
+        url: `https://youtu.be/${videoDetails.id}`,
+        title: videoDetails.title,
+        length: videoDetails.lengthSeconds,
+      },
+    ];
   }
 
-  /**
-   * Send a REST request with the given url and parameters.
-   * @param url The URL string.
-   * @param param The search param object.
-   * @returns The items of the response.
-   * @throws When the API answers with an error, like a wrong key or no quota left.
-   */
-  private async RESTGet<Content extends YoutubeContentDetails>(
-    url: string,
-    param: URLSearchParams
-  ): Promise<YoutubeResponse<Content>[] | undefined> {
-    const response = await fetch(`${url}?${param}`, {
-      method: "GET",
-    });
-    if (response.ok) {
-      const body = await response.json();
-      return body.items;
-    }
-
-    // The url holds the API key, so it is left out of the error
-    const body = await response.json().catch(() => undefined);
-    const reason = body?.error?.message ?? response.statusText;
-    throw new Error(`YouTube API error ${response.status}: ${reason}`);
+  /** A live stream or a premiere not started has no end to play to. */
+  private playable(video: VideoSummary) {
+    return !video.isLive && !video.isUpcoming;
   }
 
-  /**
-   * Get the video info from url.
-   * @param url The video url.
-   * @param type The type of item searching
-   * @returns The array of video info or undefined.
-   */
-  private async info<Content extends YoutubeContentDetails>(
-    id: string,
-    type: Content extends YoutubeVideoContentDetails
-      ? YoutubeSearchType.Video
-      : YoutubeSearchType.Playlist
-  ): Promise<YoutubeResponse<Content> | undefined> {
-    const url = `${this.apiUrl}/${type}s`;
-    const param = new URLSearchParams([
-      ["key", this.apiKey],
-      ["part", "contentDetails,snippet"],
-      ["id", id],
-    ]);
-    const info = await this.RESTGet<Content>(url, param);
-    return info ? info[0] : undefined;
-  }
-
-  /**
-   * Return a list of videos from the search string.
-   * @param str The video string to search.
-   * @returns The array of video id or undefined.
-   */
-  private async search(
-    str: string
-  ): Promise<YoutubeResponse<YoutubeContentDetails>[] | undefined> {
-    const url = `${this.apiUrl}/search`;
-    const param = new URLSearchParams([
-      ["key", this.apiKey],
-      ["part", "snippet"],
-      ["type", "video"],
-      ["videoCategoryId", "10"],
-      ["q", str.replace(" ", "-")],
-    ]);
-    return await this.RESTGet<YoutubeContentDetails>(url, param);
-  }
-
-  /**
-   * Return a list of videos from the playlist id.
-   * @param str The video string to search.
-   * @param type The type of item searching.
-   * @returns The array of video id or undefined.
-   */
-  private async list(
-    id: string
-  ): Promise<YoutubeResponse<YoutubePlaylistItemContentDetails>[] | undefined> {
-    const url = `${this.apiUrl}/playlistItems`;
-    const param = new URLSearchParams([
-      ["key", this.apiKey],
-      ["part", "contentDetails, snippet"],
-      ["playlistId", id],
-    ]);
-
-    const listInfo = await this.info<YoutubePlaylistContentDetails>(
-      id,
-      YoutubeSearchType.Playlist
-    );
-    if (listInfo) {
-      const num = listInfo.contentDetails;
-      param.set("maxResults", num.itemCount.toString());
-    }
-
-    return await this.RESTGet<YoutubePlaylistItemContentDetails>(url, param);
+  private info(video: VideoSummary): AudioInfo {
+    return {
+      url: `https://youtu.be/${video.id}`,
+      title: video.title,
+      length: video.lengthSeconds,
+    };
   }
 }
 

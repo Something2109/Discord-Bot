@@ -6,6 +6,8 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["node", "mocha"],
     "forceConsistentCasingInFileNames": true,
     "rootDir": "src",
     "outDir": "dist"

@@ -61,7 +61,7 @@ describe("ServerJar", () => {
         });
       }
       const jar = versions.find((v) => url === `https://jar/${v.id}.jar`);
-      if (jar?.jar) return new Response(jar.jar);
+      if (jar?.jar) return new Response(new Uint8Array(jar.jar));
       return new Response(null, { status: 404 });
     }) as Fetch;
   }

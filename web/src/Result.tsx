@@ -1,4 +1,4 @@
-import type { PanelResult } from "../../src/utils/web/types";
+import type { Button, PanelResult } from "../../src/utils/web/types";
 import { Field } from "./Field";
 
 const quote = (value: string) => (/\s/.test(value) ? JSON.stringify(value) : value);
@@ -15,6 +15,10 @@ export function Result({ result, busy, onCommand }: ResultProps) {
   if (typeof result === "string") return <p role="status">{result || "Done"}</p>;
 
   const { description, fields, buttons, select } = result;
+  const press = ({ command, label, style }: Button) => {
+    if (style === "danger" && !confirm(label + "?")) return;
+    onCommand(command);
+  };
   return (
     <>
       <p role="status">{description}</p>
@@ -46,7 +50,7 @@ export function Result({ result, busy, onCommand }: ResultProps) {
             key={i}
             className={button.style}
             disabled={busy || button.disabled}
-            onClick={() => onCommand(button.command)}
+            onClick={() => press(button)}
           >
             {button.label}
           </button>

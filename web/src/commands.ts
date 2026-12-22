@@ -1,5 +1,19 @@
 /** The command lines the panel runs. */
 export const COMMANDS = {
+  server: { start: "mc-server start", console: "mc-server cmd" },
+  version: {
+    current: "mc-version current",
+    list: "mc-version list",
+    install: "mc-version install",
+    update: "mc-version update",
+  },
+  config: { set: "config set", reset: "config reset" },
+  world: {
+    rename: "world rename",
+    describe: "world describe",
+    allow: "world allow",
+    deny: "world deny",
+  },
   music: {
     pause: "music pause",
     resume: "music unpause",

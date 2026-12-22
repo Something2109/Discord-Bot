@@ -1,3 +1,5 @@
+import type { SettingInfo } from "./web/types";
+
 /**
  * Where the changed settings are saved, so they outlive a restart.
  */
@@ -8,7 +10,7 @@ type SettingStore = {
 };
 
 type Value = string | number | boolean | undefined;
-type Source = "default" | "env" | "set";
+type Source = SettingInfo["source"];
 
 type Setting = {
   name: string;
@@ -128,7 +130,7 @@ class Config {
   }
 
   /** Every setting with its value and where it comes from. */
-  list() {
+  list(): SettingInfo[] {
     return SETTINGS.map((setting) => {
       const { value, source } = this.read(setting);
       return {

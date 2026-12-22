@@ -6,6 +6,10 @@ import { Discord } from "./Discord";
 import { Images } from "./Images";
 import { Minecraft } from "./Minecraft";
 import { Music } from "./Music";
+import { ServerConsole } from "./ServerConsole";
+import { ServerVersion } from "./ServerVersion";
+import { Settings } from "./Settings";
+import { Worlds } from "./Worlds";
 import { Panel, PanelContext } from "./panelContext";
 import { Words } from "./Words";
 
@@ -117,6 +121,10 @@ export function App() {
         // Another server starts with empty forms and replies
         <div key={guild}>
           <Minecraft state={state.minecraft} />
+          <ServerConsole running={state.server.running} />
+          <Worlds worlds={state.worlds} guilds={state.guilds} guild={guild} serverRunning={state.server.running} />
+          <ServerVersion server={state.server} />
+          <Settings settings={state.server.settings} />
           <Music music={state.music} guild={guild} />
           <Words data={state.words} images={state.images} />
           <Images images={state.images} />

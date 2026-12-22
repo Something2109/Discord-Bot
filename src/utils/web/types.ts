@@ -96,6 +96,46 @@ export type WordsInfo = {
   replies: ReplyInfo[];
 };
 
+/**
+ * ready: a world folder with a level.dat.
+ * new: an empty folder, the server generates the world on its first start.
+ * missing: saved information whose folder is gone.
+ */
+export type WorldStatus = "ready" | "new" | "missing";
+
+export type WorldInfo = {
+  folder: string;
+  name: string;
+  description: string;
+  /** The guilds allowed to start the world. */
+  guilds: string[];
+  status: WorldStatus;
+  /** When the server last saved it, as text once sent to the panel. */
+  modified?: string;
+  /** True if the server runs this world now. */
+  running: boolean;
+};
+
+export type SettingInfo = {
+  name: string;
+  description: string;
+  value: string;
+  source: "default" | "env" | "set";
+  /** Changed without restarting the bot. */
+  live: boolean;
+};
+
+export type ServerInfo = {
+  /** True unless the server is stopped. */
+  running: boolean;
+  version?: string;
+  /** True if the jar is the one of the owner, never changed by the bot. */
+  custom: boolean;
+  /** The version being downloaded. */
+  busy?: string;
+  settings: SettingInfo[];
+};
+
 export type PanelState = {
   bot?: string;
   guilds: GuildInfo[];
@@ -103,4 +143,6 @@ export type PanelState = {
   music?: MusicInfo;
   images: string[];
   words?: WordsInfo;
+  server: ServerInfo;
+  worlds: WorldInfo[];
 };

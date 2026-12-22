@@ -5,6 +5,8 @@ import { Database } from "../database/Database";
 import { DiscordInfo } from "../discord/DiscordInfo";
 import { images } from "../images/ImageStore";
 import { Logger } from "../Logger";
+import { server, worlds } from "../mc-server/instance";
+import { ServerStatus } from "../mc-server/Server";
 import { MusicManager } from "../music/MusicManager";
 import { PanelState } from "./types";
 import { createWebPanel } from "./WebPanel";
@@ -39,6 +41,8 @@ function startWebPanel(client: Client) {
       music: guildId ? musicState(discord, guildId) : undefined,
       images: images.list(),
       words: guildId ? wordState(guildId) : undefined,
+      server: await serverState(),
+      worlds: worlds.list().map((world) => ({ ...world, modified: world.modified?.toISOString() })),
     }),
   });
 
@@ -46,6 +50,16 @@ function startWebPanel(client: Client) {
   app
     .listen(port, host, () => logger.log(`Web panel open on http://${host}:${port}`))
     .on("error", (error) => logger.error(error, "Cannot open the web panel"));
+}
+
+async function serverState() {
+  return {
+    running: (await server.status()) !== ServerStatus.Offline,
+    version: server.jar.installed?.version,
+    custom: server.jar.isCustom,
+    busy: server.jar.busy,
+    settings: config.list(),
+  };
 }
 
 function wordState(guildId: string) {

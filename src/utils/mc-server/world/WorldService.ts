@@ -1,20 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { WorldInfo, WorldStatus } from "../../web/types";
 import { WorldRecord, WorldRepository } from "./WorldRepository";
 
-/**
- * ready: a world folder with a level.dat.
- * new: an empty folder, the server generates the world on its first start.
- * missing: saved information whose folder is gone.
- */
-type WorldStatus = "ready" | "new" | "missing";
-
-type World = WorldRecord & {
-  status: WorldStatus;
+type World = Omit<WorldInfo, "modified"> & {
   /** When the world was last saved by the server. */
   modified?: Date;
-  /** True if the server runs this world now. */
-  running: boolean;
 };
 
 type Choice = { name: string; value: string };

@@ -1,13 +1,9 @@
+import type { WorldInfo } from "../../web/types";
+
 /**
  * The information the bot keeps about a world folder.
  */
-type WorldRecord = {
-  folder: string;
-  name: string;
-  description: string;
-  /** The guilds allowed to start the world. */
-  guilds: string[];
-};
+type WorldRecord = Pick<WorldInfo, "folder" | "name" | "description" | "guilds">;
 
 /**
  * Where the world information is saved. The WorldService only talks to

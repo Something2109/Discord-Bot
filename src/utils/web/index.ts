@@ -6,6 +6,7 @@ import { DiscordInfo } from "../discord/DiscordInfo";
 import { images } from "../images/ImageStore";
 import { Logger } from "../Logger";
 import { MusicManager } from "../music/MusicManager";
+import { PanelState } from "./types";
 import { createWebPanel } from "./WebPanel";
 
 const logger = new Logger("WEB");
@@ -31,13 +32,13 @@ function startWebPanel(client: Client) {
     images,
     knowsGuild: (guildId) => discord.guildName(guildId) !== undefined,
     audit: (message) => logger.log(message),
-    state: async (guildId) => ({
+    state: async (guildId): Promise<PanelState> => ({
       bot: client.user?.tag,
       guilds: discord.guilds(),
       minecraft: await runLine("mc-server status", "web"),
-      music: guildId && musicState(discord, guildId),
+      music: guildId ? musicState(discord, guildId) : undefined,
       images: images.list(),
-      words: guildId && wordState(guildId),
+      words: guildId ? wordState(guildId) : undefined,
     }),
   });
 

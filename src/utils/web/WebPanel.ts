@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
+import path from "node:path";
 import express, { NextFunction, Request, Response } from "express";
 import { Result } from "../command/Command";
 import { ImageStore } from "../images/ImageStore";
-import { PAGE } from "./page";
 
 interface PanelOptions {
   token: string;
@@ -62,7 +62,7 @@ function createWebPanel({ token, state, run, images, knowsGuild, audit }: PanelO
     }
     res.set({
       "Content-Security-Policy":
-        "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://cdn.discordapp.com blob:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'",
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src https://cdn.discordapp.com blob:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
       "Cache-Control": "no-store",
@@ -70,9 +70,8 @@ function createWebPanel({ token, state, run, images, knowsGuild, audit }: PanelO
     next();
   });
 
-  app.get("/", (_req, res) => {
-    res.type("html").send(PAGE);
-  });
+  // The React app, built by "npm run compile"
+  app.use(express.static(path.join(__dirname, "public"), { cacheControl: false }));
 
   const api = express.Router();
   api.use((req: Request, res: Response, next: NextFunction) => {

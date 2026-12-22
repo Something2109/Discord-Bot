@@ -9,14 +9,20 @@
   },
   "scripts": {
     "start": "node dist/app.js",
-    "compile": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && tsc",
+    "compile": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && tsc && tsc -p web && vite build web",
     "test": "npm run compile && mocha"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/mocha": "^10.0.10",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "mocha": "^12.0.3",
-    "typescript": "^7.1.2"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26"

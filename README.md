@@ -125,6 +125,8 @@ Set `WEB_PORT` and `WEB_TOKEN` (at least 12 characters) to open a control panel 
 - It runs the commands of the `web` surface: every command except those kept for the console (`surfaces: ["cli"]`), like `exit`, `mc-server cmd`, `world delete` or `mc-version remove`. Each command run is logged with the address.
 - The Discord information comes from the gateway cache of the bot, never from the Discord API, so the panel refreshing every few seconds cannot hit the rate limits.
 
+The page is a React app in `web/`, built by `npm run compile` into `dist`. The types of the API it shares with the bot are in `src/utils/web/types.ts`.
+
 ## Adding a command
 
 Each file in `src/commands` is a command and each folder a group of subcommands. A file exports its command with `defineCommand`, which works on Discord and in the console:

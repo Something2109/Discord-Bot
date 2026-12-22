@@ -22,7 +22,8 @@ export default defineCommand<{ word?: string }>({
     const general = lines("");
     const fallback = general.length > 0 ? "the messages for any word" : "the default message";
 
-    const only = context.options.word?.toLowerCase();
+    const typed = context.options.word;
+    const only = typed && (words.find(typed) ?? typed);
     const tracked = words
       .wordList()
       .map(({ word }) => word!)

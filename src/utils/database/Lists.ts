@@ -1,20 +1,6 @@
-import type { Ranking, ReplyInfo } from "../web/types";
+import type { Ranking, ReplyInfo, TrackedWord, WordOptions } from "../web/types";
+import { findWords, wordKey } from "../words/findWords";
 import { SqliteStore } from "./Store";
-
-/**
- * Build the regex to extract the banned words from a text.
- * @param words The banned words.
- */
-function buildBannedRegex(words: string[]): RegExp {
-  const escaped = words.map((word) =>
-    word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  );
-  // Not inside a longer word, in any language: \b only knows ASCII letters
-  const regex = escaped.length
-    ? `(?<![\\p{L}\\p{N}])(${escaped.join("|")})(?![\\p{L}\\p{N}])`
-    : "a^";
-  return new RegExp(regex, "giu");
-}
 
 /**
  * The banned words of a guild and how many times each user said them.
@@ -22,53 +8,84 @@ function buildBannedRegex(words: string[]): RegExp {
 class WordList {
   constructor(private store: SqliteStore, private guildId: string) {}
 
-  get bannedWords(): RegExp {
-    const rows = this.store.db
-      .prepare("SELECT word FROM banned_word WHERE guild_id = ?")
-      .all(this.guildId);
-    return buildBannedRegex(rows.map((row) => row.word as string));
+  /** The banned words said in a message, one for each time. */
+  said(text: string): string[] {
+    return findWords(this.wordList(), text);
   }
 
-  add(word: string) {
-    // The messages are matched in lower case
-    const { changes } = this.store.db
-      .prepare("INSERT OR IGNORE INTO banned_word (guild_id, word) VALUES (?, ?)")
-      .run(this.guildId, word.toLowerCase());
-    return changes > 0 ? word : undefined;
+  /** @returns The word as it is saved, or undefined if it is not tracked. */
+  find(word: string): string | undefined {
+    const words = this.wordList().map((item) => item.word);
+    // The words of older versions may be saved in upper case or another Unicode form
+    return words.find((saved) => saved === word) ?? words.find((saved) => wordKey(saved) === wordKey(word));
   }
 
-  wordList() {
-    return this.wordRanking();
+  /** @returns The word, or undefined if it is blank or already tracked. */
+  add(word: string, { anywhere = false, disguised = false }: Partial<WordOptions> = {}) {
+    if (!word.trim() || this.find(word) !== undefined) return undefined;
+    this.store.db
+      .prepare("INSERT INTO banned_word (guild_id, word, anywhere, disguised) VALUES (?, ?, ?, ?)")
+      .run(this.guildId, wordKey(word), Number(anywhere), Number(disguised));
+    return word;
+  }
+
+  /** The tracked words, the most said first. */
+  wordList(): TrackedWord[] {
+    return this.store.db
+      .prepare(
+        `SELECT b.word, b.anywhere, b.disguised, COALESCE(SUM(c.count), 0) AS count
+         FROM banned_word b
+         LEFT JOIN word_count c
+           ON c.guild_id = b.guild_id AND c.word = b.word
+         WHERE b.guild_id = ? GROUP BY b.word ORDER BY count DESC`
+      )
+      .all(this.guildId)
+      .map((row) => ({
+        word: row.word as string,
+        count: row.count as number,
+        anywhere: row.anywhere === 1,
+        disguised: row.disguised === 1,
+      }));
   }
 
   remove(word: string) {
-    const { changes } = this.store.db
-      .prepare("DELETE FROM banned_word WHERE guild_id = ? AND word IN (?, ?)")
-      .run(this.guildId, word, word.toLowerCase());
-    return changes > 0 ? word : undefined;
+    const saved = this.find(word);
+    if (saved === undefined) return undefined;
+    this.store.db
+      .prepare("DELETE FROM banned_word WHERE guild_id = ? AND word = ?")
+      .run(this.guildId, saved);
+    return word;
   }
 
   /**
-   * @returns False if the word is not tracked or the new one already is.
+   * Change a word or how it is matched, keeping its counts, its replies
+   * and the options not given.
+   * @returns False if the word is not tracked, or the new one is blank or already is.
    */
-  rename(word: string, next: string): boolean {
-    const from = word.toLowerCase();
-    const to = next.toLowerCase();
-    const has = this.store.db.prepare(
-      "SELECT 1 FROM banned_word WHERE guild_id = ? AND word = ?"
-    );
-    if (!to || !has.get(this.guildId, from) || has.get(this.guildId, to)) return false;
+  edit(word: string, changes: Partial<WordOptions & { word: string }>): boolean {
+    const from = this.find(word);
+    const current = this.wordList().find((item) => item.word === from);
+    if (!current || changes.word?.trim() === "") return false;
+
+    const { word: next, anywhere = current.anywhere, disguised = current.disguised } = changes;
+    if (next === undefined || wordKey(next) === wordKey(current.word)) {
+      this.store.db
+        .prepare("UPDATE banned_word SET anywhere = ?, disguised = ? WHERE guild_id = ? AND word = ?")
+        .run(Number(anywhere), Number(disguised), this.guildId, current.word);
+      return true;
+    }
+    if (this.find(next) !== undefined) return false;
 
     // The counts follow the word: add it, move them, remove the old one
     this.store.db.exec("BEGIN");
     try {
-      this.add(to);
+      this.add(next, { anywhere, disguised });
       for (const table of ["word_count", "reply_binding"]) {
         this.store.db
           .prepare(`UPDATE ${table} SET word = ? WHERE guild_id = ? AND word = ?`)
-          .run(to, this.guildId, from);
+          .run(wordKey(next), this.guildId, current.word);
       }
-      this.remove(from);
+      this.remove(current.word);
       this.store.db.exec("COMMIT");
     } catch (error) {
       this.store.db.exec("ROLLBACK");
@@ -77,47 +94,41 @@ class WordList {
     return true;
   }
 
-  count(word: string, userId: string) {
-    this.store.db
-      .prepare(
-        `INSERT INTO word_count (guild_id, word, user_id, count)
-         SELECT guild_id, word, ?, 1 FROM banned_word
-         WHERE guild_id = ? AND word = ?
-         ON CONFLICT (guild_id, word, user_id) DO UPDATE SET count = count + 1`
-      )
-      .run(userId, this.guildId, word);
+  /**
+   * Count the words a user said in a message, as given by said.
+   */
+  count(said: string[], userId: string) {
+    const add = this.store.db.prepare(
+      `INSERT INTO word_count (guild_id, word, user_id, count)
+       SELECT guild_id, word, ?, ? FROM banned_word
+       WHERE guild_id = ? AND word = ?
+       ON CONFLICT (guild_id, word, user_id) DO UPDATE SET count = count + excluded.count`
+    );
+    // One write for each word: a message can repeat a short one thousands of times
+    for (const word of new Set(said)) {
+      add.run(userId, said.filter((item) => item === word).length, this.guildId, word);
+    }
   }
 
   ranking(word?: string, userId?: string): Ranking[] {
     if (userId) return this.wordRanking(userId);
-    return this.userRanking(word);
+    return this.userRanking(word && (this.find(word) ?? word));
   }
 
   /**
-   * The word ranking of a user, or the global one if no user given.
+   * The word ranking of a user.
    */
-  private wordRanking(userId?: string): Ranking[] {
-    const rows = userId
-      ? this.store.db
-          .prepare(
-            `SELECT word, count FROM word_count
-             WHERE guild_id = ? AND user_id = ? ORDER BY count DESC`
-          )
-          .all(this.guildId, userId)
-      : this.store.db
-          .prepare(
-            `SELECT b.word AS word, COALESCE(SUM(c.count), 0) AS count
-             FROM banned_word b
-             LEFT JOIN word_count c
-               ON c.guild_id = b.guild_id AND c.word = b.word
-             WHERE b.guild_id = ? GROUP BY b.word ORDER BY count DESC`
-          )
-          .all(this.guildId);
-
-    return rows.map((row) => ({
-      word: row.word as string,
-      count: row.count as number,
-    }));
+  private wordRanking(userId: string): Ranking[] {
+    return this.store.db
+      .prepare(
+        `SELECT word, count FROM word_count
+         WHERE guild_id = ? AND user_id = ? ORDER BY count DESC`
+      )
+      .all(this.guildId, userId)
+      .map((row) => ({
+        word: row.word as string,
+        count: row.count as number,
+      }));
   }
 
   /**
@@ -246,5 +257,4 @@ export {
   WordList,
   SentenceList,
   Ranking,
-  buildBannedRegex,
 };

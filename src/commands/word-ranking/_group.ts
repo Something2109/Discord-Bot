@@ -3,12 +3,14 @@ import {
   AutocompleteQuery,
   Choice,
   GuildContext,
+  OptionSpec,
   Reply,
   defineGroup,
 } from "../../utils/command/Command";
 import { Database } from "../../utils/database/Database";
 import { images } from "../../utils/images/ImageStore";
 import { Ranking } from "../../utils/database/Lists";
+import { wordKey } from "../../utils/words/findWords";
 import { splitList, suggestReplyNumber, suggestReplyNumbers } from "../../utils/replies/search";
 
 export { showReply, splitList } from "../../utils/replies/search";
@@ -33,12 +35,27 @@ export function sentenceList(context: GuildContext) {
 }
 
 export const noGuildData = "This server is not in the database";
+export const blankWord = "The word cannot be blank.";
+
+/** How a word is matched, the same when adding and changing it. */
+export const matchOptions: OptionSpec[] = [
+  {
+    name: "anywhere",
+    description: "Also match inside other words, like bad in badge",
+    type: "boolean",
+  },
+  {
+    name: "disguised",
+    description: "Also match stretched or split, like baaad or b.a.d; with anywhere, only for long words",
+    type: "boolean",
+  },
+];
 
 /** The banned words of the guild containing what is typed. */
 export function suggestWords({ typed, guildId }: AutocompleteQuery): Choice[] {
   return (Database.get(guildId)?.words.wordList() ?? [])
     .map(({ word }) => word!)
-    .filter((word) => word.includes(typed.toLowerCase()))
+    .filter((word) => wordKey(word).includes(wordKey(typed)))
     .map((word) => ({ name: word, value: word }));
 }
 
@@ -56,11 +73,12 @@ export function suggestWordList(query: AutocompleteQuery): Choice[] {
  * @returns The words and the sentences, or why they are invalid.
  */
 export function readBinding(context: GuildContext, words: string, replies?: string) {
-  const tracked = wordList(context)?.wordList().map(({ word }) => word) ?? [];
-  const list = splitList(words.toLowerCase());
-  const unknown = list.filter((word) => !tracked.includes(word));
-  if (list.length === 0) return "Give at least one word.";
+  const tracked = wordList(context);
+  const typed = splitList(words.toLowerCase());
+  const unknown = typed.filter((word) => tracked?.find(word) === undefined);
+  if (typed.length === 0) return "Give at least one word.";
   if (unknown.length > 0) return `Not in the tracking list: ${unknown.join(", ")}`;
+  const list = [...new Set(typed.map((word) => tracked!.find(word)!))];
 
   if (replies === undefined) return { words: list };
   const all = sentenceList(context)?.all() ?? [];

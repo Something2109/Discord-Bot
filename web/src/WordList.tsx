@@ -1,10 +1,11 @@
 import { FormEvent, useState } from "react";
-import type { Ranking } from "../../src/utils/web/types";
+import type { TrackedWord } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
 import type { Send } from "./useCommand";
+import { WordRow } from "./WordRow";
 
 type WordListProps = {
-  words: Ranking[];
+  words: TrackedWord[];
   busy: boolean;
   isTicked: (word: string) => boolean;
   onTick: (word: string) => void;
@@ -13,47 +14,37 @@ type WordListProps = {
 
 export function WordList({ words, busy, isTicked, onTick, send }: WordListProps) {
   const [word, setWord] = useState("");
+  const [anywhere, setAnywhere] = useState(false);
+  const [disguised, setDisguised] = useState(false);
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
     if (!word.trim()) return;
-    await send(COMMANDS.word.add, word.trim());
+    await send(COMMANDS.word.add, word.trim(), String(anywhere), String(disguised));
     setWord("");
-  };
-
-  const rename = (old: string) => {
-    const next = prompt("New word for " + old, old)?.trim();
-    if (next && next !== old) send(COMMANDS.word.edit, old, next);
-  };
-
-  const remove = (old: string) => {
-    if (confirm(`Delete ${old} and its counts?`)) send(COMMANDS.word.remove, old);
+    setAnywhere(false);
+    setDisguised(false);
   };
 
   return (
     <>
       <h3>Words</h3>
+      <p className="muted">
+        Match anywhere also finds a word inside others, like bad in badge. Match disguised also finds it stretched or
+        split, like baaad or b.a.d. Use both only for long words.
+      </p>
       {words.length === 0 && <p className="muted">No tracked word.</p>}
       <table>
         <tbody>
           {words.map((item) => (
-            <tr key={item.word}>
-              <td>
-                <label>
-                  <input type="checkbox" checked={isTicked(item.word!)} onChange={() => onTick(item.word!)} />{" "}
-                  {item.word}
-                </label>
-              </td>
-              <td className="muted">said {item.count} times</td>
-              <td>
-                <button disabled={busy} onClick={() => rename(item.word!)}>
-                  Rename
-                </button>
-                <button className="danger" disabled={busy} onClick={() => remove(item.word!)}>
-                  Delete
-                </button>
-              </td>
-            </tr>
+            <WordRow
+              key={item.word}
+              item={item}
+              busy={busy}
+              ticked={isTicked(item.word)}
+              onTick={() => onTick(item.word)}
+              send={send}
+            />
           ))}
         </tbody>
       </table>
@@ -65,6 +56,24 @@ export function WordList({ words, busy, isTicked, onTick, send }: WordListProps)
           disabled={busy}
           onChange={(e) => setWord(e.target.value)}
         />
+        <label>
+          <input
+            type="checkbox"
+            checked={anywhere}
+            disabled={busy}
+            onChange={(e) => setAnywhere(e.target.checked)}
+          />{" "}
+          Match anywhere
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={disguised}
+            disabled={busy}
+            onChange={(e) => setDisguised(e.target.checked)}
+          />{" "}
+          Match disguised
+        </label>
         <button disabled={busy}>Add word</button>
       </form>
     </>

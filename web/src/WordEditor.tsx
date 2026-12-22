@@ -10,7 +10,7 @@ type WordEditorProps = { data: WordsInfo; images: string[] };
 
 export function WordEditor({ data, images }: WordEditorProps) {
   const { result, setResult, busy, send } = useCommand();
-  const words = useTicked(data.words.map((item) => item.word!));
+  const words = useTicked(data.words.map((item) => item.word));
   const replies = useTicked(data.replies.map((item) => item.id));
 
   const bind = (action: keyof typeof COMMANDS.bound) => {

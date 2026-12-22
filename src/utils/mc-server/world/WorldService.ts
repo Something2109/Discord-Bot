@@ -137,6 +137,24 @@ class WorldService {
   }
 
   /**
+   * The world to start when none is named: the last one if allowed, else the first available.
+   * @param guildId Only among the worlds this guild is allowed to start.
+   * @returns The world, or how to get one.
+   */
+  choose(last: string, guildId?: string): World | string {
+    const available = this.list(guildId).filter((world) => world.status !== "missing");
+    const world = available.find((item) => item.folder === last) ?? available[0];
+    if (world) return world;
+
+    if (this.list().some((item) => item.status !== "missing") && guildId !== undefined) {
+      return "No world is available for this server, an admin can add one with /world allow";
+    }
+    return guildId === undefined
+      ? "There is no world yet, create one with world new <folder> in the console"
+      : "There is no world yet, the bot owner has to create one first";
+  }
+
+  /**
    * True if the guild is allowed to start the world.
    */
   canUse(guildId: string | undefined, folder: string) {

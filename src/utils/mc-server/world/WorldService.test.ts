@@ -29,6 +29,25 @@ describe("WorldService", () => {
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
+  it("tells how to get a world to start when there is none", () => {
+    assert.match(String(worlds.choose("world")), /world new/);
+    assert.match(String(worlds.choose("world", "g1")), /bot owner/);
+
+    makeWorld("survival");
+    assert.match(String(worlds.choose("world", "g1")), /world allow/);
+  });
+
+  it("starts the last world if allowed, else the first one available", () => {
+    makeWorld("creative");
+    makeWorld("survival");
+    worlds.allow("g1", "survival");
+
+    const chosen = (last: string, guildId?: string) => (worlds.choose(last, guildId) as { folder: string }).folder;
+    assert.equal(chosen("survival"), "survival");
+    assert.equal(chosen("gone"), "creative");
+    assert.equal(chosen("creative", "g1"), "survival");
+  });
+
   it("lists the world folders of the disk with their status", () => {
     makeWorld("survival");
     fs.mkdirSync(path.join(root, "fresh"));

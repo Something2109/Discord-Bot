@@ -29,6 +29,10 @@ export const PAGE = `<!DOCTYPE html>
   .guild img { width: 22px; height: 22px; border-radius: 50%; }
   ul { margin: .3rem 0; padding-left: 1.2rem; }
   .hidden { display: none; }
+  h3 { font-size: .95rem; margin: .9rem 0 .3rem; }
+  table { border-collapse: collapse; width: 100%; } td { padding: .25rem .4rem; border-top: 1px solid var(--line); vertical-align: middle; }
+  .thumb { max-width: 90px; max-height: 60px; vertical-align: middle; border-radius: 4px; }
+  .grow { flex: 1; min-width: 12rem; }
 </style>
 </head>
 <body>
@@ -48,6 +52,8 @@ export const PAGE = `<!DOCTYPE html>
 <div id="panel" class="hidden">
   <section><h2>Minecraft server</h2><div id="minecraft"></div></section>
   <section><h2>Music</h2><div id="music"></div></section>
+  <section><h2>Word ranking</h2><div id="words"></div><div id="words-result"></div></section>
+  <section><h2>Images</h2><div id="images"></div><div id="images-result"></div></section>
   <section><h2>Discord</h2><div id="discord"></div></section>
   <section>
     <h2>Command</h2>
@@ -115,11 +121,11 @@ function renderResult(target, result) {
   target.replaceChildren(...nodes);
 }
 
-async function run(line, target = $("result")) {
+async function run(line, target = $("result"), args) {
   busy = true;
   target.querySelectorAll("button, select").forEach((node) => (node.disabled = true));
   try {
-    const { result } = await call("command", { line, guild: guild || undefined });
+    const { result } = await call("command", { line, args, guild: guild || undefined });
     renderResult(target, result);
   } catch (error) {
     target.replaceChildren(el("p", { textContent: line + ": " + error.message }));
@@ -167,6 +173,134 @@ function renderDiscord(guilds) {
   )));
 }
 
+const note = (text) => el("p", { className: "muted", textContent: text });
+function button(label, onclick, style = "") {
+  return el("button", { textContent: label, className: style, type: "button", onclick });
+}
+
+/** Run a command with its values, then show the new state. */
+async function change(target, line, ...args) {
+  await run(line, target, args);
+  drawn = {};
+  await refresh().catch(() => {});
+}
+
+// The token only goes in a header, so the images are fetched, not linked
+const thumbs = new Map();
+function thumb(name) {
+  const img = el("img", { className: "thumb", alt: name, title: name });
+  if (!thumbs.has(name)) {
+    thumbs.set(name, fetch("/api/images/" + encodeURIComponent(name), { headers: { authorization: "Bearer " + token } })
+      .then((response) => (response.ok ? response.blob() : Promise.reject()))
+      .then((blob) => URL.createObjectURL(blob)));
+  }
+  thumbs.get(name).then((url) => (img.src = url), () => thumbs.delete(name));
+  return img;
+}
+
+const imageSelect = (images, value, empty) => el("select", {},
+  el("option", { value: "", textContent: empty }),
+  ...images.map((name) => el("option", { value: name, textContent: name, selected: name === value })));
+
+/** Only drawn again when the data changed, to keep what is typed and ticked. */
+let drawn = {};
+function changed(section, data) {
+  const text = JSON.stringify(data);
+  if (drawn[section] === text || (drawn[section] && $(section).contains(document.activeElement))) return false;
+  drawn[section] = text;
+  return true;
+}
+
+function renderWords(data, images) {
+  if (!changed("words", [guild, data, images])) return;
+  if (!data) return $("words").replaceChildren(note("Choose a server."));
+  const result = $("words-result");
+
+  const newWord = el("input", { placeholder: "New word" });
+  const words = el("table", {}, ...data.words.map(({ word, count }) => el("tr", {},
+    el("td", {}, el("label", {}, el("input", { type: "checkbox", name: "word", value: word }), " " + word)),
+    el("td", { className: "muted", textContent: "said " + count + " times" }),
+    el("td", {},
+      button("Rename", () => {
+        const next = prompt("New word for " + word, word);
+        if (next && next.trim() !== word) change(result, "word-ranking word edit", word, next.trim());
+      }),
+      button("Delete", () => confirm("Delete " + word + " and its counts?") && change(result, "word-ranking word remove", word), "danger")),
+  )));
+
+  const replies = el("table", {}, ...data.replies.map((reply, i) => {
+    const number = String(i + 1);
+    const text = el("input", { value: reply.sentence, maxLength: 150, className: "grow", placeholder: "No text" });
+    const image = imageSelect(images, reply.image, "No image");
+    return el("tr", {},
+      el("td", {}, el("label", {}, el("input", { type: "checkbox", name: "reply", value: number }), " " + number)),
+      el("td", {}, el("div", { className: "row" }, text, image, reply.image ? thumb(reply.image) : ""),
+        el("div", { className: "muted", textContent: reply.words.length ? "Bound to " + reply.words.join(", ") : "Any word" })),
+      el("td", {},
+        button("Save", () => change(result, "word-ranking reply edit", number, text.value.trim() || "none", image.value || "none")),
+        button("Delete", () => confirm("Delete reply " + number + "?") && change(result, "word-ranking reply remove", number), "danger")),
+    );
+  }));
+
+  const newText = el("input", { placeholder: "New reply text", maxLength: 150, className: "grow" });
+  const newImage = imageSelect(images, "", "No image");
+  const ticked = (name) => [...$("words").querySelectorAll("input[name=" + name + "]:checked")].map((node) => node.value);
+  const bind = (action) => {
+    const chosen = ticked("word").join(",");
+    const numbers = ticked("reply").join(",");
+    if (!chosen || (action === "add" && !numbers)) return result.replaceChildren(note("Tick the words and the replies first."));
+    change(result, "word-ranking bound " + action, chosen, numbers);
+  };
+
+  $("words").replaceChildren(
+    el("h3", { textContent: "Words" }),
+    data.words.length ? words : note("No tracked word."),
+    el("div", { className: "row" }, newWord,
+      button("Add word", () => newWord.value.trim() && change(result, "word-ranking word add", newWord.value.trim()))),
+    el("h3", { textContent: "Replies" }),
+    data.replies.length ? replies : note("No reply, the default one is used."),
+    el("div", { className: "row" }, newText, newImage,
+      button("Add reply", () => change(result, "word-ranking reply add", newText.value.trim(), newImage.value))),
+    el("h3", { textContent: "Binding" }),
+    note("Tick words and replies above. Unbind with no reply ticked removes all of a word."),
+    el("div", { className: "row" }, button("Bind", () => bind("add"), "primary"), button("Unbind", () => bind("remove"))),
+  );
+}
+
+function renderImages(images) {
+  if (!changed("images", images)) return;
+  const result = $("images-result");
+  const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/gif,image/webp" });
+  const upload = async () => {
+    const chosen = file.files[0];
+    if (!chosen) return;
+    const response = await fetch("/api/images?name=" + encodeURIComponent(chosen.name), {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/octet-stream" },
+      body: chosen,
+    });
+    const data = await response.json().catch(() => ({}));
+    result.replaceChildren(note(data.result || data.error || "The image is too big or cannot be sent"));
+    file.value = "";
+    file.blur();
+    await refresh().catch(() => {});
+  };
+  $("images").replaceChildren(
+    images.length
+      ? el("table", {}, ...images.map((name) => el("tr", {},
+          el("td", {}, thumb(name)),
+          el("td", { textContent: name }),
+          el("td", {}, button("Delete", () => {
+            if (!confirm("Delete " + name + "? Every server loses it.")) return;
+            thumbs.delete(name);
+            change(result, "image delete", name);
+          }, "danger")),
+        )))
+      : note("No image."),
+    el("div", { className: "row" }, file, button("Upload", upload)),
+  );
+}
+
 function renderGuilds(guilds) {
   const select = $("guild");
   select.replaceChildren(el("option", { value: "", textContent: "No server" }),
@@ -182,6 +316,8 @@ async function refresh() {
   if (document.activeElement !== $("guild")) renderGuilds(state.guilds);
   if (!$("minecraft").contains(document.activeElement)) renderResult($("minecraft"), state.minecraft);
   renderMusic(state.music);
+  renderWords(state.words, state.images);
+  renderImages(state.images);
   renderDiscord(state.guilds);
   $("login").classList.add("hidden");
   $("panel").classList.remove("hidden");

@@ -1,5 +1,5 @@
 import { defineCommand } from "../../../utils/command/Command";
-import { noGuildData, sentenceList, suggestWords, wordList } from "../_group";
+import { noGuildData, sentenceList, showReply, suggestWords, wordList } from "../_group";
 
 export default defineCommand<{ word?: string }>({
   name: "list",
@@ -18,7 +18,7 @@ export default defineCommand<{ word?: string }>({
         .filter((item) =>
           word ? item.words.includes(word) : item.words.length === 0
         )
-        .map((item) => `\t${item.number}. ${item.sentence}`);
+        .map((item) => `\t${item.number}. ${showReply(item)}`);
     const general = lines("");
     const fallback = general.length > 0 ? "the messages for any word" : "the default message";
 

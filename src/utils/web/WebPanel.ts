@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import express, { NextFunction, Request, Response } from "express";
 import { Result } from "../command/Command";
+import { ImageStore } from "../images/ImageStore";
 import { PAGE } from "./page";
 
 interface PanelOptions {
@@ -8,7 +9,9 @@ interface PanelOptions {
   /** The state shown on the page, for the chosen guild if any. */
   state: (guildId?: string) => Promise<unknown>;
   /** Run a command line of the web surface. */
-  run: (line: string, guildId?: string) => Promise<Result>;
+  run: (line: string, guildId?: string, args?: string[]) => Promise<Result>;
+  /** The images to show and upload. */
+  images: ImageStore;
   /** True if the bot is in this guild. */
   knowsGuild: (guildId: string) => boolean;
   /** Told each command run, with the address of who ran it. */
@@ -46,7 +49,7 @@ function sameToken(given: string, token: string) {
  * A control panel for the local network, running the commands of the bot
  * as its owner, behind a token.
  */
-function createWebPanel({ token, state, run, knowsGuild, audit }: PanelOptions) {
+function createWebPanel({ token, state, run, images, knowsGuild, audit }: PanelOptions) {
   const app = express();
   app.disable("x-powered-by");
   const failures = new Map<string, { count: number; until: number }>();
@@ -59,7 +62,7 @@ function createWebPanel({ token, state, run, knowsGuild, audit }: PanelOptions) 
     }
     res.set({
       "Content-Security-Policy":
-        "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://cdn.discordapp.com; connect-src 'self'; form-action 'none'; frame-ancestors 'none'",
+        "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://cdn.discordapp.com blob:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
       "Cache-Control": "no-store",
@@ -111,21 +114,51 @@ function createWebPanel({ token, state, run, knowsGuild, audit }: PanelOptions) 
   api.post("/command", async (req, res, next) => {
     const line = req.body?.line;
     const guildId = guildOf(req.body?.guild);
+    const args: unknown = req.body?.args ?? [];
     if (typeof line !== "string" || !line.trim() || line.length > 300) {
       res.status(400).json({ error: "No command given" });
+      return;
+    }
+    if (
+      !Array.isArray(args) ||
+      args.length > 5 ||
+      args.some((arg) => typeof arg !== "string" || arg.length > 300)
+    ) {
+      res.status(400).json({ error: "Bad command values" });
       return;
     }
     if (guildId && !knowsGuild(guildId)) {
       res.status(404).json({ error: "The bot is not in this server" });
       return;
     }
-    audit?.(`${req.socket.remoteAddress} ran "${line}"${guildId ? ` in ${guildId}` : ""}`);
+    audit?.(`${req.socket.remoteAddress} ran "${line}"${args.length ? ` with ${JSON.stringify(args)}` : ""}${guildId ? ` in ${guildId}` : ""}`);
     try {
-      res.json({ result: await run(line, guildId) });
+      res.json({ result: await run(line, guildId, args) });
     } catch (error) {
       next(error);
     }
   });
+
+  api.get("/images/:name", (req, res) => {
+    const file = images.path(String(req.params.name));
+    if (file) res.sendFile(file, { dotfiles: "allow" });
+    else res.status(404).json({ error: "No image of that name" });
+  });
+
+  api.post(
+    "/images",
+    express.raw({ type: "application/octet-stream", limit: "8mb" }),
+    (req, res) => {
+      const name = String(req.query.name ?? "");
+      const error = Buffer.isBuffer(req.body) ? images.add(name, req.body) : "No image given";
+      if (error) {
+        res.status(400).json({ error });
+        return;
+      }
+      audit?.(`${req.socket.remoteAddress} uploaded the image ${name}`);
+      res.json({ result: `Added the image ${name}` });
+    }
+  );
 
   app.use("/api", api);
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {

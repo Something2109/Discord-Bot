@@ -150,107 +150,104 @@ class WordList {
   }
 }
 
+/** What the bot answers with: a sentence, an image or both. */
+interface ReplyContent {
+  sentence: string;
+  /** The name of the image, "" without one. */
+  image: string;
+}
+
 /**
- * The sentences the bot answers with when a banned word is said.
+ * The replies the bot answers with when a banned word is said.
  */
 class SentenceList {
   constructor(private store: SqliteStore, private guildId: string) {}
 
-  add(sentence: string) {
+  /** @returns False if the same reply is already there. */
+  add(sentence: string, image = ""): boolean {
     const { changes } = this.store.db
-      .prepare(
-        "INSERT OR IGNORE INTO warning_sentence (guild_id, sentence) VALUES (?, ?)"
-      )
-      .run(this.guildId, sentence);
-    return changes > 0 ? sentence : undefined;
+      .prepare("INSERT OR IGNORE INTO reply (guild_id, sentence, image) VALUES (?, ?, ?)")
+      .run(this.guildId, sentence, image);
+    return changes > 0;
   }
 
-  /** Every sentence, in the order they were added, with its bound words. */
-  all(): { sentence: string; words: string[] }[] {
+  /** Every reply, in the order they were added, with its bound words. */
+  all(): (ReplyContent & { id: number; words: string[] })[] {
     const bindings = this.store.db
-      .prepare(
-        "SELECT word, sentence FROM reply_binding WHERE guild_id = ? ORDER BY word"
-      )
+      .prepare("SELECT word, reply_id FROM reply_binding WHERE guild_id = ? ORDER BY word")
       .all(this.guildId);
     return this.store.db
-      .prepare(
-        "SELECT sentence FROM warning_sentence WHERE guild_id = ? ORDER BY rowid"
-      )
+      .prepare("SELECT id, sentence, image FROM reply WHERE guild_id = ? ORDER BY id")
       .all(this.guildId)
-      .map(({ sentence }) => ({
-        sentence: sentence as string,
+      .map((row) => ({
+        id: row.id as number,
+        sentence: row.sentence as string,
+        image: row.image as string,
         words: bindings
-          .filter((binding) => binding.sentence === sentence)
+          .filter((binding) => binding.reply_id === row.id)
           .map((binding) => binding.word as string),
       }));
   }
 
   /**
-   * A random sentence bound to one of the said words,
+   * A random reply bound to one of the said words,
    * or else one bound to no word.
    */
-  get(said: string[] = []): string | undefined {
+  get(said: string[] = []): ReplyContent | undefined {
     const all = this.all();
     const own = all.filter(({ words }) => words.some((w) => said.includes(w)));
     const pool = own.length > 0 ? own : all.filter(({ words }) => words.length === 0);
-    return pool[Math.floor(Math.random() * pool.length)]?.sentence;
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   /**
-   * Bind every sentence to every word, both already in the lists.
+   * Bind every reply to every word, both already in the lists.
    * @returns The number of new bindings.
    */
-  bind(words: string[], sentences: string[]): number {
+  bind(words: string[], ids: number[]): number {
     const insert = this.store.db.prepare(
-      "INSERT OR IGNORE INTO reply_binding (guild_id, word, sentence) VALUES (?, ?, ?)"
+      "INSERT OR IGNORE INTO reply_binding (guild_id, word, reply_id) VALUES (?, ?, ?)"
     );
     let added = 0;
     for (const word of words) {
-      for (const sentence of sentences) {
-        added += Number(insert.run(this.guildId, word, sentence).changes);
-      }
+      for (const id of ids) added += Number(insert.run(this.guildId, word, id).changes);
     }
     return added;
   }
 
   /**
-   * Unbind the sentences from the words, every sentence if none is given.
+   * Unbind the replies from the words, every reply if none is given.
    * @returns The number of bindings removed.
    */
-  unbind(words: string[], sentences?: string[]): number {
-    const targets = sentences ?? this.all().map(({ sentence }) => sentence);
+  unbind(words: string[], ids?: number[]): number {
+    const targets = ids ?? this.all().map(({ id }) => id);
     const remove = this.store.db.prepare(
-      "DELETE FROM reply_binding WHERE guild_id = ? AND word = ? AND sentence = ?"
+      "DELETE FROM reply_binding WHERE guild_id = ? AND word = ? AND reply_id = ?"
     );
     let removed = 0;
     for (const word of words) {
-      for (const sentence of targets) {
-        removed += Number(remove.run(this.guildId, word, sentence).changes);
-      }
+      for (const id of targets) removed += Number(remove.run(this.guildId, word, id).changes);
     }
     return removed;
   }
 
   /**
-   * Change a sentence, keeping its number and bindings.
-   * @returns False if it is gone, or the new text is another sentence.
+   * Change a reply, keeping its number and bindings.
+   * @returns False if it is gone, or it becomes the same as another one.
    */
-  edit(sentence: string, next: string): boolean {
+  edit(id: number, { sentence, image }: ReplyContent): boolean {
     const { changes } = this.store.db
-      .prepare(
-        "UPDATE OR IGNORE warning_sentence SET sentence = ? WHERE guild_id = ? AND sentence = ?"
-      )
-      .run(next, this.guildId, sentence);
+      .prepare("UPDATE OR IGNORE reply SET sentence = ?, image = ? WHERE guild_id = ? AND id = ?")
+      .run(sentence, image, this.guildId, id);
     return changes > 0;
   }
 
-  remove(sentence: string) {
+  /** @returns False if there is no such reply. */
+  remove(id: number): boolean {
     const { changes } = this.store.db
-      .prepare(
-        "DELETE FROM warning_sentence WHERE guild_id = ? AND sentence = ?"
-      )
-      .run(this.guildId, sentence);
-    return changes > 0 ? sentence : undefined;
+      .prepare("DELETE FROM reply WHERE guild_id = ? AND id = ?")
+      .run(this.guildId, id);
+    return changes > 0;
   }
 }
 

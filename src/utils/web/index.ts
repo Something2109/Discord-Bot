@@ -1,7 +1,9 @@
 import { Client } from "discord.js";
 import { runLine } from "../command/Cli";
 import { config } from "../Config";
+import { Database } from "../database/Database";
 import { DiscordInfo } from "../discord/DiscordInfo";
+import { images } from "../images/ImageStore";
 import { Logger } from "../Logger";
 import { MusicManager } from "../music/MusicManager";
 import { createWebPanel } from "./WebPanel";
@@ -25,7 +27,8 @@ function startWebPanel(client: Client) {
   const discord = new DiscordInfo(client);
   const app = createWebPanel({
     token,
-    run: (line, guildId) => runLine(line, "web", guildId),
+    run: (line, guildId, args) => runLine(line, "web", guildId, args),
+    images,
     knowsGuild: (guildId) => discord.guildName(guildId) !== undefined,
     audit: (message) => logger.log(message),
     state: async (guildId) => ({
@@ -33,6 +36,8 @@ function startWebPanel(client: Client) {
       guilds: discord.guilds(),
       minecraft: await runLine("mc-server status", "web"),
       music: guildId && musicState(discord, guildId),
+      images: images.list(),
+      words: guildId && wordState(guildId),
     }),
   });
 
@@ -40,6 +45,12 @@ function startWebPanel(client: Client) {
   app
     .listen(port, host, () => logger.log(`Web panel open on http://${host}:${port}`))
     .on("error", (error) => logger.error(error, "Cannot open the web panel"));
+}
+
+function wordState(guildId: string) {
+  const data = Database.get(guildId);
+  if (!data) return undefined;
+  return { words: data.words.wordList(), replies: data.sentences.all() };
 }
 
 function musicState(discord: DiscordInfo, guildId: string) {

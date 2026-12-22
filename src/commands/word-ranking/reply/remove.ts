@@ -1,5 +1,5 @@
 import { defineCommand } from "../../../utils/command/Command";
-import { noGuildData, sentenceList } from "../_group";
+import { noGuildData, sentenceList, showReply } from "../_group";
 
 export default defineCommand<{ number: number }>({
   name: "remove",
@@ -13,10 +13,10 @@ export default defineCommand<{ number: number }>({
     const sentences = sentenceList(context);
     if (!sentences) return noGuildData;
 
-    const message = sentences.all()[context.options.number - 1]?.sentence;
-    if (!message) return "No message has that number.";
+    const reply = sentences.all()[context.options.number - 1];
+    if (!reply) return "No message has that number.";
 
-    sentences.remove(message);
-    return `Removed the message: ${message}`;
+    sentences.remove(reply.id);
+    return `Removed the message: ${showReply(reply)}`;
   },
 });

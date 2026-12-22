@@ -1,4 +1,5 @@
 import { Events, Message } from "discord.js";
+import { images } from "../utils/images/ImageStore";
 import { Database } from "../utils/database/Database";
 
 module.exports = {
@@ -16,13 +17,19 @@ module.exports = {
       guildData.words.count(word[1], message.author.id);
     }
 
-    const sentence =
-      guildData.sentences.get(said.map((word) => word[1])) ??
-      "Stop saying the banned word";
-    await message.reply({
-      content: `${sentence}, ${message.author}`,
+    const reply = guildData.sentences.get(said.map((word) => word[1]));
+    // A deleted image leaves only the sentence
+    const file = reply?.image ? images.path(reply.image) : undefined;
+    const sentence = reply?.sentence || (file ? "" : "Stop saying the banned word");
+    const answer = {
+      content: sentence ? `${sentence}, ${message.author}` : `${message.author}`,
       // A saved message must not be able to ping everyone or a role
       allowedMentions: { users: [message.author.id], repliedUser: true },
-    });
+    };
+
+    // Without the permission to attach files, the text is still sent
+    await message
+      .reply({ ...answer, files: file ? [file] : [] })
+      .catch(() => message.reply(answer));
   },
 };

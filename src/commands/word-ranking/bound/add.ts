@@ -27,7 +27,7 @@ export default defineCommand<{ words: string; replies: string }>({
     const read = readBinding(context, words, replies);
     if (typeof read === "string") return read;
 
-    const added = sentences.bind(read.words, read.sentences!);
-    return `Bound ${read.sentences!.length} message(s) to ${read.words.join(", ")}, ${added} new.`;
+    const added = sentences.bind(read.words, read.ids!);
+    return `Bound ${read.ids!.length} message(s) to ${read.words.join(", ")}, ${added} new.`;
   },
 });

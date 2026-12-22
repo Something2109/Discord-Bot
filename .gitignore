@@ -2,6 +2,7 @@
 .vs
 /mc-server
 /database
+/images
 dist
 node_modules
 out

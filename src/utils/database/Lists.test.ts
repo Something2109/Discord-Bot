@@ -105,35 +105,38 @@ describe("Lists", () => {
   });
 
   describe("SentenceList", () => {
-    it("returns undefined without sentences", () => {
+    const text = (list: SentenceList) => list.all().map(({ sentence }) => sentence);
+
+    it("returns undefined without replies", () => {
       assert.equal(new SentenceList(store, "g1").get(), undefined);
     });
 
-    it("lists the sentences of the guild in the order added", () => {
+    it("lists the replies of the guild in the order added, once each", () => {
       const sentences = new SentenceList(store, "g1");
       sentences.add("Second");
       sentences.add("First");
+      assert.equal(sentences.add("First"), false);
+      assert.equal(sentences.add("", "a.png"), true);
+      assert.equal(sentences.add("", "b.png"), true);
       new SentenceList(store, "g2").add("Other guild");
-      assert.deepEqual(
-        sentences.all().map(({ sentence }) => sentence),
-        ["Second", "First"]
-      );
+      assert.deepEqual(text(sentences), ["Second", "First", "", ""]);
     });
 
-    it("prefers the sentences bound to a said word, else the unbound ones", () => {
+    it("prefers the replies bound to a said word, else the unbound ones", () => {
       const words = new WordList(store, "g1");
       words.add("Bad");
       words.add("worse");
       const sentences = new SentenceList(store, "g1");
       sentences.add("Any");
       sentences.add("Only bad");
-      assert.equal(sentences.bind(["bad", "worse"], ["Only bad"]), 2);
-      assert.equal(sentences.bind(["bad"], ["Only bad"]), 0);
-      assert.equal(sentences.get(["bad"]), "Only bad");
-      assert.equal(sentences.get(["other"]), "Any");
+      const id = sentences.all()[1].id;
+      assert.equal(sentences.bind(["bad", "worse"], [id]), 2);
+      assert.equal(sentences.bind(["bad"], [id]), 0);
+      assert.equal(sentences.get(["bad"])?.sentence, "Only bad");
+      assert.equal(sentences.get(["other"])?.sentence, "Any");
 
       words.remove("BAD");
-      assert.deepEqual(sentences.all()[1], { sentence: "Only bad", words: ["worse"] });
+      assert.deepEqual(sentences.all()[1].words, ["worse"]);
       assert.equal(sentences.unbind(["worse"]), 1);
       assert.deepEqual(sentences.all()[1].words, []);
     });
@@ -145,40 +148,25 @@ describe("Lists", () => {
       words.count("old", "u1");
       const sentences = new SentenceList(store, "g1");
       sentences.add("Hey");
-      sentences.bind(["old"], ["Hey"]);
+      sentences.bind(["old"], [sentences.all()[0].id]);
       assert.equal(words.rename("old", "taken"), false);
       assert.equal(words.rename("gone", "new"), false);
       assert.equal(words.rename("Old", "New"), true);
       assert.deepEqual(words.ranking(undefined, "u1"), [{ word: "new", count: 1 }]);
-      assert.deepEqual(sentences.all(), [{ sentence: "Hey", words: ["new"] }]);
+      assert.deepEqual(sentences.all()[0].words, ["new"]);
     });
 
-    it("edits a sentence in place with its bindings, unless it becomes another one", () => {
-      new WordList(store, "g1").add("bad");
+    it("edits and removes a reply by id, only in its guild", () => {
       const sentences = new SentenceList(store, "g1");
       sentences.add("One");
       sentences.add("Two");
-      sentences.bind(["bad"], ["One"]);
-      assert.equal(sentences.edit("One", "Two"), false);
-      assert.equal(sentences.edit("One", "First"), true);
-      assert.deepEqual(sentences.all(), [
-        { sentence: "First", words: ["bad"] },
-        { sentence: "Two", words: [] },
-      ]);
-    });
-
-    it("returns one of the sentences of the guild", () => {
-      const sentences = new SentenceList(store, "g1");
-      sentences.add("Stop it");
-      sentences.add("Language!");
-      assert.equal(sentences.add("Stop it"), undefined);
-      new SentenceList(store, "g2").add("Other guild");
-
-      for (let i = 0; i < 10; i++) {
-        assert.ok(["Stop it", "Language!"].includes(sentences.get()!));
-      }
-      assert.equal(sentences.remove("Stop it"), "Stop it");
-      assert.equal(sentences.get(), "Language!");
+      const [one] = sentences.all();
+      assert.equal(sentences.edit(one.id, { sentence: "Two", image: "" }), false);
+      assert.equal(sentences.edit(one.id, { sentence: "First", image: "a.png" }), true);
+      assert.deepEqual(text(sentences), ["First", "Two"]);
+      assert.equal(new SentenceList(store, "g2").remove(one.id), false);
+      assert.equal(sentences.remove(one.id), true);
+      assert.deepEqual(text(sentences), ["Two"]);
     });
   });
 });

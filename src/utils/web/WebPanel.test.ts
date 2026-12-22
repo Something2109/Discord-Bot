@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { AddressInfo } from "node:net";
 import { Server } from "node:http";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { ImageStore } from "../images/ImageStore";
 import { createWebPanel, isLocalAddress } from "./WebPanel";
 
 describe("WebPanel", () => {
@@ -9,10 +13,12 @@ describe("WebPanel", () => {
   let base: string;
   const ran: [string, string | undefined][] = [];
   const audits: string[] = [];
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "panel-"));
 
   before(async () => {
     const app = createWebPanel({
       token: TOKEN,
+      images: new ImageStore(folder),
       run: async (line, guildId) => {
         ran.push([line, guildId]);
         return { description: `Ran ${line}`, buttons: [{ label: "Stop", command: "mc-server stop" }] };
@@ -25,7 +31,10 @@ describe("WebPanel", () => {
     await new Promise((resolve) => server.once("listening", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
-  after(() => server.close());
+  after(() => {
+    server.close();
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
   beforeEach(() => {
     ran.length = 0;
     audits.length = 0;
@@ -40,6 +49,19 @@ describe("WebPanel", () => {
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
     });
+
+  it("uploads and shows an image only with the token", async () => {
+    const upload = (name: string, token: string) =>
+      fetch(`${base}/api/images?name=${encodeURIComponent(name)}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream" },
+        body: "data",
+      });
+    assert.equal((await upload("cat.png", TOKEN)).status, 200);
+    assert.equal((await upload("../cat.png", TOKEN)).status, 400);
+    assert.equal(await (await request("/api/images/cat.png", { token: TOKEN })).text(), "data");
+    assert.equal((await request("/api/images/cat.png", { token: "" })).status, 401);
+  });
 
   it("only opens to the local network and Tailscale", () => {
     for (const ip of ["127.0.0.1", "::1", "::ffff:192.168.1.20", "10.0.0.5", "172.20.1.1", "100.101.102.103", "fd7a:115c::1"])

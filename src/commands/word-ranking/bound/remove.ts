@@ -26,7 +26,7 @@ export default defineCommand<{ words: string; replies?: string }>({
     const read = readBinding(context, words, replies);
     if (typeof read === "string") return read;
 
-    const removed = sentences.unbind(read.words, read.sentences);
+    const removed = sentences.unbind(read.words, read.ids);
     return `Removed ${removed} binding(s) of ${read.words.join(", ")}.`;
   },
 });

@@ -214,16 +214,18 @@ function render(result: Result): string {
  * Only the commands of the surface can run: the web panel cannot run
  * the commands kept for the console, like "exit" or "world delete".
  * @param guildId The guild the guild commands act on.
+ * @param extra Option values given as they are, after the words of the line.
  * @returns The result of the command, or the reason it cannot run.
  */
 async function runLine(
   line: string,
   surface: "cli" | "web",
-  guildId?: string
+  guildId?: string,
+  extra: string[] = []
 ): Promise<Result> {
   const [name, ...rest] = tokenize(line);
   if (!name) return "";
-  let args = rest;
+  let args = rest.concat(extra);
 
   const entry = CommandRegistry.get(name, surface);
   if (!entry) return `Unknown command "${name}"`;

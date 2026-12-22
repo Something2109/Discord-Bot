@@ -7,6 +7,7 @@ import {
   defineGroup,
 } from "../../utils/command/Command";
 import { Database } from "../../utils/database/Database";
+import { images } from "../../utils/images/ImageStore";
 import { Ranking } from "../../utils/database/Lists";
 
 export default defineGroup({
@@ -70,14 +71,27 @@ export function readBinding(context: GuildContext, words: string, replies?: stri
   if (numbers.length === 0 || wrong.length > 0) {
     return `Give the numbers of reply list, like 1,3. Not found: ${wrong.join(", ") || replies}`;
   }
-  return { words: list, sentences: numbers.map((n) => all[Number(n) - 1].sentence) };
+  return { words: list, ids: numbers.map((n) => all[Number(n) - 1].id) };
 }
 
-/** A message short enough for the whole list to fit one Discord embed. */
-export const badMessage = (message: string) =>
-  !message || message.length > 150
-    ? "The message must have 1 to 150 characters."
-    : undefined;
+export function suggestImages({ typed }: AutocompleteQuery): Choice[] {
+  return images
+    .list()
+    .filter((name) => name.toLowerCase().includes(typed.toLowerCase()))
+    .map((name) => ({ name, value: name }));
+}
+
+/** Why a reply cannot be saved, if so. */
+export function badReply(sentence: string, image: string) {
+  // Short enough for the whole list to fit one Discord embed
+  if (sentence.length > 150) return "The message must have at most 150 characters.";
+  if (!sentence && !image) return "Give a message, an image or both.";
+  if (image && !images.path(image)) return `There is no image named ${image}`;
+}
+
+/** A reply in one line of a list. */
+export const showReply = ({ sentence, image }: { sentence: string; image: string }) =>
+  [sentence, image && `(image: ${image})`].filter(Boolean).join(" ");
 
 /**
  * A reply showing a ranking of users or words.

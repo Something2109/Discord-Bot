@@ -44,7 +44,7 @@ The service runs as the system account: set `mc.java` to the full path of java i
 
 If the bot is killed without stopping the server, its java keeps running. The bot keeps its pid in `<MC_DIR>/server.pid`, warns about it at the next start, and does not start a second server on the same world while it runs.
 
-When someone says a banned word, the bot answers with one of the messages of the server, picked at random. `/word-ranking` has `word` to add, change and remove the tracked words, `reply` to manage the messages, `bound` to bind messages to words (many at once, separated by commas) and see the bindings, and `ranking`. Changing messages or bindings needs Manage Server. A message bound to a said word is preferred, else one bound to no word is picked. Without any, it says "Stop saying the banned word".
+When someone says a banned word, the bot answers with one of the messages of the server, picked at random. `/word-ranking` has `word` to add, change and remove the tracked words, `reply` to manage the messages, `bound` to bind messages to words (many at once, separated by commas) and see the bindings, and `ranking`. Changing messages or bindings needs Manage Server. A message bound to a said word is preferred, else one bound to no word is picked. A message can also send an image: put it in the `images` folder, upload it on the web panel, or copy it with the console command `image add <path>` (png, jpg, gif or webp, 8 MB at most, shared by every server). `image list` and `image delete` manage them, and the web panel manages the words, messages and bindings too. Without any, it says "Stop saying the banned word".
 
 ## Console commands
 

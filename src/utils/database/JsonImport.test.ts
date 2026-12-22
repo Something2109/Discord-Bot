@@ -39,7 +39,7 @@ describe("importJson", () => {
     assert.deepEqual(new WordList(store, "111").ranking("bad"), [
       { id: "u1", count: 3 },
     ]);
-    assert.equal(new SentenceList(store, "111").get(), "Watch it");
+    assert.equal(new SentenceList(store, "111").get()?.sentence, "Watch it");
     assert.deepEqual(new SqliteWorldRepository(store).get("w1"), {
       folder: "w1",
       name: "Survival",
@@ -53,7 +53,7 @@ describe("importJson", () => {
   it("imports a guild with only some of the files", () => {
     write("222", "warning-sentence.json", ["Only this"]);
     importJson(store, root);
-    assert.equal(new SentenceList(store, "222").get(), "Only this");
+    assert.equal(new SentenceList(store, "222").get()?.sentence, "Only this");
   });
 
   it("leaves a broken guild folder in place and imports nothing of it", () => {

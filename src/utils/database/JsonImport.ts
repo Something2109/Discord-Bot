@@ -33,7 +33,7 @@ function importGuild(store: SqliteStore, guildId: string, folder: string) {
      ON CONFLICT (guild_id, word, user_id) DO UPDATE SET count = count + excluded.count`
   );
   const addSentence = db.prepare(
-    "INSERT OR IGNORE INTO warning_sentence (guild_id, sentence) VALUES (?, ?)"
+    "INSERT OR IGNORE INTO reply (guild_id, sentence) VALUES (?, ?)"
   );
   const addWorld = db.prepare(
     "INSERT OR IGNORE INTO world_info (folder, name) VALUES (?, ?)"

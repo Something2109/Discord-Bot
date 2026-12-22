@@ -1,5 +1,5 @@
 import { defineCommand } from "../../../utils/command/Command";
-import { noGuildData, sentenceList } from "../_group";
+import { noGuildData, sentenceList, showReply } from "../_group";
 
 export default defineCommand({
   name: "list",
@@ -15,10 +15,10 @@ export default defineCommand({
     return {
       title: "Banned word replies",
       description: all
-        .map(({ sentence, words }, i) =>
-          words.length > 0
-            ? `${i + 1}. ${sentence} [${words.join(", ")}]`
-            : `${i + 1}. ${sentence}`
+        .map(
+          (reply, i) =>
+            `${i + 1}. ${showReply(reply)}` +
+            (reply.words.length > 0 ? ` [${reply.words.join(", ")}]` : "")
         )
         .join("\n")
         .slice(0, 4000),

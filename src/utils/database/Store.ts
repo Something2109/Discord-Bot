@@ -35,12 +35,6 @@ class SqliteStore {
           REFERENCES banned_word(guild_id, word) ON DELETE CASCADE
       );
 
-      CREATE TABLE IF NOT EXISTS warning_sentence (
-        guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
-        sentence TEXT NOT NULL,
-        PRIMARY KEY (guild_id, sentence)
-      );
-
       -- The information of a world folder, shared by the guilds
       CREATE TABLE IF NOT EXISTS world_info (
         folder TEXT PRIMARY KEY,
@@ -114,6 +108,11 @@ class SqliteStore {
       // Version 2: a sentence may be for one banned word, '' is for any
       this.db.exec(`
         BEGIN;
+        CREATE TABLE IF NOT EXISTS warning_sentence (
+          guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+          sentence TEXT NOT NULL,
+          PRIMARY KEY (guild_id, sentence)
+        );
         ALTER TABLE warning_sentence ADD COLUMN word TEXT NOT NULL DEFAULT '';
         PRAGMA user_version = 2;
         COMMIT;
@@ -140,6 +139,38 @@ class SqliteStore {
           JOIN banned_word b ON b.guild_id = s.guild_id AND b.word = s.word;
         ALTER TABLE warning_sentence DROP COLUMN word;
         PRAGMA user_version = 3;
+        COMMIT;
+      `);
+    }
+
+    if (user_version < 4) {
+      // Version 4: a reply may be an image, so it is known by an id
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE reply (
+          id INTEGER PRIMARY KEY,
+          guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+          sentence TEXT NOT NULL,
+          image TEXT NOT NULL DEFAULT '',
+          UNIQUE (guild_id, sentence, image)
+        );
+        INSERT INTO reply (guild_id, sentence)
+          SELECT guild_id, sentence FROM warning_sentence ORDER BY rowid;
+        CREATE TABLE binding (
+          guild_id TEXT NOT NULL,
+          word TEXT NOT NULL,
+          reply_id INTEGER NOT NULL REFERENCES reply(id) ON DELETE CASCADE,
+          PRIMARY KEY (guild_id, word, reply_id),
+          FOREIGN KEY (guild_id, word)
+            REFERENCES banned_word(guild_id, word) ON DELETE CASCADE
+        );
+        INSERT INTO binding (guild_id, word, reply_id)
+          SELECT b.guild_id, b.word, r.id FROM reply_binding b
+          JOIN reply r ON r.guild_id = b.guild_id AND r.sentence = b.sentence;
+        DROP TABLE reply_binding;
+        DROP TABLE warning_sentence;
+        ALTER TABLE binding RENAME TO reply_binding;
+        PRAGMA user_version = 4;
         COMMIT;
       `);
     }

@@ -1,5 +1,11 @@
 import { defineCommand } from "../../../utils/command/Command";
+import type { TrackedWord } from "../../../utils/web/types";
 import { noGuildData, rankingReply, wordList } from "../_group";
+
+function showWord({ word, anywhere, disguised }: TrackedWord) {
+  const options = [anywhere && "anywhere", disguised && "disguised"].filter(Boolean);
+  return options.length > 0 ? `${word} (${options.join(", ")})` : word;
+}
 
 export default defineCommand({
   name: "list",
@@ -9,6 +15,7 @@ export default defineCommand({
     const list = wordList(context);
     if (!list) return noGuildData;
 
-    return rankingReply("Tracking word list", list.wordList());
+    const words = list.wordList().map((item) => ({ word: showWord(item), count: item.count }));
+    return rankingReply("Tracking word list", words);
   },
 });

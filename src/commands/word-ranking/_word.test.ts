@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { readOptions, tokenize } from "../../utils/command/Cli";
+import type { AnyCommand, OptionValues, Reply } from "../../utils/command/Command";
+import { Database } from "../../utils/database/Database";
+import { readBinding } from "./_group";
+import add from "./word/add";
+import edit from "./word/edit";
+import list from "./word/list";
+
+describe("word commands", () => {
+  let folder: string;
+
+  const context = (options: OptionValues = {}) => ({ source: "cli", guildId: "g1", options }) as never;
+  const run = (command: AnyCommand, line: string) => {
+    const options = readOptions(command.options, tokenize(line));
+    return typeof options === "string" ? options : command.run(context(options));
+  };
+
+  before(() => {
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), "words-"));
+    Database.use(folder);
+    Database.add("g1");
+  });
+  after(() => {
+    // Windows cannot delete the file while it is open
+    Database["sqlite"]?.db.close();
+    Database.use(path.join(".", "database"));
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("adds, edits and lists the words with their options", async () => {
+    assert.equal(await run(add, "vãi true"), "Added the word vãi to the tracking list.");
+    assert.equal(await run(add, '"đồ ngu"'), "Added the word đồ ngu to the tracking list.");
+    assert.equal(await run(edit, "vãi"), "Give a new word, anywhere or disguised.");
+    assert.equal(await run(edit, "vãi vãi false true"), "Changed the word vãi.");
+    assert.equal(await run(edit, "vãi vcl"), "Changed the word vãi to vcl.");
+    assert.equal(await run(edit, "gone new"), "The word is not tracked, or the new one already is.");
+
+    // Discord can leave out the new word
+    assert.equal(await edit.run(context({ word: "vcl", anywhere: true })), "Changed the word vcl.");
+    const { fields } = (await list.run(context())) as Reply;
+    assert.deepEqual(fields?.map(({ value }) => value).sort(), ["vcl (anywhere, disguised)", "đồ ngu"]);
+  });
+
+  it("refuses a phrase without quotes", () => {
+    assert.equal(run(add, "đồ khùng"), "The option <anywhere> must be true or false");
+    assert.equal(Database.get("g1")!.words.find("đồ"), undefined);
+  });
+
+  it("binds the words as they are saved, however they are typed", () => {
+    const typed = `VCL, ${"đồ ngu".normalize("NFD")}`;
+    assert.deepEqual(readBinding(context(), typed), { words: ["vcl", "đồ ngu"] });
+    assert.equal(readBinding(context(), "vcl, gone"), "Not in the tracking list: gone");
+  });
+});

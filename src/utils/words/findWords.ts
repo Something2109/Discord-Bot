@@ -19,7 +19,7 @@ function escapeRegex(text: string): string {
  * could match that symbol too, and a short message would freeze the bot.
  */
 function disguisedPattern(key: string, anywhere: boolean): string {
-  const runs = [...key.matchAll(/(.)\1*/gisu)].map(([run, char]) => ({
+  const runs = [...key.matchAll(/(.)\1*/gsu)].map(([run, char]) => ({
     char,
     length: [...run].length,
     isLetter: /[\p{L}\p{N}]/u.test(char),
@@ -57,7 +57,7 @@ function findWords(tracked: Omit<TrackedWord, "count">[], text: string): string[
 
   // The regex takes the first word that matches, the longer one must win
   const words = [...tracked].sort((a, b) => wordKey(b.word).length - wordKey(a.word).length);
-  const regex = new RegExp(words.map(wordPattern).join("|"), "giu");
+  const regex = new RegExp(words.map(wordPattern).join("|"), "gu");
   // A match may not look like its word, its group tells which one it is
   return [...wordKey(text).matchAll(regex)].map(
     ([, ...groups]) => words[groups.findIndex((group) => group !== undefined)].word

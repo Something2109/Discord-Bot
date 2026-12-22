@@ -20,8 +20,9 @@ class WordList {
     return words.find((saved) => saved === word) ?? words.find((saved) => wordKey(saved) === wordKey(word));
   }
 
+  /** @returns The word, or undefined if it is blank or already tracked. */
   add(word: string, { anywhere = false, disguised = false }: Partial<WordOptions> = {}) {
-    if (this.find(word) !== undefined) return undefined;
+    if (!word.trim() || this.find(word) !== undefined) return undefined;
     this.store.db
       .prepare("INSERT INTO banned_word (guild_id, word, anywhere, disguised) VALUES (?, ?, ?, ?)")
       .run(this.guildId, wordKey(word), Number(anywhere), Number(disguised));
@@ -59,12 +60,12 @@ class WordList {
   /**
    * Change a word or how it is matched, keeping its counts, its replies
    * and the options not given.
-   * @returns False if the word is not tracked or the new one already is.
+   * @returns False if the word is not tracked, or the new one is blank or already is.
    */
   edit(word: string, changes: Partial<WordOptions & { word: string }>): boolean {
     const from = this.find(word);
     const current = this.wordList().find((item) => item.word === from);
-    if (!current || changes.word === "") return false;
+    if (!current || changes.word?.trim() === "") return false;
 
     const { word: next, anywhere = current.anywhere, disguised = current.disguised } = changes;
     if (next === undefined || wordKey(next) === wordKey(current.word)) {
@@ -93,20 +94,25 @@ class WordList {
     return true;
   }
 
-  count(word: string, userId: string) {
-    this.store.db
-      .prepare(
-        `INSERT INTO word_count (guild_id, word, user_id, count)
-         SELECT guild_id, word, ?, 1 FROM banned_word
-         WHERE guild_id = ? AND word = ?
-         ON CONFLICT (guild_id, word, user_id) DO UPDATE SET count = count + 1`
-      )
-      .run(userId, this.guildId, word);
+  /**
+   * Count the words a user said in a message, as given by said.
+   */
+  count(said: string[], userId: string) {
+    const add = this.store.db.prepare(
+      `INSERT INTO word_count (guild_id, word, user_id, count)
+       SELECT guild_id, word, ?, ? FROM banned_word
+       WHERE guild_id = ? AND word = ?
+       ON CONFLICT (guild_id, word, user_id) DO UPDATE SET count = count + excluded.count`
+    );
+    // One write for each word: a message can repeat a short one thousands of times
+    for (const word of new Set(said)) {
+      add.run(userId, said.filter((item) => item === word).length, this.guildId, word);
+    }
   }
 
   ranking(word?: string, userId?: string): Ranking[] {
     if (userId) return this.wordRanking(userId);
-    return this.userRanking(word);
+    return this.userRanking(word && (this.find(word) ?? word));
   }
 
   /**

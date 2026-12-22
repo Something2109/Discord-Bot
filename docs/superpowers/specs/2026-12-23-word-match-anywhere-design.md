@@ -41,6 +41,9 @@ không qua dòng mới. Chữ lặp trong từ vẫn phải đủ số lần: c�
 nhưng cấm `god` sẽ bắt `good`. Đoạn khớp không còn giống hệt từ cấm,
 nên phải biết từ nào đã khớp để đếm, thay vì lấy đoạn chữ khớp được.
 
+Chữ đứng cạnh ký hiệu hoặc dấu cách của chính từ cấm chỉ được kéo dài, không được tách khỏi chữ lặp của nó:
+nếu cho tách, vài từ như `a-a-a-b` làm một tin nhắn ngắn treo cả bot.
+
 **Bật cả hai:** `an` sẽ bắt `la nam`, chỉ nên dùng cho từ dài. Mô tả tùy chọn ghi rõ điều này.
 
 **Unicode:** tin nhắn và từ cấm đều được chuẩn hóa NFC trước khi so.

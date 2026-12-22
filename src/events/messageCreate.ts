@@ -12,9 +12,7 @@ module.exports = {
     const said = guildData.words.said(message.content);
     if (said.length === 0) return;
 
-    for (const word of said) {
-      guildData.words.count(word, message.author.id);
-    }
+    guildData.words.count(said, message.author.id);
 
     const reply = guildData.sentences.get(said);
     // A deleted image leaves only the sentence

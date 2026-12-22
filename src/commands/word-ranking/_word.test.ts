@@ -5,7 +5,8 @@ import path from "node:path";
 import { readOptions, tokenize } from "../../utils/command/Cli";
 import type { AnyCommand, OptionValues, Reply } from "../../utils/command/Command";
 import { Database } from "../../utils/database/Database";
-import { readBinding } from "./_group";
+import { readBinding, suggestWords } from "./_group";
+import boundList from "./bound/list";
 import add from "./word/add";
 import edit from "./word/edit";
 import list from "./word/list";
@@ -48,6 +49,20 @@ describe("word commands", () => {
   it("refuses a phrase without quotes", () => {
     assert.equal(run(add, "đồ khùng"), "The option <anywhere> must be true or false");
     assert.equal(Database.get("g1")!.words.find("đồ"), undefined);
+  });
+
+  it("refuses a blank word, saying why", () => {
+    assert.equal(run(add, '" " true'), "The word cannot be blank.");
+    assert.equal(run(edit, 'vcl " "'), "The word cannot be blank.");
+  });
+
+  it("finds a word typed in another Unicode form", async () => {
+    const typed = "đồ ngu".normalize("NFD");
+    assert.deepEqual(suggestWords({ source: "cli", guildId: "g1", typed, given: {} }), [
+      { name: "đồ ngu", value: "đồ ngu" },
+    ]);
+    const shown = JSON.stringify(await boundList.run(context({ word: typed })));
+    assert.ok(shown.includes("đồ ngu"), shown);
   });
 
   it("binds the words as they are saved, however they are typed", () => {

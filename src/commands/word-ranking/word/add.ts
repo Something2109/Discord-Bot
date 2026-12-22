@@ -1,6 +1,6 @@
 import { defineCommand } from "../../../utils/command/Command";
 import type { WordOptions } from "../../../utils/web/types";
-import { matchOptions, noGuildData, wordList } from "../_group";
+import { blankWord, matchOptions, noGuildData, wordList } from "../_group";
 
 export default defineCommand<{ word: string } & Partial<WordOptions>>({
   name: "add",
@@ -13,6 +13,7 @@ export default defineCommand<{ word: string } & Partial<WordOptions>>({
     if (!list) return noGuildData;
 
     const { word, ...options } = context.options;
+    if (!word.trim()) return blankWord;
     return list.add(word, options)
       ? `Added the word ${word} to the tracking list.`
       : "That word is already tracked.";

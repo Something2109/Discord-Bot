@@ -57,4 +57,34 @@ describe("findWords", () => {
       said(text, ["aaaaaaab", both], ["ababababc", both], ["-.".repeat(20) + "x", both]);
     assert.ok(Date.now() - start < 200);
   });
+
+  // Short messages, for a pattern that explodes to fail and not to hang
+  for (const [word, part, times] of [
+    ["a-a-a-b", "a-", 300],
+    ["a a a b", "a ", 150],
+    ["h h h hi", "h ", 120],
+    ["sſsſsx", "s", 120],
+  ] as const) {
+    it(`stays fast with the disguised word ${word}`, () => {
+      const start = Date.now();
+      said(part.repeat(times), [word, disguised]);
+      said(part.repeat(times), [word, { ...anywhere, ...disguised }]);
+      assert.ok(Date.now() - start < 100);
+    });
+  }
+
+  it("stays fast on a long run of a letter outside ASCII", () => {
+    const start = Date.now();
+    said("ſ".repeat(4000), ["saſſaaſaſ", { ...anywhere, ...disguised }]);
+    assert.ok(Date.now() - start < 200);
+  });
+
+  it("finds a split word after the end of another", () => {
+    assert.deepEqual(said("la a n", ["an", disguised]), ["an"]);
+    assert.deepEqual(said("laa a n", ["an", { ...anywhere, ...disguised }]), ["an"]);
+  });
+
+  it("finds a letter that changes length in lower case", () => {
+    assert.deepEqual(said("İSTANBUL", ["i\u0307stanbul"]), ["i\u0307stanbul"]);
+  });
 });

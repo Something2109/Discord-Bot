@@ -10,6 +10,7 @@ import {
 import { Database } from "../../utils/database/Database";
 import { images } from "../../utils/images/ImageStore";
 import { Ranking } from "../../utils/database/Lists";
+import { wordKey } from "../../utils/words/findWords";
 import { splitList, suggestReplyNumber, suggestReplyNumbers } from "../../utils/replies/search";
 
 export { showReply, splitList } from "../../utils/replies/search";
@@ -34,6 +35,7 @@ export function sentenceList(context: GuildContext) {
 }
 
 export const noGuildData = "This server is not in the database";
+export const blankWord = "The word cannot be blank.";
 
 /** How a word is matched, the same when adding and changing it. */
 export const matchOptions: OptionSpec[] = [
@@ -53,7 +55,7 @@ export const matchOptions: OptionSpec[] = [
 export function suggestWords({ typed, guildId }: AutocompleteQuery): Choice[] {
   return (Database.get(guildId)?.words.wordList() ?? [])
     .map(({ word }) => word!)
-    .filter((word) => word.includes(typed.toLowerCase()))
+    .filter((word) => wordKey(word).includes(wordKey(typed)))
     .map((word) => ({ name: word, value: word }));
 }
 

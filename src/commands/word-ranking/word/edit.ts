@@ -1,7 +1,7 @@
 import { defineCommand } from "../../../utils/command/Command";
 import type { WordOptions } from "../../../utils/web/types";
 import { wordKey } from "../../../utils/words/findWords";
-import { matchOptions, noGuildData, suggestWords, wordList } from "../_group";
+import { blankWord, matchOptions, noGuildData, suggestWords, wordList } from "../_group";
 
 export default defineCommand<{ word: string; new?: string } & Partial<WordOptions>>({
   name: "edit",
@@ -21,6 +21,7 @@ export default defineCommand<{ word: string; new?: string } & Partial<WordOption
     if (next === undefined && anywhere === undefined && disguised === undefined) {
       return "Give a new word, anywhere or disguised.";
     }
+    if (next?.trim() === "") return blankWord;
     if (!list.edit(word, { word: next, anywhere, disguised })) {
       return "The word is not tracked, or the new one already is.";
     }

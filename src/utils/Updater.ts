@@ -9,7 +9,7 @@ import { Button } from "./command/Command";
 import { buildRows } from "./command/Components";
 
 const MaxFieldNumber = 25;
-interface MessageAPI {
+type MessageAPI = {
   title?: string;
   description: string;
   url?: string;
@@ -18,7 +18,7 @@ interface MessageAPI {
   components?: BaseMessageOptions["components"];
   /** Buttons running commands, turned into rows. */
   buttons?: Button[];
-}
+};
 
 /**
  * The Updater class.

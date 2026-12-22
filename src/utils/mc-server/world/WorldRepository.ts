@@ -1,13 +1,13 @@
 /**
  * The information the bot keeps about a world folder.
  */
-interface WorldRecord {
+type WorldRecord = {
   folder: string;
   name: string;
   description: string;
   /** The guilds allowed to start the world. */
   guilds: string[];
-}
+};
 
 /**
  * Where the world information is saved. The WorldService only talks to

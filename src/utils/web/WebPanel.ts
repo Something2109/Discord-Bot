@@ -4,7 +4,7 @@ import express, { NextFunction, Request, Response } from "express";
 import { Result } from "../command/Command";
 import { ImageStore } from "../images/ImageStore";
 
-interface PanelOptions {
+type PanelOptions = {
   token: string;
   /** The state shown on the page, for the chosen guild if any. */
   state: (guildId?: string) => Promise<unknown>;
@@ -16,7 +16,7 @@ interface PanelOptions {
   knowsGuild: (guildId: string) => boolean;
   /** Told each command run, with the address of who ran it. */
   audit?: (message: string) => void;
-}
+};
 
 /** Wrong tokens allowed from one address before it waits. */
 const MAX_FAILURES = 5;

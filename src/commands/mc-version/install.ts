@@ -1,5 +1,5 @@
 import { defineCommand } from "../../utils/command/Command";
-import { checkGuild } from "../mc-server/_group";
+import { checkGuild } from "../../utils/mc-server/checkGuild";
 import { installVersion, suggestVersions } from "./_group";
 
 export default defineCommand<{ version: string }>({

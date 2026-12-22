@@ -1,19 +1,5 @@
 import { ChannelType, Client, Events, Guild } from "discord.js";
-
-interface VoiceChannelInfo {
-  id: string;
-  name: string;
-  members: string[];
-}
-
-interface GuildInfo {
-  id: string;
-  name: string;
-  icon?: string;
-  memberCount: number;
-  /** The voice channels with someone in them. */
-  voice: VoiceChannelInfo[];
-}
+import type { GuildInfo } from "../web/types";
 
 /** Without an event, the snapshot is still rebuilt after this time. */
 const MAX_AGE = 60_000;

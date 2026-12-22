@@ -2,17 +2,17 @@
  * A rule of a guild for a command code: "music.skip", "music.*" or "*".
  * A field left undefined is taken from the wider code.
  */
-interface CommandRule {
+type CommandRule = {
   code: string;
   enabled?: boolean;
   /** Only these roles can run it, anyone if empty. */
   roles?: string[];
-}
+};
 
 /** A change of a rule: null takes the field back from the wider code. */
 type RuleChange = { enabled?: boolean | null; roles?: string[] | null };
 
-interface RuleStore {
+type RuleStore = {
   list(guildId: string): CommandRule[];
   change(guildId: string, code: string, change: RuleChange): void;
   delete(guildId: string, code: string): void;
@@ -23,7 +23,7 @@ interface RuleStore {
    * @returns The rules removed.
    */
   removeExcept(codes: string[]): { guildId: string; code: string }[];
-}
+};
 
 /** The group managing the rules, never turned off so nobody is locked out. */
 const PROTECTED = "permission";

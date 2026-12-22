@@ -1,10 +1,7 @@
-import { createContext, useContext, useState } from "react";
-import type { PanelResult } from "../../src/utils/web/types";
+import type { PanelResult, PanelState } from "../../src/utils/web/types";
 
 /** A call of the panel API with the token in a header, never in the address. */
 export type Request = (path: string, init?: RequestInit) => Promise<Response>;
-
-export class Refused extends Error {}
 
 export function createRequest(token: string, onRefused: (message: string) => void): Request {
   return async (path, init = {}) => {
@@ -15,36 +12,40 @@ export function createRequest(token: string, onRefused: (message: string) => voi
     if (response.ok) return response;
 
     const data = await response.json().catch(() => ({}));
-    const message = data.error || response.statusText;
+    const message = data.error || response.statusText || `Request failed (${response.status})`;
     if (response.status === 401 || response.status === 429) onRefused(message);
-    throw new Refused(message);
+    throw new Error(message);
   };
 }
 
-export interface Panel {
-  request: Request;
-  /** Run a command of the bot for the chosen server, then load the state again. */
-  run: (line: string, args?: string[]) => Promise<PanelResult>;
+export async function fetchState(request: Request, guild: string): Promise<PanelState> {
+  const query = guild ? "?guild=" + encodeURIComponent(guild) : "";
+  return (await request("state" + query)).json();
 }
 
-export const PanelContext = createContext<Panel>(null!);
-export const usePanel = () => useContext(PanelContext);
+export async function sendCommand(
+  request: Request,
+  line: string,
+  args: string[],
+  guild: string
+): Promise<PanelResult> {
+  const response = await request("command", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ line, args, guild: guild || undefined }),
+  });
+  return (await response.json()).result;
+}
 
-/** Run commands and keep the reply of the last one, errors included. */
-export function useCommand() {
-  const { run } = usePanel();
-  const [result, setResult] = useState<PanelResult>();
-  const [busy, setBusy] = useState(false);
+export async function uploadImage(request: Request, file: File): Promise<string> {
+  const response = await request("images?name=" + encodeURIComponent(file.name), {
+    method: "POST",
+    headers: { "content-type": "application/octet-stream" },
+    body: file,
+  });
+  return (await response.json()).result;
+}
 
-  const send = async (line: string, ...args: string[]) => {
-    setBusy(true);
-    try {
-      setResult(await run(line, args));
-    } catch (error) {
-      setResult(`${line}: ${(error as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { result, setResult, busy, send };
+export async function fetchImage(request: Request, name: string): Promise<Blob> {
+  return (await request("images/" + encodeURIComponent(name))).blob();
 }

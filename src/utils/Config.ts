@@ -1,16 +1,16 @@
 /**
  * Where the changed settings are saved, so they outlive a restart.
  */
-interface SettingStore {
+type SettingStore = {
   get(name: string): string | undefined;
   set(name: string, value: string): void;
   delete(name: string): void;
-}
+};
 
 type Value = string | number | boolean | undefined;
 type Source = "default" | "env" | "set";
 
-interface Setting {
+type Setting = {
   name: string;
   env: string;
   description: string;
@@ -23,7 +23,7 @@ interface Setting {
   secret?: boolean;
   /** @returns The value, or an Error saying what is wrong. */
   parse: (text: string) => Value | Error;
-}
+};
 
 const text = (value: string) => value;
 

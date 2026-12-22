@@ -1,17 +1,14 @@
-import { Message, SendableChannels } from "discord.js";
+import { Message } from "discord.js";
 import {
   Context,
   Reply,
-  Result,
   defineGroup,
 } from "../../utils/command/Command";
 import { render } from "../../utils/command/Discord";
 import { Logger } from "../../utils/Logger";
 import { buildServerPanel } from "./_panel";
-import { ServerStatus } from "../../utils/mc-server/Server";
 import {
   server,
-  serverUpdater,
   worlds,
 } from "../../utils/mc-server/instance";
 
@@ -23,25 +20,6 @@ export default defineGroup({
 });
 
 export { server, worlds };
-
-/**
- * On Discord, refuse the command if the server runs a world of another guild,
- * else send the server updates to the channel of the command.
- */
-export async function checkGuild(context: Context): Promise<Result | void> {
-  const interaction = context.interaction;
-  if (!interaction) return;
-
-  const status = await server.status();
-  if (
-    status !== ServerStatus.Offline &&
-    !worlds.canUse(context.guildId, server.world)
-  ) {
-    return "Server is running in another guild.";
-  }
-
-  serverUpdater.channel = interaction.channel as SendableChannels;
-}
 
 /** Where a panel is shown: the guild decides the worlds offered. */
 type PanelScope = Pick<Context, "source" | "guildId">;

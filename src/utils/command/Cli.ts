@@ -219,7 +219,7 @@ function render(result: Result): string {
  */
 async function runLine(
   line: string,
-  surface: "cli" | "web",
+  surface: Exclude<Surface, "discord">,
   guildId?: string,
   extra: string[] = []
 ): Promise<Result> {

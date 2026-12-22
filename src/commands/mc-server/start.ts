@@ -1,7 +1,8 @@
 import { Context, defineCommand } from "../../utils/command/Command";
 import { ServerStatus } from "../../utils/mc-server/Server";
 import { World } from "../../utils/mc-server/world/WorldService";
-import { checkGuild, server, serverPanel, worlds } from "./_group";
+import { checkGuild } from "../../utils/mc-server/checkGuild";
+import { server, serverPanel, worlds } from "./_group";
 
 type Options = { world?: string };
 

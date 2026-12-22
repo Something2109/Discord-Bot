@@ -1,5 +1,6 @@
 import { defineCommand } from "../../utils/command/Command";
-import { checkGuild, serverPanel } from "./_group";
+import { checkGuild } from "../../utils/mc-server/checkGuild";
+import { serverPanel } from "./_group";
 
 export default defineCommand({
   name: "status",

@@ -8,14 +8,14 @@ const statusText: Record<ServerStatus, string> = {
   [ServerStatus.Stopping]: "🟠 Stopping",
 };
 
-interface ServerState {
+type ServerState = {
   status: ServerStatus;
   world?: string;
   address?: string;
   players: PlayerInfo[];
   /** The worlds the guild can start. */
   worlds: Choice[];
-}
+};
 
 /**
  * The panel of the server: its status, world, address and players,

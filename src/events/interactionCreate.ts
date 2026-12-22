@@ -7,6 +7,10 @@ import {
   runDiscordCommand,
 } from "../utils/command/Discord";
 
+/** Log that the user could not be told of an error. */
+const unsent = (interaction: BaseInteraction) => (error: unknown) =>
+  (interaction.client as CustomClient).logger.error(error, "Cannot answer the interaction");
+
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction: BaseInteraction) {
@@ -17,7 +21,7 @@ module.exports = {
           error,
           `Cannot suggest values for ${interaction.commandName}`
         );
-        await interaction.respond([]).catch(() => {});
+        await interaction.respond([]).catch(unsent(interaction));
       });
       return;
     }
@@ -39,9 +43,9 @@ module.exports = {
           flags: MessageFlags.Ephemeral,
         } as const;
         if (interaction.deferred || interaction.replied) {
-          await interaction.followUp(reply).catch(() => {});
+          await interaction.followUp(reply).catch(unsent(interaction));
         } else {
-          await interaction.reply(reply).catch(() => {});
+          await interaction.reply(reply).catch(unsent(interaction));
         }
       }
       return;
@@ -71,9 +75,9 @@ module.exports = {
 
       const reply = `Error executing ${name}`;
       if (interaction.deferred || interaction.replied) {
-        await interaction.editReply(reply).catch(() => {});
+        await interaction.editReply(reply).catch(unsent(interaction));
       } else {
-        await interaction.reply(reply).catch(() => {});
+        await interaction.reply(reply).catch(unsent(interaction));
       }
     }
   },

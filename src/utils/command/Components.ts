@@ -17,10 +17,10 @@ const MAX_ID_LENGTH = 100;
 const MAX_ROWS = 5;
 const BUTTONS_PER_ROW = 5;
 
-interface ComponentAction {
+type ComponentAction = {
   command: string;
   newMessage: boolean;
-}
+};
 
 function encodeId(index: number, command: string, newMessage = false) {
   const id = `${PREFIX}|${newMessage ? "n" : "u"}|${index}|${command}`;

@@ -9,13 +9,13 @@ import { WorldRecord, WorldRepository } from "./WorldRepository";
  */
 type WorldStatus = "ready" | "new" | "missing";
 
-interface World extends WorldRecord {
+type World = WorldRecord & {
   status: WorldStatus;
   /** When the world was last saved by the server. */
   modified?: Date;
   /** True if the server runs this world now. */
   running: boolean;
-}
+};
 
 type Choice = { name: string; value: string };
 

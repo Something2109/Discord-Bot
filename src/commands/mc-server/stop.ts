@@ -1,6 +1,7 @@
 import { defineCommand } from "../../utils/command/Command";
 import { ServerStatus } from "../../utils/mc-server/Server";
-import { checkGuild, server, serverPanel } from "./_group";
+import { checkGuild } from "../../utils/mc-server/checkGuild";
+import { server, serverPanel } from "./_group";
 
 const messages = {
   [ServerStatus.Online]: "Failed to stop server",

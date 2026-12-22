@@ -1,5 +1,6 @@
 import { defineCommand } from "../../utils/command/Command";
-import { checkGuild, server } from "./_group";
+import { checkGuild } from "../../utils/mc-server/checkGuild";
+import { server } from "./_group";
 import { allowedOnDiscord, DISCORD_HELP } from "./_console";
 
 export default defineCommand<{ command: string }>({

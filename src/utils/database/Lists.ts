@@ -1,10 +1,5 @@
+import type { Ranking, ReplyInfo } from "../web/types";
 import { SqliteStore } from "./Store";
-
-type Ranking = {
-  id?: string;
-  word?: string;
-  count: number;
-};
 
 /**
  * Build the regex to extract the banned words from a text.
@@ -151,11 +146,7 @@ class WordList {
 }
 
 /** What the bot answers with: a sentence, an image or both. */
-interface ReplyContent {
-  sentence: string;
-  /** The name of the image, "" without one. */
-  image: string;
-}
+type ReplyContent = Pick<ReplyInfo, "sentence" | "image">;
 
 /**
  * The replies the bot answers with when a banned word is said.
@@ -172,7 +163,7 @@ class SentenceList {
   }
 
   /** Every reply, in the order they were added, with its bound words. */
-  all(): (ReplyContent & { id: number; words: string[] })[] {
+  all(): ReplyInfo[] {
     const bindings = this.store.db
       .prepare("SELECT word, reply_id FROM reply_binding WHERE guild_id = ? ORDER BY word")
       .all(this.guildId);

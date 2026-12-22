@@ -10,11 +10,11 @@ import { Updater } from "../Updater";
 import { Youtube } from "./Youtube";
 import { Logger } from "../Logger";
 
-interface AudioInfo {
+type AudioInfo = {
   url: string;
   length?: number;
   title: string;
-}
+};
 
 /**
  * The audio player of a guild, playing the songs of its queue.

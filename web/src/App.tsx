@@ -1,8 +1,12 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import type { PanelState } from "../../src/utils/web/types";
-import { Panel, PanelContext, createRequest } from "./api";
-import { CommandBox, Discord, Minecraft, Music } from "./Sections";
+import { createRequest, fetchImage, fetchState, sendCommand, uploadImage } from "./api";
+import { CommandBox } from "./CommandBox";
+import { Discord } from "./Discord";
 import { Images } from "./Images";
+import { Minecraft } from "./Minecraft";
+import { Music } from "./Music";
+import { Panel, PanelContext } from "./panelContext";
 import { Words } from "./Words";
 
 const stored = (key: string) => localStorage.getItem(key) ?? "";
@@ -12,6 +16,7 @@ export function App() {
   const [guild, setGuild] = useState(() => stored("panel-guild"));
   const [state, setState] = useState<PanelState>();
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   const request = useMemo(
     () =>
@@ -24,35 +29,43 @@ export function App() {
   );
 
   const refresh = useCallback(async () => {
-    const query = guild ? "?guild=" + encodeURIComponent(guild) : "";
-    const next: PanelState = await (await request("state" + query)).json();
-    setState(next);
-    if (guild && !next.guilds.some((item) => item.id === guild)) setGuild("");
+    try {
+      const next = await fetchState(request, guild);
+      setState(next);
+      setLoadError("");
+      if (guild && !next.guilds.some((item) => item.id === guild)) setGuild("");
+    } catch (failure) {
+      // The last state stays shown, with why it is not updated
+      setLoadError((failure as Error).message);
+    }
   }, [request, guild]);
 
   useEffect(() => {
     if (!token) return;
-    const load = () => !document.hidden && refresh().catch(() => {});
+    const load = () => !document.hidden && refresh();
     load();
     const timer = setInterval(load, 5000);
     return () => clearInterval(timer);
   }, [token, refresh]);
 
+  // Kept apart so the images are not fetched again when the server changes
+  const image = useCallback((name: string) => fetchImage(request, name), [request]);
+
   const panel: Panel = useMemo(
     () => ({
-      request,
+      image,
       async run(line, args) {
-        const response = await request("command", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ line, args, guild: guild || undefined }),
-        });
-        const { result } = await response.json();
-        await refresh().catch(() => {});
+        const result = await sendCommand(request, line, args, guild);
+        await refresh();
+        return result;
+      },
+      async upload(file) {
+        const result = await uploadImage(request, file);
+        await refresh();
         return result;
       },
     }),
-    [request, guild, refresh]
+    [image, request, guild, refresh]
   );
 
   const open = (event: FormEvent<HTMLFormElement>) => {
@@ -73,7 +86,7 @@ export function App() {
         <h1>
           Bot panel <span className="muted">{state?.bot && "· " + state.bot}</span>
         </h1>
-        <select value={guild} onChange={(e) => choose(e.target.value)} title="The Discord server the commands act on">
+        <select aria-label="Discord server" value={guild} onChange={(e) => choose(e.target.value)} title="The Discord server the commands act on">
           <option value="">No server</option>
           {state?.guilds.map((item) => (
             <option key={item.id} value={item.id}>
@@ -86,11 +99,18 @@ export function App() {
       {!token && (
         <section>
           <form className="row" onSubmit={open}>
-            <input name="token" type="password" placeholder="Token (WEB_TOKEN)" required autoComplete="current-password" />
+            <input name="token" type="password" aria-label="Token" placeholder="Token (WEB_TOKEN)" required autoComplete="current-password" />
             <button>Open</button>
           </form>
           <p className="muted">{error}</p>
         </section>
+      )}
+
+      {token && !state && !loadError && <p className="muted">Loading</p>}
+      {token && loadError && (
+        <p className="error" role="alert">
+          Cannot load from the bot: {loadError}
+        </p>
       )}
 
       {token && state && (

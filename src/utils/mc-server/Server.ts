@@ -18,10 +18,10 @@ enum ServerStatus {
   Stopping,
 }
 
-interface PlayerInfo {
+type PlayerInfo = {
   name: string;
   time: Date;
-}
+};
 
 type Spawner = (
   command: string,

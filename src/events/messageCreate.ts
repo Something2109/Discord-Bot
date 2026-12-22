@@ -1,5 +1,6 @@
 import { Events, Message } from "discord.js";
 import { images } from "../utils/images/ImageStore";
+import { CustomClient } from "../utils/Client";
 import { Database } from "../utils/database/Database";
 
 module.exports = {
@@ -30,6 +31,9 @@ module.exports = {
     // Without the permission to attach files, the text is still sent
     await message
       .reply({ ...answer, files: file ? [file] : [] })
-      .catch(() => message.reply(answer));
+      .catch((error) => {
+        (message.client as CustomClient).logger.error(error, "Cannot send the image");
+        return message.reply(answer);
+      });
   },
 };

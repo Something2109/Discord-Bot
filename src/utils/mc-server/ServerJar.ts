@@ -16,30 +16,30 @@ type Fetch = typeof fetch;
 /**
  * A version of the Mojang version list.
  */
-interface VersionEntry {
+type VersionEntry = {
   id: string;
   /** release, snapshot, old_beta or old_alpha. */
   type: string;
   url: string;
   releaseTime: string;
-}
+};
 
 /**
  * A version downloaded in the store.
  */
-interface InstalledJar {
+type InstalledJar = {
   version: string;
   sha1: string;
   /** The major Java version the server needs, like 21. */
   java?: number;
   releaseTime?: string;
   downloaded?: string;
-}
+};
 
-interface Manifest {
+type Manifest = {
   latest: { release: string; snapshot: string };
   versions: VersionEntry[];
-}
+};
 
 /**
  * How a version was installed: it was already the current one,
@@ -127,7 +127,11 @@ class ServerJar {
     try {
       const version = fs.readFileSync(this.currentFile, "utf8").trim();
       return this.cachedInfo(version);
-    } catch {
+    } catch (error) {
+      // No file means no version was chosen yet
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        logger.warn(`Cannot read the chosen version: ${(error as Error).message}`);
+      }
       return undefined;
     }
   }
@@ -281,8 +285,8 @@ class ServerJar {
       }
       fs.rmSync(oldInfo);
       if (!this.installed) this.select(info.version);
-    } catch {
-      // Left as a jar of the owner
+    } catch (error) {
+      logger.warn(`Left ${this.legacyJar} as a jar of the owner: ${(error as Error).message}`);
     }
   }
 
@@ -299,7 +303,8 @@ class ServerJar {
     try {
       const info: InstalledJar = JSON.parse(fs.readFileSync(this.infoOf(id), "utf8"));
       return info.version === id && info.sha1 ? info : undefined;
-    } catch {
+    } catch (error) {
+      logger.warn(`Ignoring the version ${id}: ${(error as Error).message}`);
       return undefined;
     }
   }

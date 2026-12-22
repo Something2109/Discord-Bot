@@ -18,6 +18,7 @@ describe("WebPanel", () => {
   before(async () => {
     const app = createWebPanel({
       token: TOKEN,
+      log: (after) => ({ lines: [{ id: after + 1, text: "line" }], last: after + 1 }),
       images: new ImageStore(folder),
       run: async (line, guildId) => {
         ran.push([line, guildId]);
@@ -49,6 +50,12 @@ describe("WebPanel", () => {
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
     });
+
+  it("gives the server log only with the token", async () => {
+    const response = await request("/api/log?after=4", { token: TOKEN });
+    assert.deepEqual(await response.json(), { lines: [{ id: 5, text: "line" }], last: 5 });
+    assert.equal((await request("/api/log", { token: "" })).status, 401);
+  });
 
   it("uploads and shows an image only with the token", async () => {
     const upload = (name: string, token: string) =>

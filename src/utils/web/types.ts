@@ -136,6 +136,15 @@ export type ServerInfo = {
   settings: SettingInfo[];
 };
 
+export type LogLine = { id: number; text: string };
+
+/** The server log lines after the one asked for. */
+export type LogChunk = {
+  lines: LogLine[];
+  /** The id of the newest line, 0 without any. */
+  last: number;
+};
+
 export type PanelState = {
   bot?: string;
   guilds: GuildInfo[];

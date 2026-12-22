@@ -1,4 +1,4 @@
-import type { PanelResult, PanelState } from "../../src/utils/web/types";
+import type { LogChunk, PanelResult, PanelState } from "../../src/utils/web/types";
 
 /** A call of the panel API with the token in a header, never in the address. */
 export type Request = (path: string, init?: RequestInit) => Promise<Response>;
@@ -48,4 +48,8 @@ export async function uploadImage(request: Request, file: File): Promise<string>
 
 export async function fetchImage(request: Request, name: string): Promise<Blob> {
   return (await request("images/" + encodeURIComponent(name))).blob();
+}
+
+export async function fetchLog(request: Request, after: number): Promise<LogChunk> {
+  return (await request("log?after=" + after)).json();
 }

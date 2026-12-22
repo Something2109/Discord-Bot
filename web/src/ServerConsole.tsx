@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { COMMANDS } from "./commands";
 import { Result } from "./Result";
+import { ServerLog } from "./ServerLog";
 import { useCommand } from "./useCommand";
 
 type ServerConsoleProps = { running: boolean };
@@ -19,6 +20,7 @@ export function ServerConsole({ running }: ServerConsoleProps) {
   return (
     <section>
       <h2>Server console</h2>
+      <ServerLog />
       {!running && <p className="muted">The server is stopped, start it to send commands.</p>}
       <form className="row" onSubmit={submit}>
         <input

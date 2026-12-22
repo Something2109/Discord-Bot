@@ -32,6 +32,7 @@ function startWebPanel(client: Client) {
     token,
     run: (line, guildId, args) => runLine(line, "web", guildId, args),
     images,
+    log: (after) => server.log.since(after),
     knowsGuild: (guildId) => discord.guildName(guildId) !== undefined,
     audit: (message) => logger.log(message),
     state: async (guildId): Promise<PanelState> => ({

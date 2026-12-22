@@ -100,7 +100,7 @@ Each version is downloaded once into `<MC_DIR>/versions/<version>/`, so switchin
 
 Before starting, the bot checks that the java program (`mc.java`) is recent enough for the installed version.
 
-`mc-server cmd <command>` runs a command in the server console, like `mc-server cmd whitelist add Steve`. The console and web panel can run any command. On Discord it needs Manage Server, works only while the server runs a world of that guild, and allows only `list`, `say`, `whitelist add/remove/list`, `time set/query` and `weather`, since the server console runs as op.
+`mc-server log [lines]` shows the last lines of the server (console and web panel), and the web panel follows the log live. `mc-server cmd <command>` runs a command in the server console, like `mc-server cmd whitelist add Steve`. The console and web panel can run any command. On Discord it needs Manage Server, works only while the server runs a world of that guild, and allows only `list`, `say`, `whitelist add/remove/list`, `time set/query` and `weather`, since the server console runs as op.
 
 ## Minecraft worlds
 

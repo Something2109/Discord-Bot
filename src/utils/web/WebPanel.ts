@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import express, { NextFunction, Request, Response } from "express";
 import { Result } from "../command/Command";
+import type { LogChunk } from "./types";
 import { ImageStore } from "../images/ImageStore";
 
 type PanelOptions = {
@@ -10,6 +11,8 @@ type PanelOptions = {
   state: (guildId?: string) => Promise<unknown>;
   /** Run a command line of the web surface. */
   run: (line: string, guildId?: string, args?: string[]) => Promise<Result>;
+  /** The server log lines after an id. */
+  log: (after: number) => LogChunk;
   /** The images to show and upload. */
   images: ImageStore;
   /** True if the bot is in this guild. */
@@ -49,7 +52,7 @@ function sameToken(given: string, token: string) {
  * A control panel for the local network, running the commands of the bot
  * as its owner, behind a token.
  */
-function createWebPanel({ token, state, run, images, knowsGuild, audit }: PanelOptions) {
+function createWebPanel({ token, state, run, log, images, knowsGuild, audit }: PanelOptions) {
   const app = express();
   app.disable("x-powered-by");
   const failures = new Map<string, { count: number; until: number }>();
@@ -108,6 +111,10 @@ function createWebPanel({ token, state, run, images, knowsGuild, audit }: PanelO
     } catch (error) {
       next(error);
     }
+  });
+
+  api.get("/log", (req, res) => {
+    res.json(log(Number(req.query.after) || 0));
   });
 
   api.post("/command", async (req, res, next) => {

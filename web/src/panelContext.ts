@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { PanelResult } from "../../src/utils/web/types";
+import type { LogChunk, PanelResult } from "../../src/utils/web/types";
 
 export type Panel = {
   /** Run a command of the bot for the chosen server, then load the state again. */
@@ -7,6 +7,7 @@ export type Panel = {
   /** Add an image to the bot, then load the state again. */
   upload: (file: File) => Promise<string>;
   image: (name: string) => Promise<Blob>;
+  log: (after: number) => Promise<LogChunk>;
 };
 
 export const PanelContext = createContext<Panel>(null!);

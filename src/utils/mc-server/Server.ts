@@ -5,6 +5,7 @@ import readline from "node:readline";
 import { Updater } from "../Updater";
 import { Logger } from "../Logger";
 import { javaVersion } from "./Java";
+import { LogBuffer } from "./LogBuffer";
 import { parseLine } from "./LogParser";
 import { ServerConfig } from "./ServerConfig";
 
@@ -35,6 +36,8 @@ type Spawner = (
 class Server {
   protected readonly Config: ServerConfig;
   protected logger = new Logger("MCS");
+  /** What the server printed, and the commands sent to it. */
+  readonly log = new LogBuffer();
 
   private state = ServerStatus.Offline;
   private process?: ChildProcess;
@@ -159,7 +162,10 @@ class Server {
    */
   command(text: string): boolean {
     if (this.state !== ServerStatus.Online) return false;
-    return this.write(text.replace(/^\//, ""));
+    const command = text.replace(/^\//, "");
+    const sent = this.write(command);
+    if (sent) this.log.add(`> ${command}`);
+    return sent;
   }
 
   /**
@@ -266,7 +272,11 @@ class Server {
     if (child.stderr) {
       readline
         .createInterface({ input: child.stderr })
-        .on("line", (line) => line.trim() && this.logger.warn(`Server: ${line}`));
+        .on("line", (line) => {
+          if (!line.trim()) return;
+          this.log.add(line);
+          this.logger.warn(`Server: ${line}`);
+        });
     }
     // Emitted when java cannot be started, e.g. it is not installed.
     child.on("error", (error) => this.onError(child, error));
@@ -275,6 +285,7 @@ class Server {
 
   private onLine(line: string) {
     if (!line.trim()) return;
+    this.log.add(line);
     this.logger.log(line);
 
     const event = parseLine(line);

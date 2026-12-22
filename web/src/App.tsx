@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import type { PanelState } from "../../src/utils/web/types";
-import { createRequest, fetchImage, fetchState, sendCommand, uploadImage } from "./api";
+import { createRequest, fetchImage, fetchLog, fetchState, sendCommand, uploadImage } from "./api";
 import { CommandBox } from "./CommandBox";
 import { Discord } from "./Discord";
 import { Images } from "./Images";
@@ -55,9 +55,12 @@ export function App() {
   // Kept apart so the images are not fetched again when the server changes
   const image = useCallback((name: string) => fetchImage(request, name), [request]);
 
+  const log = useCallback((after: number) => fetchLog(request, after), [request]);
+
   const panel: Panel = useMemo(
     () => ({
       image,
+      log,
       async run(line, args) {
         const result = await sendCommand(request, line, args, guild);
         await refresh();
@@ -69,7 +72,7 @@ export function App() {
         return result;
       },
     }),
-    [image, request, guild, refresh]
+    [image, log, request, guild, refresh]
   );
 
   const open = (event: FormEvent<HTMLFormElement>) => {

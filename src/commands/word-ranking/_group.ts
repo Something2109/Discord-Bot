@@ -10,6 +10,7 @@ import {
 import { Database } from "../../utils/database/Database";
 import { images } from "../../utils/images/ImageStore";
 import { Ranking } from "../../utils/database/Lists";
+import type { TrackedWord } from "../../utils/web/types";
 import { wordKey } from "../../utils/words/findWords";
 import { splitList, suggestReplyNumber, suggestReplyNumbers } from "../../utils/replies/search";
 
@@ -51,12 +52,17 @@ export const matchOptions: OptionSpec[] = [
   },
 ];
 
+/** A word with the options turned on for it. */
+export function showWord({ word, anywhere, disguised }: TrackedWord) {
+  const options = [anywhere && "anywhere", disguised && "disguised"].filter(Boolean);
+  return options.length > 0 ? `${word} (${options.join(", ")})` : word;
+}
+
 /** The banned words of the guild containing what is typed. */
 export function suggestWords({ typed, guildId }: AutocompleteQuery): Choice[] {
   return (Database.get(guildId)?.words.wordList() ?? [])
-    .map(({ word }) => word!)
-    .filter((word) => wordKey(word).includes(wordKey(typed)))
-    .map((word) => ({ name: word, value: word }));
+    .filter(({ word }) => wordKey(word).includes(wordKey(typed)))
+    .map((item) => ({ name: showWord(item), value: item.word }));
 }
 
 /** Suggest the words for the last item of a comma separated list. */

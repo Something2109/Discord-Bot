@@ -1,11 +1,5 @@
 import { defineCommand } from "../../../utils/command/Command";
-import type { TrackedWord } from "../../../utils/web/types";
-import { noGuildData, rankingReply, wordList } from "../_group";
-
-function showWord({ word, anywhere, disguised }: TrackedWord) {
-  const options = [anywhere && "anywhere", disguised && "disguised"].filter(Boolean);
-  return options.length > 0 ? `${word} (${options.join(", ")})` : word;
-}
+import { noGuildData, rankingReply, showWord, wordList } from "../_group";
 
 export default defineCommand({
   name: "list",

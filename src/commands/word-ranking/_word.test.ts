@@ -51,6 +51,12 @@ describe("word commands", () => {
     assert.equal(Database.get("g1")!.words.find("đồ"), undefined);
   });
 
+  it("shows how a word is matched in its suggestion, searching only the word", () => {
+    const suggest = (typed: string) => suggestWords({ source: "discord", guildId: "g1", typed, given: {} });
+    assert.deepEqual(suggest("vc"), [{ name: "vcl (anywhere, disguised)", value: "vcl" }]);
+    assert.deepEqual(suggest("anywhere"), []);
+  });
+
   it("refuses a blank word, saying why", () => {
     assert.equal(run(add, '" " true'), "The word cannot be blank.");
     assert.equal(run(edit, 'vcl " "'), "The word cannot be blank.");

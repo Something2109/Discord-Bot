@@ -120,17 +120,51 @@ describe("Lists", () => {
       );
     });
 
-    it("prefers the sentences of the said word, else one for any word", () => {
+    it("prefers the sentences bound to a said word, else the unbound ones", () => {
       const words = new WordList(store, "g1");
       words.add("Bad");
+      words.add("worse");
       const sentences = new SentenceList(store, "g1");
       sentences.add("Any");
-      sentences.add("Only bad", "bad");
+      sentences.add("Only bad");
+      assert.equal(sentences.bind(["bad", "worse"], ["Only bad"]), 2);
+      assert.equal(sentences.bind(["bad"], ["Only bad"]), 0);
       assert.equal(sentences.get(["bad"]), "Only bad");
       assert.equal(sentences.get(["other"]), "Any");
 
       words.remove("BAD");
-      assert.deepEqual(sentences.all(), [{ sentence: "Any", word: "" }]);
+      assert.deepEqual(sentences.all()[1], { sentence: "Only bad", words: ["worse"] });
+      assert.equal(sentences.unbind(["worse"]), 1);
+      assert.deepEqual(sentences.all()[1].words, []);
+    });
+
+    it("renames a word with its counts and bindings", () => {
+      const words = new WordList(store, "g1");
+      words.add("old");
+      words.add("taken");
+      words.count("old", "u1");
+      const sentences = new SentenceList(store, "g1");
+      sentences.add("Hey");
+      sentences.bind(["old"], ["Hey"]);
+      assert.equal(words.rename("old", "taken"), false);
+      assert.equal(words.rename("gone", "new"), false);
+      assert.equal(words.rename("Old", "New"), true);
+      assert.deepEqual(words.ranking(undefined, "u1"), [{ word: "new", count: 1 }]);
+      assert.deepEqual(sentences.all(), [{ sentence: "Hey", words: ["new"] }]);
+    });
+
+    it("edits a sentence in place with its bindings, unless it becomes another one", () => {
+      new WordList(store, "g1").add("bad");
+      const sentences = new SentenceList(store, "g1");
+      sentences.add("One");
+      sentences.add("Two");
+      sentences.bind(["bad"], ["One"]);
+      assert.equal(sentences.edit("One", "Two"), false);
+      assert.equal(sentences.edit("One", "First"), true);
+      assert.deepEqual(sentences.all(), [
+        { sentence: "First", words: ["bad"] },
+        { sentence: "Two", words: [] },
+      ]);
     });
 
     it("returns one of the sentences of the guild", () => {

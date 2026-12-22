@@ -119,6 +119,30 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 3) {
+      // Version 3: a sentence can be bound to many words, not only one
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE reply_binding (
+          guild_id TEXT NOT NULL,
+          word TEXT NOT NULL,
+          sentence TEXT NOT NULL,
+          PRIMARY KEY (guild_id, word, sentence),
+          FOREIGN KEY (guild_id, word)
+            REFERENCES banned_word(guild_id, word) ON DELETE CASCADE,
+          FOREIGN KEY (guild_id, sentence)
+            REFERENCES warning_sentence(guild_id, sentence)
+            ON DELETE CASCADE ON UPDATE CASCADE
+        );
+        INSERT INTO reply_binding (guild_id, word, sentence)
+          SELECT s.guild_id, s.word, s.sentence FROM warning_sentence s
+          JOIN banned_word b ON b.guild_id = s.guild_id AND b.word = s.word;
+        ALTER TABLE warning_sentence DROP COLUMN word;
+        PRAGMA user_version = 3;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

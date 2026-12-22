@@ -1,8 +1,8 @@
-import { defineCommand } from "../../utils/command/Command";
-import { noGuildData, sentenceList } from "./_group";
+import { defineCommand } from "../../../utils/command/Command";
+import { noGuildData, sentenceList } from "../_group";
 
 export default defineCommand({
-  name: "reply-list",
+  name: "list",
   description: "Show the messages the bot answers a banned word with",
   guild: true,
   run(context) {
@@ -15,10 +15,13 @@ export default defineCommand({
     return {
       title: "Banned word replies",
       description: all
-        .map(({ sentence, word }, i) =>
-          word ? `${i + 1}. [${word}] ${sentence}` : `${i + 1}. ${sentence}`
+        .map(({ sentence, words }, i) =>
+          words.length > 0
+            ? `${i + 1}. ${sentence} [${words.join(", ")}]`
+            : `${i + 1}. ${sentence}`
         )
-        .join("\n"),
+        .join("\n")
+        .slice(0, 4000),
     };
   },
 });

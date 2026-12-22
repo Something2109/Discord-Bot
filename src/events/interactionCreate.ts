@@ -51,6 +51,7 @@ module.exports = {
     const client = interaction.client as CustomClient;
     const name = [
       interaction.commandName,
+      interaction.options.getSubcommandGroup(false),
       interaction.options.getSubcommand(false),
     ]
       .filter(Boolean)

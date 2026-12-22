@@ -221,20 +221,19 @@ async function runLine(
   surface: "cli" | "web",
   guildId?: string
 ): Promise<Result> {
-  const [name, ...args] = tokenize(line);
+  const [name, ...rest] = tokenize(line);
   if (!name) return "";
+  let args = rest;
 
   const entry = CommandRegistry.get(name, surface);
   if (!entry) return `Unknown command "${name}"`;
 
   let command: AnyCommand;
   if (isGroup(entry)) {
-    const subName = args.shift();
-    const sub = CommandRegistry.subcommands(entry, surface).find(
-      (command) => command.name === subName
-    );
-    if (!sub) return help(entry, surface);
-    command = sub;
+    const found = CommandRegistry.match(entry, surface, args);
+    if (!found) return help(entry, surface);
+    command = found.command;
+    args = found.args;
   } else {
     command = entry;
   }
@@ -297,11 +296,18 @@ async function completeCli(line: string): Promise<[string[], string]> {
   let command: AnyCommand | undefined;
   let args: string[];
   if (isGroup(entry)) {
-    const commands = CommandRegistry.subcommands(entry, "cli");
-    if (words.length === 1) return [match(commands.map(({ name }) => name)), typed];
-
-    command = commands.find(({ name }) => name === words[1]);
-    args = words.slice(2);
+    const found = CommandRegistry.match(entry, "cli", words.slice(1));
+    if (!found) {
+      // The next word of the names starting with the words typed
+      const before = words.slice(1);
+      const next = CommandRegistry.subcommands(entry, "cli")
+        .map(({ name }) => name.split(" "))
+        .filter((parts) => before.every((word, i) => parts[i] === word))
+        .map((parts) => parts[before.length]);
+      return [match([...new Set(next)]), typed];
+    }
+    command = found.command;
+    args = found.args;
   } else {
     command = entry;
     args = words.slice(1);

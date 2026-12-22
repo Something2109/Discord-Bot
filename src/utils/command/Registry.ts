@@ -6,6 +6,7 @@ import {
   Routes,
   SlashCommandBuilder,
   SlashCommandSubcommandBuilder,
+  SlashCommandSubcommandGroupBuilder,
 } from "discord.js";
 import { config } from "../Config";
 import { Logger } from "../Logger";
@@ -25,7 +26,8 @@ type Entry = AnyCommand | Group;
 
 /**
  * Loads the commands from the command folders.
- * Each file is a command, each folder a group of subcommands.
+ * Each file is a command, each folder a group of subcommands,
+ * and a folder inside a group a subgroup, as deep as Discord allows.
  * Files starting with "_" are not commands: "_group" gives the
  * information of its folder, the others hold shared code.
  */
@@ -94,7 +96,11 @@ class CommandRegistry {
       else {
         codes.push(`${entry.name}.*`);
         for (const command of this.subcommands(entry, "discord")) {
-          codes.push(`${entry.name}.${command.name}`);
+          const code = this.code(entry, command);
+          const [sub, leaf] = command.name.split(" ");
+          const wider = `${entry.name}.${sub}.*`;
+          if (leaf && !codes.includes(wider)) codes.push(wider);
+          codes.push(code);
         }
       }
     }
@@ -112,6 +118,24 @@ class CommandRegistry {
    */
   static subcommands(group: Group, surface: Surface) {
     return group.commands.filter((command) => supports(command, surface));
+  }
+
+  /** The code of a subcommand, like "word-ranking.reply.add". */
+  static code(group: Group, command: AnyCommand) {
+    return [group.name, ...command.name.split(" ")].join(".");
+  }
+
+  /**
+   * Find the subcommand the first words name, one or two of them.
+   * @returns The command and the words left, or undefined if none matches.
+   */
+  static match(group: Group, surface: Surface, words: string[]) {
+    for (const command of this.subcommands(group, surface)) {
+      const length = command.name.split(" ").length;
+      if (words.slice(0, length).join(" ") === command.name) {
+        return { command, args: words.slice(length) };
+      }
+    }
   }
 
   private static available(entry: Entry, surface: Surface) {
@@ -159,7 +183,7 @@ class CommandRegistry {
   private static slashCommand(entry: Entry, guildId?: string) {
     const enabled = (code: string) => CommandRules.find(guildId, code).enabled;
     const commands = isGroup(entry)
-      ? this.subcommands(entry, "discord").filter((command) => enabled(`${entry.name}.${command.name}`))
+      ? this.subcommands(entry, "discord").filter((command) => enabled(this.code(entry, command)))
       : [];
     if (isGroup(entry) ? commands.length === 0 : !enabled(entry.name)) return undefined;
 
@@ -168,7 +192,7 @@ class CommandRegistry {
       .setDescription(entry.description);
 
     // Discord would hide it from the roles the guild allows
-    const codes = isGroup(entry) ? commands.map((command) => `${entry.name}.${command.name}`) : [entry.name];
+    const codes = isGroup(entry) ? commands.map((command) => this.code(entry, command)) : [entry.name];
     const limited = codes.some((code) => CommandRules.find(guildId, code).roles);
     const permission = this.defaultPermission(entry);
     if (permission && !limited) {
@@ -180,12 +204,27 @@ class CommandRegistry {
       return builder;
     }
 
+    const subgroups = new Map<string, SlashCommandSubcommandGroupBuilder>();
     for (const command of commands) {
+      const [first, second] = command.name.split(" ");
       const sub = new SlashCommandSubcommandBuilder()
-        .setName(command.name)
+        .setName(second ?? first)
         .setDescription(command.description);
       this.addOptions(sub, command.options);
-      builder.addSubcommand(sub);
+
+      if (!second) {
+        builder.addSubcommand(sub);
+        continue;
+      }
+      let subgroup = subgroups.get(first);
+      if (!subgroup) {
+        subgroup = new SlashCommandSubcommandGroupBuilder()
+          .setName(first)
+          .setDescription(entry.subgroups?.[first] ?? first);
+        subgroups.set(first, subgroup);
+        builder.addSubcommandGroup(subgroup);
+      }
+      subgroup.addSubcommand(sub);
     }
     return builder;
   }
@@ -246,20 +285,35 @@ class CommandRegistry {
   }
 
   private static loadGroup(name: string, folder: string): Group | undefined {
-    const infoFile = path.join(folder, "_group.js");
-    const info: GroupInfo | undefined = fs.existsSync(infoFile)
-      ? require(infoFile).default
-      : undefined;
+    const info = this.loadInfo(folder);
+    const commands = this.loadCommands(folder);
+    const subgroups: { [name: string]: string } = {};
 
-    const commands = fs
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const subfolder = path.join(folder, entry.name);
+      subgroups[entry.name] = this.loadInfo(subfolder)?.description ?? entry.name;
+      for (const command of this.loadCommands(subfolder)) {
+        commands.push({ ...command, name: `${entry.name} ${command.name}` });
+      }
+    }
+
+    if (commands.length === 0) return undefined;
+
+    return { name, description: name, ...info, commands, subgroups };
+  }
+
+  private static loadInfo(folder: string): GroupInfo | undefined {
+    const file = path.join(folder, "_group.js");
+    return fs.existsSync(file) ? require(file).default : undefined;
+  }
+
+  private static loadCommands(folder: string): AnyCommand[] {
+    return fs
       .readdirSync(folder)
       .filter((file) => this.isCommandFile(file))
       .map((file) => this.loadCommand(path.join(folder, file)))
       .filter((command): command is AnyCommand => command !== undefined);
-
-    if (commands.length === 0) return undefined;
-
-    return { name, description: name, ...info, commands };
   }
 
   private static isCommandFile(file: string) {

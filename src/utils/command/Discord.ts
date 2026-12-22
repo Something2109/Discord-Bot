@@ -132,12 +132,17 @@ function find(
   if (!entry) return undefined;
   if (!isGroup(entry)) return { command: entry, code: entry.name };
 
-  const name = interaction.options.getSubcommand(false);
+  const name = [
+    interaction.options.getSubcommandGroup(false),
+    interaction.options.getSubcommand(false),
+  ]
+    .filter(Boolean)
+    .join(" ");
   const command = CommandRegistry.subcommands(entry, "discord").find(
     (command) => command.name === name
   );
   return command
-    ? { command, title: entry.title, code: `${entry.name}.${command.name}` }
+    ? { command, title: entry.title, code: CommandRegistry.code(entry, command) }
     : undefined;
 }
 
@@ -178,13 +183,11 @@ function findLine(line: string) {
   const [name, ...args] = tokenize(line);
   const entry = name ? CommandRegistry.get(name, "discord") : undefined;
   if (!entry) return undefined;
-  if (!isGroup(entry)) return { command: entry, args, code: entry.name };
+  if (!isGroup(entry)) return { command: entry, args, code: entry.name, title: undefined };
 
-  const command = CommandRegistry.subcommands(entry, "discord").find(
-    (command) => command.name === args[0]
-  );
-  return command
-    ? { command, title: entry.title, args: args.slice(1), code: `${entry.name}.${command.name}` }
+  const found = CommandRegistry.match(entry, "discord", args);
+  return found
+    ? { ...found, title: entry.title, code: CommandRegistry.code(entry, found.command) }
     : undefined;
 }
 

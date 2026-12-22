@@ -38,8 +38,9 @@ class CommandRules {
 
   /** The codes a rule can be set for, from the widest to the given one. */
   static codes(code: string) {
-    const group = code.split(".")[0];
-    return code.includes(".") ? ["*", `${group}.*`, code] : ["*", code];
+    const parts = code.split(".");
+    const groups = parts.slice(1).map((_, i) => `${parts.slice(0, i + 1).join(".")}.*`);
+    return ["*", ...groups.filter((group) => group !== code), code];
   }
 
   static isProtected(code: string) {

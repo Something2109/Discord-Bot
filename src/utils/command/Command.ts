@@ -164,13 +164,16 @@ interface Group {
   description: string;
   /** The title of the embeds of its replies on Discord. */
   title?: string;
+  /** A command of a subgroup has a name of two words, like "reply add". */
   commands: AnyCommand[];
+  /** The descriptions of the subgroups, by name. */
+  subgroups?: { [name: string]: string };
 }
 
 /**
  * The information of a group, exported by the `_group` file of its folder.
  */
-type GroupInfo = Omit<Group, "name" | "commands">;
+type GroupInfo = Omit<Group, "name" | "commands" | "subgroups">;
 
 /**
  * Declare a command. Only gives the types, the object is returned as is.

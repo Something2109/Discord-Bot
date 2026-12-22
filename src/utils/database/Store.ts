@@ -109,6 +109,16 @@ class SqliteStore {
         throw error;
       }
     }
+
+    if (user_version < 2) {
+      // Version 2: a sentence may be for one banned word, '' is for any
+      this.db.exec(`
+        BEGIN;
+        ALTER TABLE warning_sentence ADD COLUMN word TEXT NOT NULL DEFAULT '';
+        PRAGMA user_version = 2;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

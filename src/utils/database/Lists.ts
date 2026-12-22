@@ -35,9 +35,10 @@ class WordList {
   }
 
   add(word: string) {
+    // The messages are matched in lower case
     const { changes } = this.store.db
       .prepare("INSERT OR IGNORE INTO banned_word (guild_id, word) VALUES (?, ?)")
-      .run(this.guildId, word);
+      .run(this.guildId, word.toLowerCase());
     return changes > 0 ? word : undefined;
   }
 
@@ -46,9 +47,12 @@ class WordList {
   }
 
   remove(word: string) {
+    this.store.db
+      .prepare("DELETE FROM warning_sentence WHERE guild_id = ? AND word = ?")
+      .run(this.guildId, word.toLowerCase());
     const { changes } = this.store.db
-      .prepare("DELETE FROM banned_word WHERE guild_id = ? AND word = ?")
-      .run(this.guildId, word);
+      .prepare("DELETE FROM banned_word WHERE guild_id = ? AND word IN (?, ?)")
+      .run(this.guildId, word, word.toLowerCase());
     return changes > 0 ? word : undefined;
   }
 
@@ -126,22 +130,39 @@ class WordList {
 class SentenceList {
   constructor(private store: SqliteStore, private guildId: string) {}
 
-  add(sentence: string) {
+  /**
+   * @param word The only banned word it answers, any word if not given.
+   */
+  add(sentence: string, word = "") {
     const { changes } = this.store.db
       .prepare(
-        "INSERT OR IGNORE INTO warning_sentence (guild_id, sentence) VALUES (?, ?)"
+        "INSERT OR IGNORE INTO warning_sentence (guild_id, sentence, word) VALUES (?, ?, ?)"
       )
-      .run(this.guildId, sentence);
+      .run(this.guildId, sentence, word.toLowerCase());
     return changes > 0 ? sentence : undefined;
   }
 
-  get(): string | undefined {
-    const row = this.store.db
+  /** Every sentence, in the order they were added. */
+  all(): { sentence: string; word: string }[] {
+    const rows = this.store.db
       .prepare(
-        "SELECT sentence FROM warning_sentence WHERE guild_id = ? ORDER BY RANDOM() LIMIT 1"
+        "SELECT sentence, word FROM warning_sentence WHERE guild_id = ? ORDER BY rowid"
       )
-      .get(this.guildId);
-    return row?.sentence as string | undefined;
+      .all(this.guildId);
+    return rows.map((row) => ({
+      sentence: row.sentence as string,
+      word: row.word as string,
+    }));
+  }
+
+  /**
+   * A random sentence of the said words, or else one for any word.
+   */
+  get(said: string[] = []): string | undefined {
+    const all = this.all();
+    const own = all.filter(({ word }) => said.includes(word));
+    const pool = own.length > 0 ? own : all.filter(({ word }) => !word);
+    return pool[Math.floor(Math.random() * pool.length)]?.sentence;
   }
 
   remove(sentence: string) {

@@ -17,7 +17,12 @@ module.exports = {
     }
 
     const sentence =
-      guildData.sentences.get() ?? "Stop saying the banned word";
-    await message.reply(`${sentence}, ${message.author}`);
+      guildData.sentences.get(said.map((word) => word[1])) ??
+      "Stop saying the banned word";
+    await message.reply({
+      content: `${sentence}, ${message.author}`,
+      // A saved message must not be able to ping everyone or a role
+      allowedMentions: { users: [message.author.id], repliedUser: true },
+    });
   },
 };

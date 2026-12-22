@@ -109,6 +109,30 @@ describe("Lists", () => {
       assert.equal(new SentenceList(store, "g1").get(), undefined);
     });
 
+    it("lists the sentences of the guild in the order added", () => {
+      const sentences = new SentenceList(store, "g1");
+      sentences.add("Second");
+      sentences.add("First");
+      new SentenceList(store, "g2").add("Other guild");
+      assert.deepEqual(
+        sentences.all().map(({ sentence }) => sentence),
+        ["Second", "First"]
+      );
+    });
+
+    it("prefers the sentences of the said word, else one for any word", () => {
+      const words = new WordList(store, "g1");
+      words.add("Bad");
+      const sentences = new SentenceList(store, "g1");
+      sentences.add("Any");
+      sentences.add("Only bad", "bad");
+      assert.equal(sentences.get(["bad"]), "Only bad");
+      assert.equal(sentences.get(["other"]), "Any");
+
+      words.remove("BAD");
+      assert.deepEqual(sentences.all(), [{ sentence: "Any", word: "" }]);
+    });
+
     it("returns one of the sentences of the guild", () => {
       const sentences = new SentenceList(store, "g1");
       sentences.add("Stop it");

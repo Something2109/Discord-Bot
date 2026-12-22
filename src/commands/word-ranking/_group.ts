@@ -19,6 +19,13 @@ export function wordList(context: GuildContext) {
   return Database.get(context.guildId)?.words;
 }
 
+/**
+ * The reply messages of the guild of the command.
+ */
+export function sentenceList(context: GuildContext) {
+  return Database.get(context.guildId)?.sentences;
+}
+
 export const noGuildData = "This server is not in the database";
 
 /**

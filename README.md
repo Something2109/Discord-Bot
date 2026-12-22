@@ -44,6 +44,8 @@ The service runs as the system account: set `mc.java` to the full path of java i
 
 If the bot is killed without stopping the server, its java keeps running. The bot keeps its pid in `<MC_DIR>/server.pid`, warns about it at the next start, and does not start a second server on the same world while it runs.
 
+When someone says a banned word, the bot answers with one of the messages of the server, picked at random. A message can be for one word only (`reply-add` with `word`), and is then preferred when that word is said. Manage them with `/word-ranking reply-add`, `reply-list` and `reply-remove` (adding and removing need Manage Server). Without any, it says "Stop saying the banned word".
+
 ## Console commands
 
 The bot can also be controlled from the terminal it runs in. Type `help` to see the commands.

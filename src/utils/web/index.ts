@@ -80,8 +80,12 @@ function wordState(guildId: string) {
 function musicState(discord: DiscordInfo, guildId: string) {
   const state = MusicManager.state(guildId);
   if (!state) return undefined;
-  const { updatesChannelId, ...rest } = state;
-  return { ...rest, updatesChannel: discord.channelName(updatesChannelId) };
+  const { updatesChannelId, voiceChannelId, ...rest } = state;
+  return {
+    ...rest,
+    voiceChannel: discord.channelName(voiceChannelId),
+    updatesChannel: discord.channelName(updatesChannelId),
+  };
 }
 
 export { startWebPanel };

@@ -76,6 +76,11 @@ class Connection {
     return this.connection !== undefined;
   }
 
+  /** The voice channel of the connection, if any. */
+  public get channelId() {
+    return this.connection?.joinConfig.channelId ?? undefined;
+  }
+
   /**
    * Subcribe an audio player to let it play resources.
    */

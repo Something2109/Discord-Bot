@@ -128,7 +128,11 @@ export function App() {
           <Worlds worlds={state.worlds} guilds={state.guilds} guild={guild} serverRunning={state.server.running} />
           <ServerVersion server={state.server} />
           <Settings settings={state.server.settings} />
-          <Music music={state.music} guild={guild} />
+          <Music
+            music={state.music}
+            guild={guild}
+            channels={state.guilds.find((item) => item.id === guild)?.voice ?? []}
+          />
           <Words data={state.words} images={state.images} />
           <Images images={state.images} />
           <Discord guilds={state.guilds} />

@@ -50,13 +50,20 @@ export type ReplyMessage = {
 /** The reply of a command as sent to the panel, or a plain text. */
 export type PanelResult = string | ReplyMessage;
 
+export type SongInfo = {
+  url: string;
+  title: string;
+  /** In seconds. */
+  length?: number;
+};
+
 export type MusicInfo = {
   connected: boolean;
   paused: boolean;
   looping: boolean;
-  playing?: { title: string };
-  queue: { title: string }[];
-  queueLength: number;
+  playing?: SongInfo;
+  queue: SongInfo[];
+  voiceChannel?: string;
   updatesChannel?: string;
 };
 

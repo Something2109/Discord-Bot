@@ -1,6 +1,6 @@
 import { Updater } from "../Updater";
 import { Connection } from "./Connection";
-import { Player } from "./Player";
+import { AudioInfo, Player } from "./Player";
 
 /**
  * The music state of one guild: its own player queue,
@@ -26,6 +26,12 @@ class GuildMusic {
     this.player.unloop();
     this.connection.leave();
   }
+}
+
+/** A song as shown outside the player. */
+function song({ url, title, length }: AudioInfo) {
+  // YouTube gives the length as text in some replies
+  return { url, title, length: Number(length) || undefined };
 }
 
 /**
@@ -74,11 +80,11 @@ class MusicManager {
     const { player } = session;
     return {
       connected: session.connection.connected,
-      playing: player.current,
+      voiceChannelId: session.connection.channelId,
+      playing: player.current && song(player.current),
       paused: player.isPaused,
       looping: player.isLooping,
-      queue: player.list.slice(0, 10),
-      queueLength: player.list.length,
+      queue: player.list.map(song),
       updatesChannelId: session.updater.channelId,
     };
   }

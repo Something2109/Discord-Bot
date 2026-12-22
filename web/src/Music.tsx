@@ -1,66 +1,64 @@
-import type { MusicInfo } from "../../src/utils/web/types";
+import { FormEvent } from "react";
+import type { MusicInfo, VoiceChannelInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
-import { Field } from "./Field";
+import { NowPlaying } from "./NowPlaying";
 import { Result } from "./Result";
+import { SongQueue } from "./SongQueue";
 import { useCommand } from "./useCommand";
+import { VoiceBar } from "./VoiceBar";
 
-type MusicProps = { music?: MusicInfo; guild: string };
+type MusicProps = { music?: MusicInfo; guild: string; channels: VoiceChannelInfo[] };
 
-function buttonsOf({ paused, looping }: MusicInfo) {
-  const { music } = COMMANDS;
-  return [
-    paused ? { label: "▶ Resume", line: music.resume } : { label: "⏸ Pause", line: music.pause },
-    { label: "⏭ Skip", line: music.skip },
-    { label: "⏹ Stop", line: music.stop, style: "danger" },
-    looping
-      ? { label: "🔁 Loop on", line: music.unloop, style: "primary" }
-      : { label: "🔁 Loop off", line: music.loop },
-    { label: "📃 Queue", line: music.list },
-  ];
-}
-
-export function Music({ music, guild }: MusicProps) {
+export function Music({ music, guild, channels }: MusicProps) {
   const { result, busy, send } = useCommand();
 
-  const press = (line: string) => {
-    if (line === COMMANDS.music.stop && !confirm("Stop the music and clear the queue?")) return;
-    send(line);
+  const add = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const song = String(new FormData(form).get("song")).trim();
+    if (!song) return;
+    await send(COMMANDS.music.add, song);
+    form.reset();
   };
+
+  // The queue is listed above, so only the sentence of the reply is shown
+  const reply = typeof result === "object" ? result.description : result;
 
   const body = () => {
     if (!guild) return <p className="muted">Choose a server.</p>;
-    if (!music) return <p className="muted">Nothing played in this server since the bot started.</p>;
 
     return (
       <>
-        <dl className="fields">
-          <Field name="Voice" value={music.connected ? "Connected" : "Not connected"} />
-          <Field name={music.paused ? "Paused" : "Playing"} value={music.playing?.title ?? "Nothing"} />
-          <Field name="Loop" value={music.looping ? "On" : "Off"} />
-          <Field name="Queue" value={music.queueLength + " songs"} />
-          <Field name="Updates sent to" value={music.updatesChannel ? "#" + music.updatesChannel : "No channel"} />
-        </dl>
-        {music.queue.length ? (
-          <ul>
-            {music.queue.map((song, i) => (
-              <li key={i}>{song.title}</li>
-            ))}
-          </ul>
+        <VoiceBar
+          current={music?.voiceChannel}
+          connected={music?.connected ?? false}
+          channels={channels}
+          busy={busy}
+          send={send}
+        />
+        <form className="row" onSubmit={add}>
+          <input
+            className="grow"
+            name="song"
+            aria-label="Song"
+            placeholder="YouTube link, playlist or keywords"
+            autoComplete="off"
+            maxLength={300}
+            disabled={busy}
+          />
+          <button className="primary" disabled={busy}>
+            Add
+          </button>
+        </form>
+        {music ? (
+          <>
+            <NowPlaying music={music} busy={busy} send={send} />
+            <SongQueue songs={music.queue} busy={busy} send={send} />
+            {music.updatesChannel && <p className="muted">Updates are sent to #{music.updatesChannel}</p>}
+          </>
         ) : (
-          <p className="muted">The queue is empty.</p>
+          <p className="muted">Nothing played in this server since the bot started.</p>
         )}
-        <div className="row">
-          {buttonsOf(music).map(({ label, line, style }) => (
-            <button
-              key={line}
-              className={style}
-              disabled={busy || (!music.playing && line !== COMMANDS.music.list)}
-              onClick={() => press(line)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </>
     );
   };
@@ -69,7 +67,7 @@ export function Music({ music, guild }: MusicProps) {
     <section>
       <h2>Music</h2>
       {body()}
-      <Result result={result} busy={busy} onCommand={send} />
+      <Result result={reply} busy={busy} onCommand={send} />
     </section>
   );
 }

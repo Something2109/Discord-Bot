@@ -23,7 +23,10 @@ export const COMMANDS = {
     stop: "music stop",
     loop: "music loop",
     unloop: "music unloop",
-    list: "music list",
+    add: "music add",
+    remove: "music remove",
+    join: "music connect",
+    leave: "music leave",
   },
   word: {
     add: "word-ranking word add",

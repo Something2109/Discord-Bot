@@ -324,6 +324,7 @@ async function completeCli(line: string): Promise<[string[], string]> {
     source: "cli",
     guildId: CliContext.guild?.id,
     typed,
+    given: Object.fromEntries(args.slice(0, options.length).map((value, i) => [options[i].name, value])),
   });
   const values = choices.map(({ value }) =>
     /\s/.test(value) ? `"${value}"` : value

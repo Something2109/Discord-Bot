@@ -283,15 +283,17 @@ async function runComponent(
  */
 async function runAutocomplete(interaction: AutocompleteInteraction) {
   const focused = interaction.options.getFocused(true);
-  const spec = find(interaction)?.command.options?.find(
-    (option) => option.name === focused.name
-  );
+  const options = find(interaction)?.command.options ?? [];
+  const spec = options.find((option) => option.name === focused.name);
 
   const choices =
     (await spec?.autocomplete?.({
       source: "discord",
       guildId: interaction.guildId ?? undefined,
       typed: String(focused.value),
+      given: Object.fromEntries(
+        options.map(({ name }) => [name, String(interaction.options.get(name)?.value ?? "")])
+      ),
     })) ?? [];
 
   // Discord shows at most 25 choices, with names of at most 100 characters

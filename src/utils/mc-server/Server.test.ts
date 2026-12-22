@@ -97,6 +97,30 @@ describe("Server", () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
+  it("tells the world saved by a clean stop, not by a crash", async () => {
+    const server = makeServer();
+    const stopped: string[] = [];
+    server.onStopped = (world) => stopped.push(world);
+    server.world = "survival";
+
+    await server.start();
+    child.close(1);
+    await server.start();
+    child.close(0);
+
+    assert.deepEqual(stopped, ["survival"]);
+  });
+
+  it("does not start a world that is blocked", async () => {
+    const server = makeServer();
+    server.blocked = (world) => `${world} is being copied`;
+    server.world = "survival";
+
+    assert.equal(await server.start(), ServerStatus.Offline);
+    assert.equal(started.length, 0);
+    assert.ok(updates.includes("Cannot start the server: survival is being copied"));
+  });
+
   it("starts java with the world and is online once done", async () => {
     const server = makeServer();
     server.world = "survival";

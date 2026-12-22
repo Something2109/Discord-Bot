@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { WorldInfo, WorldStatus } from "../../web/types";
+import { WorldBackups } from "./WorldBackups";
 import { WorldRecord, WorldRepository } from "./WorldRepository";
 
-type World = Omit<WorldInfo, "modified"> & {
+type World = Omit<WorldInfo, "modified" | "backups"> & {
   /** When the world was last saved by the server. */
   modified?: Date;
 };
@@ -19,16 +20,24 @@ const TRASH = ".trash";
  * Every command goes through here, never to the disk or the database directly.
  */
 class WorldService {
+  private readonly copies: WorldBackups;
+  /** The worlds being copied, with when they are done. */
+  private readonly busy = new Map<string, Promise<unknown>>();
+
   /**
    * @param root The folder holding the world folders.
    * @param repository Where the world information is saved.
    * @param runningWorld The folder of the world the server runs, if any.
+   * @param orphan The pid of a server this bot does not control, if one runs.
    */
   constructor(
     private readonly root: string,
     private readonly repository: WorldRepository,
-    private readonly runningWorld: () => string | undefined = () => undefined
-  ) {}
+    private readonly runningWorld: () => string | undefined = () => undefined,
+    private readonly orphan: () => number | undefined = () => undefined
+  ) {
+    this.copies = new WorldBackups(root);
+  }
 
   /**
    * The world folders on the disk, with their status and last save.
@@ -218,19 +227,89 @@ class WorldService {
       return "Stop the server before removing the world it runs";
     }
 
-    const source = path.join(this.root, folder);
-    let movedTo: string | undefined;
-    if (fs.existsSync(source)) {
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      movedTo = path.join(this.root, TRASH, `${folder}-${stamp}`);
-      fs.mkdirSync(path.dirname(movedTo), { recursive: true });
-      fs.renameSync(source, movedTo);
-    } else if (!this.repository.get(folder)) {
-      return `No world in the folder ${folder}`;
-    }
+    if (this.isBusy(folder)) return `The world ${folder} is being copied, try again in a moment`;
+
+    const movedTo = this.moveToTrash(folder);
+    if (!movedTo && !this.repository.get(folder)) return `No world in the folder ${folder}`;
 
     this.repository.remove(folder);
     return { movedTo };
+  }
+
+  /** @returns Where the world was moved, undefined without its folder. */
+  private moveToTrash(folder: string) {
+    const source = path.join(this.root, folder);
+    if (!fs.existsSync(source)) return undefined;
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const target = path.join(this.root, TRASH, `${folder}-${stamp}`);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.renameSync(source, target);
+    return target;
+  }
+
+  /** The backups of a world, the newest first. */
+  backups(folder: string) {
+    return this.copies.list(folder);
+  }
+
+  /** True while the world is copied: it must not be started or moved. */
+  isBusy(folder: string) {
+    return this.busy.has(folder);
+  }
+
+  /** Resolves once no world is copied, before the bot exits. */
+  async settled() {
+    await Promise.allSettled(this.busy.values());
+  }
+
+  private refuseCopy(folder: string) {
+    const pid = this.orphan();
+    if (pid) return `A server the bot does not control is running (pid ${pid}), stop it first`;
+    if (this.runningWorld() === folder) return "Stop the server before copying the world it runs";
+    if (this.isBusy(folder)) return `The world ${folder} is being copied, try again in a moment`;
+  }
+
+  private async hold<T>(folder: string, work: () => Promise<T>) {
+    const done = work();
+    this.busy.set(folder, done);
+    try {
+      return await done;
+    } finally {
+      this.busy.delete(folder);
+    }
+  }
+
+  /**
+   * @param keep How many backups to keep, 0 for all of them.
+   * @returns Why it is refused, if it is.
+   */
+  async backup(folder: string, keep: number): Promise<string | undefined> {
+    const refused = this.refuseCopy(folder);
+    if (refused) return refused;
+    if (!fs.existsSync(path.join(this.root, folder, "level.dat"))) {
+      return `There is nothing to back up in ${folder}`;
+    }
+    await this.hold(folder, () => this.copies.create(folder, keep));
+  }
+
+  /**
+   * Replace a world by one of its backups, the current one goes to the trash.
+   * @returns Where it was moved, or the reason it cannot be restored.
+   */
+  async restore(folder: string, id: string): Promise<{ movedTo?: string } | string> {
+    const refused = this.refuseCopy(folder);
+    if (refused) return refused;
+    if (!this.backups(folder).some((backup) => backup.id === id)) return `There is no backup ${id} of ${folder}`;
+
+    return this.hold(folder, async () => {
+      // Copied first, so a failed copy leaves the world as it is
+      const ready = path.join(this.root, `.restoring-${folder}`);
+      await this.copies.extract(folder, id, ready);
+      const movedTo = this.moveToTrash(folder);
+      await fs.promises.rename(ready, path.join(this.root, folder));
+      return { movedTo };
+    });
   }
 
   /**

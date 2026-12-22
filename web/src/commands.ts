@@ -13,6 +13,8 @@ export const COMMANDS = {
     describe: "world describe",
     allow: "world allow",
     deny: "world deny",
+    backup: "world backup",
+    restore: "world restore",
   },
   music: {
     pause: "music pause",

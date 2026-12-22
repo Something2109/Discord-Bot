@@ -27,6 +27,7 @@ ul { margin: .3rem 0; padding-left: 1.2rem; }
 header { flex-wrap: wrap; }
 input, select { max-width: 100%; box-sizing: border-box; }
 td { overflow-wrap: anywhere; }
+[role="status"] { overflow-wrap: anywhere; }
 @media (max-width: 520px) {
   table, tbody, tr, td { display: block; }
   tr { border-top: 1px solid var(--line); padding: .3rem 0; }

@@ -111,7 +111,10 @@ The world folders in `MC_WORLD_DIR` are the worlds of the server: a folder with 
 - `world list`, `world info <world>`: everyone. On Discord, members see the worlds of their server and admins see all of them.
 - `world rename <world> <name>`, `world describe <world> <description>`: needs Manage Server on Discord, only for the worlds of that server.
 - `world allow <world>`, `world deny <world>`: needs Manage Server. On Discord a server can only take a world no other server uses; sharing a world is done from the console.
+- `world backup <world>`, `world restore <world> <backup>`: need Manage Server on Discord, only for the worlds of that server, while the server is not running the world. Restoring moves the current world to `.trash` first. `world backups <world>` lists them.
 - `world new <folder> [name]`, `world delete <world>`: console only. Deleting moves the folder to `.trash` in the world directory.
+
+When the server stops cleanly, the bot backs up the world it ran, and keeps the newest `MC_BACKUPS` (5) of each world, or `config set mc.backups`; 0 only backs up by hand. Backups are whole copies in `.backups` in the world directory: each takes the size of the world, and they do not protect against losing the disk.
 
 The world names are suggested while typing: the Discord autocomplete, and the Tab key in the console.
 

@@ -28,6 +28,8 @@ type AutocompleteQuery = {
   guildId?: string;
   /** What the user has typed so far. */
   typed: string;
+  /** The values of the options already filled in. */
+  given: { [name: string]: string };
 };
 
 /**

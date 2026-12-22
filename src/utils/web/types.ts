@@ -114,6 +114,14 @@ export type WorldInfo = {
   modified?: string;
   /** True if the server runs this world now. */
   running: boolean;
+  /** The newest first. */
+  backups: BackupInfo[];
+};
+
+export type BackupInfo = {
+  id: string;
+  /** When it was made, as text once sent to the panel. */
+  time: string;
 };
 
 export type SettingInfo = {

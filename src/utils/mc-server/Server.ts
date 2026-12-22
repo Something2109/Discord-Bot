@@ -48,6 +48,10 @@ class Server {
   private exited?: Promise<void>;
   /** Called after each update of the server, like to refresh a panel. */
   public onChange?: () => void;
+  /** Called with the world once the server closed it cleanly. */
+  public onStopped?: (world: string) => void;
+  /** Why a world cannot be started now, if it cannot. */
+  public blocked?: (world: string) => string | undefined;
   private resolveExit?: () => void;
 
   constructor(
@@ -68,6 +72,11 @@ class Server {
    */
   async start(): Promise<ServerStatus> {
     if (this.state !== ServerStatus.Offline) return this.state;
+    const blocked = this.blocked?.(this.Config.world);
+    if (blocked) {
+      this.notify(`Cannot start the server: ${blocked}`);
+      return this.state;
+    }
     this.state = ServerStatus.Starting;
 
     try {
@@ -238,7 +247,7 @@ class Server {
   /**
    * The pid of the server started by a bot that was killed, if it still runs.
    */
-  private leftRunning(): number | undefined {
+  leftRunning(): number | undefined {
     if (this.process || !fs.existsSync(this.pidFile)) return undefined;
     const pid = Number(fs.readFileSync(this.pidFile, "utf8"));
     if (pid > 0) {
@@ -326,6 +335,8 @@ class Server {
       this.notify(`Server stops unexpectedly (${reason})`);
     }
     this.reset();
+    // A crash may leave a damaged world, which must not replace a good backup
+    if (code === 0) this.onStopped?.(this.Config.world);
   }
 
   private onError(child: ChildProcess, error: Error) {

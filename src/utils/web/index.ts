@@ -43,7 +43,7 @@ function startWebPanel(client: Client) {
       images: images.list(),
       words: guildId ? wordState(guildId) : undefined,
       server: await serverState(),
-      worlds: worlds.list().map((world) => ({ ...world, modified: world.modified?.toISOString() })),
+      worlds: worldState(),
     }),
   });
 
@@ -61,6 +61,14 @@ async function serverState() {
     busy: server.jar.busy,
     settings: config.list(),
   };
+}
+
+function worldState() {
+  return worlds.list().map((world) => ({
+    ...world,
+    modified: world.modified?.toISOString(),
+    backups: worlds.backups(world.folder).map(({ id, time }) => ({ id, time: time.toISOString() })),
+  }));
 }
 
 function wordState(guildId: string) {

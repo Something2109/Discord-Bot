@@ -9,6 +9,9 @@ import {
 import { Database } from "../../utils/database/Database";
 import { images } from "../../utils/images/ImageStore";
 import { Ranking } from "../../utils/database/Lists";
+import { splitList, suggestReplyNumber, suggestReplyNumbers } from "../../utils/replies/search";
+
+export { showReply, splitList } from "../../utils/replies/search";
 
 export default defineGroup({
   description: "Track the banned words said in the server",
@@ -38,11 +41,6 @@ export function suggestWords({ typed, guildId }: AutocompleteQuery): Choice[] {
     .filter((word) => word.includes(typed.toLowerCase()))
     .map((word) => ({ name: word, value: word }));
 }
-
-/** The comma separated values of an option, without repeats. */
-export const splitList = (text = "") => [
-  ...new Set(text.split(",").map((item) => item.trim()).filter(Boolean)),
-];
 
 /** Suggest the words for the last item of a comma separated list. */
 export function suggestWordList(query: AutocompleteQuery): Choice[] {
@@ -74,6 +72,12 @@ export function readBinding(context: GuildContext, words: string, replies?: stri
   return { words: list, ids: numbers.map((n) => all[Number(n) - 1].id) };
 }
 
+const replies = ({ guildId }: AutocompleteQuery) => Database.get(guildId)?.sentences.all() ?? [];
+
+export const suggestReply = (query: AutocompleteQuery) => suggestReplyNumber(replies(query), query.typed);
+
+export const suggestReplyList = (query: AutocompleteQuery) => suggestReplyNumbers(replies(query), query.typed);
+
 export function suggestImages({ typed }: AutocompleteQuery): Choice[] {
   return images
     .list()
@@ -88,10 +92,6 @@ export function badReply(sentence: string, image: string) {
   if (!sentence && !image) return "Give a message, an image or both.";
   if (image && !images.path(image)) return `There is no image named ${image}`;
 }
-
-/** A reply in one line of a list. */
-export const showReply = ({ sentence, image }: { sentence: string; image: string }) =>
-  [sentence, image && `(image: ${image})`].filter(Boolean).join(" ");
 
 /**
  * A reply showing a ranking of users or words.

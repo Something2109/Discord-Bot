@@ -1,5 +1,5 @@
 import { defineCommand } from "../../../utils/command/Command";
-import { noGuildData, readBinding, sentenceList, suggestWordList } from "../_group";
+import { noGuildData, readBinding, sentenceList, suggestReplyList, suggestWordList } from "../_group";
 
 export default defineCommand<{ words: string; replies: string }>({
   name: "add",
@@ -15,6 +15,7 @@ export default defineCommand<{ words: string; replies: string }>({
       name: "replies",
       description: "Numbers in reply list, like 1,3",
       required: true,
+      autocomplete: suggestReplyList,
     },
   ],
   guild: true,

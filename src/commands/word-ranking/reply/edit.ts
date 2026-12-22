@@ -1,11 +1,17 @@
 import { defineCommand } from "../../../utils/command/Command";
-import { badReply, noGuildData, sentenceList, showReply, suggestImages } from "../_group";
+import { badReply, noGuildData, sentenceList, showReply, suggestImages, suggestReply } from "../_group";
 
 export default defineCommand<{ number: number; message?: string; image?: string }>({
   name: "edit",
   description: "Change the text or the image of a message",
   options: [
-    { name: "number", description: "The number in reply list", type: "integer", required: true },
+    {
+      name: "number",
+      description: "The number in reply list",
+      type: "integer",
+      required: true,
+      autocomplete: suggestReply,
+    },
     { name: "message", description: "The new text, none to remove it" },
     { name: "image", description: "The new image, none to remove it", autocomplete: suggestImages },
   ],

@@ -300,7 +300,8 @@ async function runAutocomplete(interaction: AutocompleteInteraction) {
   await interaction.respond(
     choices.slice(0, 25).map(({ name, value }) => ({
       name: name.slice(0, 100),
-      value,
+      // Discord refuses text as a choice of a number
+      value: spec?.type === "integer" ? Number(value) : value,
     }))
   );
 }

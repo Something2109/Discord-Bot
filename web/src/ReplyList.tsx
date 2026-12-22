@@ -17,6 +17,13 @@ type ReplyListProps = {
 export function ReplyList({ replies, images, busy, isTicked, onTick, send }: ReplyListProps) {
   const [sentence, setSentence] = useState("");
   const [image, setImage] = useState("");
+  const [search, setSearch] = useState("");
+
+  // Numbered before filtering, the commands take the numbers of the whole list
+  const numbered = replies.map((reply, i) => ({ reply, number: String(i + 1) }));
+  const lower = search.trim().toLowerCase();
+  const found = numbered.filter(({ reply }) => `${reply.sentence} ${reply.image}`.toLowerCase().includes(lower));
+  const hiddenTicked = replies.filter((reply) => isTicked(reply.id) && !found.some((item) => item.reply === reply));
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -29,14 +36,27 @@ export function ReplyList({ replies, images, busy, isTicked, onTick, send }: Rep
     <>
       <h3>Replies</h3>
       {replies.length === 0 && <p className="muted">No reply, the default one is used.</p>}
+      {replies.length > 0 && (
+        <input
+          type="search"
+          aria-label="Search replies"
+          placeholder="Search replies by text or image"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
+      {replies.length > 0 && found.length === 0 && <p className="muted">No reply matches.</p>}
+      {hiddenTicked.length > 0 && (
+        <p className="muted">{hiddenTicked.length} ticked reply(s) hidden by the search.</p>
+      )}
       <table>
         <tbody>
-          {replies.map((reply, i) => (
+          {found.map(({ reply, number }) => (
             <ReplyRow
               // Drawn again when the reply changed on the server
               key={`${reply.id}/${reply.sentence}/${reply.image}`}
               reply={reply}
-              number={String(i + 1)}
+              number={number}
               images={images}
               busy={busy}
               ticked={isTicked(reply.id)}

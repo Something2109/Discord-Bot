@@ -258,7 +258,9 @@ class CommandRegistry {
           builder.addNumberOption(base);
           break;
         case "integer":
-          builder.addIntegerOption(base);
+          builder.addIntegerOption((option) =>
+            base(option).setAutocomplete(spec.autocomplete !== undefined)
+          );
           break;
         case "boolean":
           builder.addBooleanOption(base);

@@ -1,11 +1,17 @@
 import { defineCommand } from "../../../utils/command/Command";
-import { noGuildData, sentenceList, showReply } from "../_group";
+import { noGuildData, sentenceList, showReply, suggestReply } from "../_group";
 
 export default defineCommand<{ number: number }>({
   name: "remove",
   description: "Remove a message by its number in reply list",
   options: [
-    { name: "number", description: "The number of the message", type: "integer", required: true },
+    {
+      name: "number",
+      description: "The number of the message",
+      type: "integer",
+      required: true,
+      autocomplete: suggestReply,
+    },
   ],
   guild: true,
   permission: "ManageGuild",

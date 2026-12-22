@@ -82,6 +82,17 @@ export type Ranking = {
   count: number;
 };
 
+/** How a banned word is matched. */
+export type WordOptions = {
+  /** Also inside other words. */
+  anywhere: boolean;
+  /** Also stretched or split by symbols and spaces. */
+  disguised: boolean;
+};
+
+/** A banned word and how many times it was said. */
+export type TrackedWord = WordOptions & { word: string; count: number };
+
 /** What the bot answers a banned word with. */
 export type ReplyInfo = {
   id: number;

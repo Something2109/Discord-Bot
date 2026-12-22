@@ -1,4 +1,4 @@
-import { GuildMember, SendableChannels } from "discord.js";
+import { GuildMember, PermissionFlagsBits, SendableChannels } from "discord.js";
 import {
   GuildContext,
   Reply,
@@ -7,6 +7,7 @@ import {
 } from "../../utils/command/Command";
 import { AudioInfo, Player } from "../../utils/music/Player";
 import { MusicManager } from "../../utils/music/MusicManager";
+import { voiceRefusal } from "../../utils/music/voiceRule";
 
 export default defineGroup({
   description: "Play music from YouTube",
@@ -21,6 +22,23 @@ export function player(context: GuildContext) {
 }
 
 /**
+ * On Discord, refuse the command of someone outside the voice channel
+ * the bot plays to.
+ */
+export async function sameChannel({ interaction }: GuildContext): Promise<Result | void> {
+  if (!interaction) return;
+
+  const member = interaction.member as GuildMember;
+  const channel = interaction.guild?.members.me?.voice.channel;
+  return voiceRefusal({
+    botChannel: channel?.id,
+    memberChannel: member.voice.channel?.id,
+    listeners: channel?.members.filter((other) => !other.user.bot).size ?? 0,
+    canMove: member.permissions.has(PermissionFlagsBits.MoveMembers),
+  });
+}
+
+/**
  * Join the voice channel of the user who sent the command,
  * and send the player updates to the channel of the command.
  * Only on Discord: from the console there is no user to follow.
@@ -28,6 +46,9 @@ export function player(context: GuildContext) {
 export async function joinVoice(context: GuildContext): Promise<Result | void> {
   const interaction = context.interaction;
   if (!interaction) return;
+
+  const refused = await sameChannel(context);
+  if (refused) return refused;
 
   const music = MusicManager.get(context.guildId);
   music.updater.channel = interaction.channel as SendableChannels;

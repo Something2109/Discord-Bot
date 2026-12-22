@@ -6,6 +6,7 @@ export default defineCommand<{ word: string }>({
   description: "Add a word to track",
   options: [{ name: "word", description: "The word to track", required: true }],
   guild: true,
+  permission: "ManageGuild",
   run(context) {
     const list = wordList(context);
     if (!list) return noGuildData;

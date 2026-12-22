@@ -9,6 +9,7 @@ export default defineCommand<{ word: string; new: string }>({
     { name: "new", description: "The new word", required: true },
   ],
   guild: true,
+  permission: "ManageGuild",
   run(context) {
     const list = wordList(context);
     if (!list) return noGuildData;

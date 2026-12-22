@@ -8,6 +8,7 @@ export default defineCommand<{ word: string }>({
     { name: "word", description: "The word to remove", required: true, autocomplete: suggestWords },
   ],
   guild: true,
+  permission: "ManageGuild",
   run(context) {
     const list = wordList(context);
     if (!list) return noGuildData;

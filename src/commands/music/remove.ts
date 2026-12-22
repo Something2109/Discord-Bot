@@ -1,5 +1,5 @@
 import { defineCommand } from "../../utils/command/Command";
-import { PAGE_SIZE, player, queuePage } from "./_group";
+import { PAGE_SIZE, player, queuePage, sameChannel } from "./_group";
 
 export default defineCommand<{ position: number; number?: number }>({
   name: "remove",
@@ -18,6 +18,7 @@ export default defineCommand<{ position: number; number?: number }>({
     },
   ],
   guild: true,
+  before: sameChannel,
   run(context) {
     const { position, number } = context.options;
     const removed = player(context).remove(position, number ?? null);

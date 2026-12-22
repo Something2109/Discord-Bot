@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { SqliteStore } from "./Store";
-import { SentenceList, WordList, buildBannedRegex } from "./Lists";
+import { SentenceList, WordList } from "./Lists";
 
 describe("Lists", () => {
   let store: SqliteStore;
@@ -9,37 +9,6 @@ describe("Lists", () => {
     store = new SqliteStore(":memory:");
     store.addGuild("g1");
     store.addGuild("g2");
-  });
-
-  describe("buildBannedRegex", () => {
-    const said = (words: string[], text: string) =>
-      [...text.matchAll(buildBannedRegex(words))].map((match) => match[1]);
-
-    it("finds the whole banned words only", () => {
-      assert.deepEqual(said(["bad"], "bad, not badge. so bad"), ["bad", "bad"]);
-    });
-
-    it("finds the words written with symbols around them", () => {
-      assert.deepEqual(said(["bad"], '"bad" (bad) *bad*'), ["bad", "bad", "bad"]);
-    });
-
-    it("finds the words with letters outside ASCII", () => {
-      assert.deepEqual(said(["đm"], "đm thật, không phải đmx"), ["đm"]);
-      assert.deepEqual(said(["vãi"], "vãi. vãilồn"), ["vãi"]);
-    });
-
-    it("ignores the case", () => {
-      assert.deepEqual(said(["bad"], "BAD Bad"), ["BAD", "Bad"]);
-    });
-
-    it("escapes the regex characters of the words", () => {
-      assert.deepEqual(said(["c++"], "i like c++ a lot"), ["c++"]);
-      assert.deepEqual(said(["a.b"], "axb"), []);
-    });
-
-    it("matches nothing without words", () => {
-      assert.deepEqual(said([], "anything"), []);
-    });
   });
 
   describe("WordList", () => {
@@ -78,15 +47,15 @@ describe("Lists", () => {
         { word: "worse", count: 1 },
       ]);
       assert.deepEqual(words.wordList(), [
-        { word: "bad", count: 3 },
-        { word: "worse", count: 1 },
+        { word: "bad", count: 3, anywhere: false, disguised: false },
+        { word: "worse", count: 1, anywhere: false, disguised: false },
       ]);
     });
 
     it("keeps the guilds apart", () => {
       new WordList(store, "g1").add("bad");
       assert.deepEqual(new WordList(store, "g2").wordList(), []);
-      assert.ok(!"bad".match(new WordList(store, "g2").bannedWords));
+      assert.deepEqual(new WordList(store, "g2").said("bad"), []);
     });
 
     it("removes the counts with the word and with the guild", () => {
@@ -101,6 +70,37 @@ describe("Lists", () => {
       store.removeGuild("g1");
       const rows = store.db.prepare("SELECT * FROM word_count").all();
       assert.equal(rows.length, 0);
+    });
+
+    it("saves the options, and edits them without losing counts or bindings", () => {
+      const words = new WordList(store, "g1");
+      const sentences = new SentenceList(store, "g1");
+      words.add("vãi", { anywhere: true });
+      words.count("vãi", "u1");
+      sentences.add("Hey");
+      sentences.bind(["vãi"], [sentences.all()[0].id]);
+      assert.deepEqual(words.said("vãilồn"), ["vãi"]);
+
+      assert.equal(words.edit("vãi", { word: "vãi", disguised: true }), true);
+      assert.equal(words.edit("vãi", { word: "vcl" }), true);
+      assert.deepEqual(words.wordList(), [{ word: "vcl", count: 1, anywhere: true, disguised: true }]);
+      assert.deepEqual(sentences.all()[0].words, ["vcl"]);
+
+      assert.equal(words.edit("vcl", { word: "vl", anywhere: false, disguised: undefined }), true);
+      assert.deepEqual(words.wordList(), [{ word: "vl", count: 1, anywhere: false, disguised: true }]);
+      assert.equal(words.edit("gone", { anywhere: true }), false);
+    });
+
+    it("handles a word saved in another Unicode form", () => {
+      const old = "vãi".normalize("NFD");
+      store.db.prepare("INSERT INTO banned_word (guild_id, word) VALUES ('g1', ?)").run(old);
+      const words = new WordList(store, "g1");
+      assert.equal(words.add("vãi"), undefined);
+      for (const word of words.said("vãi")) words.count(word, "u1");
+      assert.equal(words.wordList()[0].count, 1);
+      assert.equal(words.edit("vãi", { anywhere: true }), true);
+      assert.equal(words.remove("VÃI"), "VÃI");
+      assert.deepEqual(words.wordList(), []);
     });
   });
 
@@ -149,9 +149,9 @@ describe("Lists", () => {
       const sentences = new SentenceList(store, "g1");
       sentences.add("Hey");
       sentences.bind(["old"], [sentences.all()[0].id]);
-      assert.equal(words.rename("old", "taken"), false);
-      assert.equal(words.rename("gone", "new"), false);
-      assert.equal(words.rename("Old", "New"), true);
+      assert.equal(words.edit("old", { word: "taken" }), false);
+      assert.equal(words.edit("gone", { word: "new" }), false);
+      assert.equal(words.edit("Old", { word: "New" }), true);
       assert.deepEqual(words.ranking(undefined, "u1"), [{ word: "new", count: 1 }]);
       assert.deepEqual(sentences.all()[0].words, ["new"]);
     });

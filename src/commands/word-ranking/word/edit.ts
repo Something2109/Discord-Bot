@@ -15,7 +15,7 @@ export default defineCommand<{ word: string; new: string }>({
     if (!list) return noGuildData;
 
     const { word, new: next } = context.options;
-    return list.rename(word, next)
+    return list.edit(word, { word: next })
       ? `Changed the word ${word} to ${next}.`
       : "The word is not tracked, or the new one already is.";
   },

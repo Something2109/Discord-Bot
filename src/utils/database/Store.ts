@@ -174,6 +174,17 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 5) {
+      // Version 5: a word may also match inside others, or stretched and split
+      this.db.exec(`
+        BEGIN;
+        ALTER TABLE banned_word ADD COLUMN anywhere INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE banned_word ADD COLUMN disguised INTEGER NOT NULL DEFAULT 0;
+        PRAGMA user_version = 5;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

@@ -9,16 +9,14 @@ module.exports = {
     const guildData = Database.get(message.guild?.id);
     if (!guildData || message.author.id === message.client.user.id) return;
 
-    const said = [
-      ...message.content.toLowerCase().matchAll(guildData.words.bannedWords),
-    ];
+    const said = guildData.words.said(message.content);
     if (said.length === 0) return;
 
     for (const word of said) {
-      guildData.words.count(word[1], message.author.id);
+      guildData.words.count(word, message.author.id);
     }
 
-    const reply = guildData.sentences.get(said.map((word) => word[1]));
+    const reply = guildData.sentences.get(said);
     // A deleted image leaves only the sentence
     const file = reply?.image ? images.path(reply.image) : undefined;
     const sentence = reply?.sentence || (file ? "" : "Stop saying the banned word");

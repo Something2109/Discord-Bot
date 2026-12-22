@@ -103,7 +103,7 @@ export type ReplyInfo = {
 };
 
 export type WordsInfo = {
-  words: Ranking[];
+  words: TrackedWord[];
   replies: ReplyInfo[];
 };
 

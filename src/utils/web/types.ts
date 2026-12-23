@@ -57,6 +57,15 @@ export type SongInfo = {
   length?: number;
 };
 
+/** A saved playlist of a server. */
+export type PlaylistInfo = {
+  name: string;
+  /** How many songs it has. */
+  count: number;
+  /** In seconds, of the songs with a known length. */
+  length: number;
+};
+
 export type MusicInfo = {
   connected: boolean;
   paused: boolean;

@@ -71,6 +71,9 @@ class ServerConfig {
     return [
       `-Xms${this.config.get("mc.init_memory")}M`,
       `-Xmx${this.config.get("mc.max_memory")}M`,
+      // On Windows java writes in the code page of the system, which loses accents
+      "-Dstdout.encoding=UTF-8",
+      "-Dstderr.encoding=UTF-8",
       "-jar",
       this.jarFile,
       ...(this.config.get("mc.gui") ? [] : ["--nogui"]),

@@ -33,13 +33,53 @@ describe("parseLine", () => {
     );
   });
 
-  it("ignores what players and commands write", () => {
-    assert.equal(parseLine(vanilla("<Steve> Alex[/1.2.3.4:5] logged in with entity id 1")), undefined);
+  it("reads the chat of the players", () => {
+    const chat = { type: "chat", player: "Steve", text: "hi <Alex> [x]: y" };
+    assert.deepEqual(parseLine(vanilla("<Steve> hi <Alex> [x]: y")), chat);
+    assert.deepEqual(parseLine(vanilla("[Not Secure] <Steve> hi <Alex> [x]: y")), chat);
+    assert.deepEqual(parseLine("[12:34:56] [Async Chat Thread - #0/INFO]: <Steve> hi <Alex> [x]: y"), chat);
+    assert.deepEqual(parseLine("[12:34:56 INFO]: <Steve> hi <Alex> [x]: y"), chat);
+  });
+
+  it("reads the deaths", () => {
+    for (const how of [
+      "was slain by Zombie",
+      "was shot by Skeleton using [Bow]",
+      "was blown up by Creeper",
+      "fell from a high place",
+      "hit the ground too hard",
+      "drowned",
+      "blew up",
+      "burned to death",
+      "tried to swim in lava",
+      "starved to death",
+      "didn't want to live in the same world as Alex",
+    ]) {
+      assert.deepEqual(parseLine(vanilla(`Steve ${how}`)), { type: "death", player: "Steve", text: `Steve ${how}` });
+    }
+  });
+
+  it("does not take the other lines of a player for a death", () => {
+    for (const line of [
+      "Steve moved too quickly! 1.0,2.0,3.0",
+      "Steve was kicked for floating too long!",
+      "Steve has made the advancement [Stone Age]",
+      "System chat: Steve drowned",
+      "[Steve] <Alex> hi",
+      "[Not Secure] [Steve] Alex drowned",
+    ]) {
+      assert.equal(parseLine(vanilla(line)), undefined, line);
+    }
+    assert.equal(parseLine(vanilla("<Steve> Alex drowned"))?.type, "chat");
+  });
+
+  it("does not take what players and commands write for an event of the server", () => {
+    assert.equal(parseLine(vanilla("<Steve> Alex[/1.2.3.4:5] logged in with entity id 1"))?.type, "chat");
     assert.equal(parseLine(vanilla("[Server] Alex lost connection: Disconnected")), undefined);
     // /tellraw and the join message itself on 26.x
     assert.equal(parseLine(vanilla("System chat: Alex[/1.2.3.4:5] logged in with entity id 1")), undefined);
     assert.equal(parseLine(vanilla("System chat: Steve joined the game")), undefined);
-    assert.equal(parseLine(vanilla("<Steve> Done (1s)! For help, type \"help\"")), undefined);
+    assert.equal(parseLine(vanilla("<Steve> Done (1s)! For help, type \"help\""))?.type, "chat");
   });
 
   it("ignores the other lines", () => {

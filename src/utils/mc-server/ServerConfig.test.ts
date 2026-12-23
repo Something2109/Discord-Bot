@@ -26,6 +26,8 @@ describe("ServerConfig", () => {
     assert.deepEqual(config.arguments("survival"), [
       "-Xms1024M",
       "-Xmx4096M",
+      "-Dstdout.encoding=UTF-8",
+      "-Dstderr.encoding=UTF-8",
       "-jar",
       path.join(root, "server", "paper.jar"),
       "--nogui",

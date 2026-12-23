@@ -35,6 +35,7 @@ export function WordLimits({ cooldown, exempt, exemptable }: WordLimitsProps) {
       </p>
       <form className="row" onSubmit={save}>
         <input
+          className="grow"
           type="number"
           aria-label="Cooldown in seconds"
           placeholder="Seconds, 0 for off"

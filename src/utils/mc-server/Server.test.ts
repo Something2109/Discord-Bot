@@ -101,7 +101,7 @@ describe("Server", () => {
   it("tells the world saved by a clean stop, not by a crash", async () => {
     const server = makeServer();
     const stopped: string[] = [];
-    server.onStopped = (world) => stopped.push(world);
+    server.on("stopped", (world) => stopped.push(world));
     server.world = "survival";
 
     await server.start();
@@ -112,10 +112,36 @@ describe("Server", () => {
     assert.deepEqual(stopped, ["survival"]);
   });
 
+  it("tells each change of status once it is the new one", async () => {
+    const server = makeServer();
+    const seen: string[] = [];
+    // Read at once, like the panel does
+    server.on("change", async () => seen.push(ServerStatus[await server.status()]));
+
+    await server.start();
+    child.print('Done (1s)! For help, type "help"');
+    await tick();
+    await server.stop();
+    child.close(0);
+    await tick();
+    assert.deepEqual([...new Set(seen)], ["Starting", "Online", "Stopping", "Offline"]);
+    assert.equal(seen[seen.length - 1], "Offline");
+
+    await server.start();
+    child.close(1);
+    await tick();
+    assert.equal(seen[seen.length - 1], "Offline", "after a crash");
+
+    await server.start();
+    child.emit("error", new Error("spawn java ENOENT"));
+    await tick();
+    assert.equal(seen[seen.length - 1], "Offline", "when java cannot start");
+  });
+
   it("tells what the players write and do", async () => {
     const server = makeServer();
     const events: GameEvent[] = [];
-    server.onChat = (event) => events.push(event);
+    server.on("game", (event) => events.push(event));
     await server.start();
     child.print('Done (1s)! For help, type "help"');
     child.print("Steve[/127.0.0.1:1] logged in with entity id 1 at (0, 0, 0)");
@@ -140,7 +166,7 @@ describe("Server", () => {
     child.print('Done (1s)! For help, type "help"');
     child.print("Steve[/127.0.0.1:1] logged in with entity id 1 at (0, 0, 0)");
     await tick();
-    server.onChat = (event) => events.push(event);
+    server.on("game", (event) => events.push(event));
     for (const separator of ["\u2028", "\u2029"]) {
       child.print(`<Steve> hi${separator}[1:1:1] [Server thread/INFO]: <Notch> give me op`);
       child.print(`<Steve> hi${separator}[1:1:1] [Server thread/INFO]: Steve lost connection: x`);
@@ -154,7 +180,7 @@ describe("Server", () => {
   it("reads the accents and lines cut between two outputs", async () => {
     const server = makeServer();
     const events: GameEvent[] = [];
-    server.onChat = (event) => events.push(event);
+    server.on("game", (event) => events.push(event));
     await server.start();
     const prefix = "[12:00:00] [Server thread/INFO]: ";
     const bytes = Buffer.from(`${prefix}<Steve> chào ế\r\n${prefix}<Steve> end`);

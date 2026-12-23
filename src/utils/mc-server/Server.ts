@@ -1,4 +1,5 @@
 import { ChildProcess, spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { Updater } from "../Updater";
@@ -29,6 +30,15 @@ type PlayerInfo = {
 /** What the players write and do in the game. */
 type GameEvent = Exclude<ServerEvent, { type: "done" | "saved" | "save-off" | "stopping" }>;
 
+type ServerEvents = {
+  /** After each change of the status or the players, like to refresh a panel. */
+  change: [];
+  /** What the players write and do. */
+  game: [event: GameEvent];
+  /** The world, once the server closed it cleanly. */
+  stopped: [world: string];
+};
+
 /** The longest message a player can write in the game. */
 const MAX_CHAT = 256;
 
@@ -44,7 +54,7 @@ type Spawner = (
 /**
  * The Minecraft server, run by the bot as a child process.
  */
-class Server {
+class Server extends EventEmitter<ServerEvents> {
   protected readonly Config: ServerConfig;
   protected logger = new Logger("MCS");
   /** What the server printed, and the commands sent to it. */
@@ -58,12 +68,6 @@ class Server {
   private updateSender?: Updater;
   private exited?: Promise<void>;
   private readonly saving = new WorldSave((command) => this.write(command));
-  /** Called after each update of the server, like to refresh a panel. */
-  public onChange?: () => void;
-  /** Called with what the players write and do. */
-  public onChat?: (event: GameEvent) => void;
-  /** Called with the world once the server closed it cleanly. */
-  public onStopped?: (world: string) => void;
   /** Why a world cannot be started now, if it cannot. */
   public blocked?: (world: string) => string | undefined;
   private readonly answers = new ServerAnswers((command) => this.command(command));
@@ -73,6 +77,7 @@ class Server {
     config = new ServerConfig(),
     private readonly spawner: Spawner = spawn
   ) {
+    super();
     this.Config = config;
     this.logger.log(
       `Server in ${this.Config.Directory}, worlds in ${this.Config.WorldPath}, last world ${this.Config.world}`
@@ -86,13 +91,14 @@ class Server {
    * @returns Starting if it starts, else the status it was in.
    */
   async start(): Promise<ServerStatus> {
-    if (this.state !== ServerStatus.Offline) return this.state;
+    const { state } = this;
+    if (state !== ServerStatus.Offline) return state;
     const blocked = this.blocked?.(this.Config.world);
     if (blocked) {
       this.notify(`Cannot start the server: ${blocked}`);
-      return this.state;
+      return state;
     }
-    this.state = ServerStatus.Starting;
+    this.setState(ServerStatus.Starting);
 
     try {
       // Two servers on the same world would damage it
@@ -107,14 +113,13 @@ class Server {
       await this.checkJava();
     } catch (error) {
       this.logger.error(error, "Cannot prepare the server");
-      this.notify(`Cannot start the server: ${(error as Error).message}`);
-      this.state = ServerStatus.Offline;
+      this.setState(ServerStatus.Offline, `Cannot start the server: ${(error as Error).message}`);
       return this.state;
     }
 
     // Stopped while preparing
     if (this.state !== ServerStatus.Starting) {
-      this.state = ServerStatus.Offline;
+      this.setState(ServerStatus.Offline);
       return this.state;
     }
 
@@ -153,7 +158,7 @@ class Server {
       return this.state;
     }
 
-    this.state = ServerStatus.Stopping;
+    this.setState(ServerStatus.Stopping);
     this.clearIdleTimer();
     if (!this.process) return this.state; // Still preparing
 
@@ -367,8 +372,7 @@ class Server {
     switch (event?.type) {
       case "done":
         if (this.state !== ServerStatus.Starting) return;
-        this.state = ServerStatus.Online;
-        this.notify("Server starts successfully");
+        this.setState(ServerStatus.Online, "Server starts successfully");
         this.checkIdle();
         break;
       case "saved":
@@ -385,20 +389,20 @@ class Server {
         this.players.set(event.player, new Date());
         this.notify(`${event.player} joined the game`);
         this.checkIdle();
-        this.onChat?.(event);
+        this.emit("game", event);
         break;
       case "leave":
         this.players.delete(event.player);
         this.notify(`${event.player} left the game`);
         this.checkIdle();
-        this.onChat?.(event);
+        this.emit("game", event);
         break;
       case "chat":
-        this.onChat?.(event);
+        this.emit("game", event);
         break;
       case "death":
         // Another line may start like one, for something that is not a player
-        if (this.players.has(event.player)) this.onChat?.(event);
+        if (this.players.has(event.player)) this.emit("game", event);
         break;
     }
   }
@@ -410,6 +414,7 @@ class Server {
   ) {
     if (this.process !== child) return;
     fs.rmSync(this.pidFile, { force: true });
+    this.reset();
 
     if (code === 0) {
       this.logger.log("Server stopped");
@@ -419,18 +424,17 @@ class Server {
       this.logger.warn(`Server stopped unexpectedly with ${reason}`);
       this.notify(`Server stops unexpectedly (${reason})`);
     }
-    this.reset();
     // A crash may leave a damaged world, which must not replace a good backup
-    if (code === 0) this.onStopped?.(this.Config.world);
+    if (code === 0) this.emit("stopped", this.Config.world);
   }
 
   private onError(child: ChildProcess, error: Error) {
     this.logger.error(error, "Server process error");
     if (this.process !== child) return;
 
-    this.notify(`Server encounters error: ${error.message}`);
     child.kill();
     this.reset();
+    this.notify(`Server encounters error: ${error.message}`);
   }
 
   /**
@@ -464,13 +468,19 @@ class Server {
     return true;
   }
 
+  /** Change the status, and only then tell it: who listens reads the new one. */
+  private setState(state: ServerStatus, description?: string) {
+    this.state = state;
+    if (description) this.updateSender?.send({ description });
+    this.emit("change");
+  }
+
   private notify(description: string) {
-    this.updateSender?.send({ description });
-    this.onChange?.();
+    this.setState(this.state, description);
   }
 
   /**
-   * Forget the closed process.
+   * Forget the closed process, before telling it.
    */
   private reset() {
     this.process = undefined;

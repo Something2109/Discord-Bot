@@ -7,13 +7,14 @@ import {
 import { worlds } from "../../utils/mc-server/instance";
 import { Backup } from "../../utils/mc-server/world/WorldBackups";
 import { World } from "../../utils/mc-server/world/WorldService";
+import { guildScope } from "../../utils/mc-server/world/guildScope";
 
 export default defineGroup({
   description: "Manage the Minecraft worlds",
   title: "Minecraft Worlds",
 });
 
-export { worlds };
+export { guildScope, worlds };
 
 /**
  * True if the user can manage the worlds: on the console and web panel always,
@@ -24,14 +25,6 @@ export function isManager(context: Context) {
     context.source !== "discord" ||
     !!context.interaction?.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
   );
-}
-
-/**
- * The worlds a command may act on: all of them from the console,
- * only those of the guild on Discord.
- */
-export function guildScope(context: Context | AutocompleteQuery) {
-  return context.source === "discord" ? context.guildId ?? "" : undefined;
 }
 
 /**

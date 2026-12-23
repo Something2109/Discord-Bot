@@ -6,5 +6,5 @@ export default defineCommand({
   name: "status",
   description: "Show the status of the minecraft server, with buttons to control it",
   before: checkGuild,
-  run: (context) => serverPanel("Minecraft server", context),
+  run: (context) => serverPanel.reply("Minecraft server", context),
 });

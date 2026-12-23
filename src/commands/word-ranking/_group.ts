@@ -55,11 +55,16 @@ export const matchOptions: OptionSpec[] = [
     description: "Also match stretched or split, like baaad or b.a.d; with anywhere, only for long words",
     type: "boolean",
   },
+  {
+    name: "lookalike",
+    description: "Also match without accents or with digits for letters, like ngoc for ngốc or b4d for bad",
+    type: "boolean",
+  },
 ];
 
 /** A word with the options turned on for it. */
-export function showWord({ word, anywhere, disguised }: TrackedWord) {
-  const options = [anywhere && "anywhere", disguised && "disguised"].filter(Boolean);
+export function showWord({ word, anywhere, disguised, lookalike }: TrackedWord) {
+  const options = [anywhere && "anywhere", disguised && "disguised", lookalike && "lookalike"].filter(Boolean);
   return options.length > 0 ? `${word} (${options.join(", ")})` : word;
 }
 

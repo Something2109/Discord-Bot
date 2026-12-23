@@ -35,15 +35,15 @@ describe("word commands", () => {
   it("adds, edits and lists the words with their options", async () => {
     assert.equal(await run(add, "vãi true"), "Added the word vãi to the tracking list.");
     assert.equal(await run(add, '"đồ ngu"'), "Added the word đồ ngu to the tracking list.");
-    assert.equal(await run(edit, "vãi"), "Give a new word, anywhere or disguised.");
-    assert.equal(await run(edit, "vãi vãi false true"), "Changed the word vãi.");
+    assert.equal(await run(edit, "vãi"), "Give a new word, anywhere, disguised or lookalike.");
+    assert.equal(await run(edit, "vãi vãi false true true"), "Changed the word vãi.");
     assert.equal(await run(edit, "vãi vcl"), "Changed the word vãi to vcl.");
     assert.equal(await run(edit, "gone new"), "The word is not tracked, or the new one already is.");
 
     // Discord can leave out the new word
     assert.equal(await edit.run(context({ word: "vcl", anywhere: true })), "Changed the word vcl.");
     const { fields } = (await list.run(context())) as Reply;
-    assert.deepEqual(fields?.map(({ value }) => value).sort(), ["vcl (anywhere, disguised)", "đồ ngu"]);
+    assert.deepEqual(fields?.map(({ value }) => value).sort(), ["vcl (anywhere, disguised, lookalike)", "đồ ngu"]);
   });
 
   it("refuses a phrase without quotes", () => {
@@ -53,7 +53,7 @@ describe("word commands", () => {
 
   it("shows how a word is matched in its suggestion, searching only the word", () => {
     const suggest = (typed: string) => suggestWords({ source: "discord", guildId: "g1", typed, given: {} });
-    assert.deepEqual(suggest("vc"), [{ name: "vcl (anywhere, disguised)", value: "vcl" }]);
+    assert.deepEqual(suggest("vc"), [{ name: "vcl (anywhere, disguised, lookalike)", value: "vcl" }]);
     assert.deepEqual(suggest("anywhere"), []);
   });
 

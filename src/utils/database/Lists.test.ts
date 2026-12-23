@@ -47,8 +47,8 @@ describe("Lists", () => {
         { word: "worse", count: 1 },
       ]);
       assert.deepEqual(words.wordList(), [
-        { word: "bad", count: 3, anywhere: false, disguised: false },
-        { word: "worse", count: 1, anywhere: false, disguised: false },
+        { word: "bad", count: 3, anywhere: false, disguised: false, lookalike: false },
+        { word: "worse", count: 1, anywhere: false, disguised: false, lookalike: false },
       ]);
     });
 
@@ -114,13 +114,13 @@ describe("Lists", () => {
       sentences.bind(["vãi"], [sentences.all()[0].id]);
       assert.deepEqual(words.said("vãilồn"), ["vãi"]);
 
-      assert.equal(words.edit("vãi", { word: "vãi", disguised: true }), true);
+      assert.equal(words.edit("vãi", { word: "vãi", disguised: true, lookalike: true }), true);
       assert.equal(words.edit("vãi", { word: "vcl" }), true);
-      assert.deepEqual(words.wordList(), [{ word: "vcl", count: 1, anywhere: true, disguised: true }]);
+      assert.deepEqual(words.wordList(), [{ word: "vcl", count: 1, anywhere: true, disguised: true, lookalike: true }]);
       assert.deepEqual(sentences.all()[0].words, ["vcl"]);
 
       assert.equal(words.edit("vcl", { word: "vl", anywhere: false, disguised: undefined }), true);
-      assert.deepEqual(words.wordList(), [{ word: "vl", count: 1, anywhere: false, disguised: true }]);
+      assert.deepEqual(words.wordList(), [{ word: "vl", count: 1, anywhere: false, disguised: true, lookalike: true }]);
       assert.equal(words.edit("gone", { anywhere: true }), false);
     });
 

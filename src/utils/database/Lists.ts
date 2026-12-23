@@ -22,11 +22,11 @@ class WordList {
   }
 
   /** @returns The word, or undefined if it is blank or already tracked. */
-  add(word: string, { anywhere = false, disguised = false }: Partial<WordOptions> = {}) {
+  add(word: string, { anywhere = false, disguised = false, lookalike = false }: Partial<WordOptions> = {}) {
     if (!word.trim() || this.find(word) !== undefined) return undefined;
     this.store.db
-      .prepare("INSERT INTO banned_word (guild_id, word, anywhere, disguised) VALUES (?, ?, ?, ?)")
-      .run(this.guildId, wordKey(word), Number(anywhere), Number(disguised));
+      .prepare("INSERT INTO banned_word (guild_id, word, anywhere, disguised, lookalike) VALUES (?, ?, ?, ?, ?)")
+      .run(this.guildId, wordKey(word), Number(anywhere), Number(disguised), Number(lookalike));
     return word;
   }
 
@@ -34,7 +34,7 @@ class WordList {
   wordList(): TrackedWord[] {
     return this.store.db
       .prepare(
-        `SELECT b.word, b.anywhere, b.disguised, COALESCE(SUM(c.count), 0) AS count
+        `SELECT b.word, b.anywhere, b.disguised, b.lookalike, COALESCE(SUM(c.count), 0) AS count
          FROM banned_word b
          LEFT JOIN word_count c
            ON c.guild_id = b.guild_id AND c.word = b.word
@@ -46,6 +46,7 @@ class WordList {
         count: row.count as number,
         anywhere: row.anywhere === 1,
         disguised: row.disguised === 1,
+        lookalike: row.lookalike === 1,
       }));
   }
 
@@ -68,18 +69,23 @@ class WordList {
     const current = this.wordList().find((item) => item.word === from);
     if (!current || changes.word?.trim() === "") return false;
 
-    const { word: next, anywhere = current.anywhere, disguised = current.disguised } = changes;
+    const { word: next, ...options } = changes;
+    const {
+      anywhere = current.anywhere,
+      disguised = current.disguised,
+      lookalike = current.lookalike,
+    } = options;
     if (next === undefined || wordKey(next) === wordKey(current.word)) {
       this.store.db
-        .prepare("UPDATE banned_word SET anywhere = ?, disguised = ? WHERE guild_id = ? AND word = ?")
-        .run(Number(anywhere), Number(disguised), this.guildId, current.word);
+        .prepare("UPDATE banned_word SET anywhere = ?, disguised = ?, lookalike = ? WHERE guild_id = ? AND word = ?")
+        .run(Number(anywhere), Number(disguised), Number(lookalike), this.guildId, current.word);
       return true;
     }
     if (this.find(next) !== undefined) return false;
 
     // The counts follow the word: add it, move them, remove the old one
     this.transaction(() => {
-      this.add(next, { anywhere, disguised });
+      this.add(next, { anywhere, disguised, lookalike });
       for (const table of ["word_count", "word_day", "reply_binding", "word_mention"]) {
         this.store.db
           .prepare(`UPDATE ${table} SET word = ? WHERE guild_id = ? AND word = ?`)

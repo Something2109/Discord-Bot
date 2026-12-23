@@ -44,5 +44,5 @@ sharing playlists between servers.
 
 ## Left to the builder
 
-The new audio is loaded before the old one is replaced, so a failed seek does not cut the song. Names are compared
-without case.
+The new audio is loaded before the old one is replaced, so a failed seek does not cut the song. Names keep their
+case: `Nhạc Trẻ` and `nhạc trẻ` are two playlists. The suggestions ignore the case, to find both.

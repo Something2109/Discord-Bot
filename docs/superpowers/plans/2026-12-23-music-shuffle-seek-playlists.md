@@ -22,7 +22,7 @@
 
 - Seeking while the song is skipped, stopped or ends: the late audio is dropped, never played over the next song (Task 2).
 - YouTube failing only once the audio is read: the song keeps playing and the reason is told (Task 2).
-- A name differing only in case or Unicode form, like `Nhạc Trẻ` and `nhạc trẻ`: the same playlist (Task 3).
+- Names differing in case, like `Nhạc Trẻ` and `nhạc trẻ`: two playlists. The same name in another Unicode form: one (Task 3).
 - Playing an unknown playlist: refused before the bot joins the voice channel (Task 4).
 - Replacing without Manage Server: refused before YouTube is asked, the old playlist kept (Task 4).
 
@@ -73,7 +73,7 @@
 
 - [ ] **Step 1: Failing tests**, on `:memory:` as `Lists.test.ts` does:
   - saved songs come back in order with title, link and length, a text length as a number and a missing one as undefined;
-  - `NHẠC TRẺ`, and the NFD form, find `nhạc trẻ`; saving it again is refused, and with `replace` leaves one playlist with only the new songs;
+  - `Nhạc Trẻ` and `nhạc trẻ` are saved, replaced and removed apart; the NFD form finds the NFC one; saving a used name is refused, and with `replace` leaves only the new songs;
   - refused: a blank name, 51 characters, no songs, 501 songs, a 51st playlist; replacing one of 50 is accepted;
   - another guild sees none, and `removeGuild` leaves no row in `playlist_song`.
 - [ ] **Step 2: Failing test** in `Store.test.ts`: a version 5 file keeps its words, reaches `user_version` 6 and can save a playlist. The present version 4 test now expects 6.
@@ -84,9 +84,8 @@
 CREATE TABLE playlist (
   id INTEGER PRIMARY KEY,
   guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  key TEXT NOT NULL, -- NFC, lower case: NOCASE of sqlite only knows ASCII
-  UNIQUE (guild_id, key)
+  name TEXT NOT NULL, -- in NFC, with its case
+  UNIQUE (guild_id, name)
 );
 CREATE TABLE playlist_song (
   playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
@@ -98,7 +97,7 @@ CREATE TABLE playlist_song (
 );
 ```
 
-- [ ] **Step 5:** Implement `PlaylistList`. `save` trims the name and writes in one transaction.
+- [ ] **Step 5:** Implement `PlaylistList`. `save` trims the name, turns it into NFC and writes in one transaction.
 - [ ] **Step 6:** `npm test` passes. Copy `database/bot.sqlite` of the main checkout to the scratchpad and open the copy with the compiled `SqliteStore`: the row counts of the old tables are unchanged. Never open the original. If there is none, report it.
 - [ ] **Step 7:** Commit `keep the playlists of each server in the database`.
 
@@ -115,7 +114,7 @@ CREATE TABLE playlist_song (
   - `play` of an unknown name replies `No playlist named <name>` and `connection.connect` is not called; of a known one it adds the songs in order after the queue;
   - `remove` declares `permission: "ManageGuild"`.
 - [ ] **Step 2:** Run `npx mocha -g "playlist"`. Expected: they fail.
-- [ ] **Step 3:** Implement. Options: `save` has `name`, `link`, `replace` (boolean); `play` and `remove` have `name`; `show` has `name`, `page` (integer). `name` is required, and suggested by `suggestPlaylists` of `_group.ts` in all but `save`. `play.before` checks the name, then calls `joinVoice`. `list` shows the count and total length of each, with a menu running `music playlist play` with `newMessage: true`. `show` has pages of `PAGE_SIZE` like `queuePage`, turned with the `page` option, so no page button is made when the command line would pass the 100 characters of a Discord id.
+- [ ] **Step 3:** Implement. Options: `save` has `name`, `link`, `replace` (boolean); `play` and `remove` have `name`; `show` has `name`, `page` (integer). `name` is required, and suggested by `suggestPlaylists` of `_group.ts`, ignoring the case, in all but `save`. `play.before` checks the name, then calls `joinVoice`. `list` shows the count and total length of each, with a menu running `music playlist play` with `newMessage: true`. `show` has pages of `PAGE_SIZE` like `queuePage`, turned with the `page` option, so no page button is made when the command line would pass the 100 characters of a Discord id.
 - [ ] **Step 4:** Describe shuffle, seek and the playlists in the music part of `README.md`, with who can replace and remove, the limits, and that a seek may start a few seconds early.
 - [ ] **Step 5:** `npm test` passes. Commit `save, play and manage the playlists of a server`.
 

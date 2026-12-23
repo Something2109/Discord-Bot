@@ -3,6 +3,9 @@
  */
 type ServerEvent =
   | { type: "done" }
+  | { type: "saved" }
+  | { type: "save-off" }
+  | { type: "stopping" }
   | { type: "join"; player: string }
   | { type: "leave"; player: string }
   | { type: "chat"; player: string; text: string }
@@ -12,6 +15,10 @@ type ServerEvent =
 // "[12:34:56] [Server thread/INFO]: " in vanilla, "[12:34:56 INFO]: " in Paper
 const PREFIX = /^(?:\[[^\]]*\]\s*)+:\s*/;
 const DONE = /^Done \([\d.,]+m?s\)! For help, type "help"/;
+// "the world" before 1.13
+const SAVED = /^Saved the (?:game|world)$/;
+const SAVE_OFF = /^(?:Automatic saving is now disabled|Saving is already turned off|Turned off world auto-saving)$/;
+const STOPPING = /^Stopping (?:the )?server$/;
 // Player names: 3 to 16 letters, digits and _, and . for Bedrock players.
 // Read from the lines the server writes itself, not from "joined the game",
 // which 26.x logs as "System chat: ..." like any message made by /tellraw
@@ -47,6 +54,9 @@ function parseLine(line: string): ServerEvent | undefined {
   const message = line.slice(prefix[0].length).trimEnd();
 
   if (DONE.test(message)) return { type: "done" };
+  if (SAVED.test(message)) return { type: "saved" };
+  if (SAVE_OFF.test(message)) return { type: "save-off" };
+  if (STOPPING.test(message)) return { type: "stopping" };
 
   const join = message.match(JOIN);
   if (join) return { type: "join", player: join[1] };

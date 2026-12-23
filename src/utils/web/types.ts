@@ -151,6 +151,8 @@ export type BackupInfo = {
   id: string;
   /** When it was made, as text once sent to the panel. */
   time: string;
+  /** Made while the server ran, not by hand nor when it stopped. */
+  auto: boolean;
 };
 
 export type SettingInfo = {

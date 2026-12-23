@@ -5,6 +5,7 @@ import {
   defineGroup,
 } from "../../utils/command/Command";
 import { worlds } from "../../utils/mc-server/instance";
+import { Backup } from "../../utils/mc-server/world/WorldBackups";
 import { World } from "../../utils/mc-server/world/WorldService";
 
 export default defineGroup({
@@ -52,6 +53,10 @@ export function statusText(world: World) {
     case "missing":
       return "folder missing";
   }
+}
+
+export function backupText({ time, auto }: Backup) {
+  return time.toLocaleString() + (auto ? " (automatic)" : "");
 }
 
 export function sizeText(bytes: number) {

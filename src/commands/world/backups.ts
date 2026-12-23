@@ -1,5 +1,5 @@
 import { defineCommand } from "../../utils/command/Command";
-import { guildScope, suggestGuildWorlds, worlds } from "./_group";
+import { backupText, guildScope, suggestGuildWorlds, worlds } from "./_group";
 
 export default defineCommand<{ world: string }>({
   name: "backups",
@@ -21,7 +21,7 @@ export default defineCommand<{ world: string }>({
 
     return {
       title: `Backups of ${world.name}`,
-      description: list.map((backup) => `${backup.id} · ${backup.time.toLocaleString()}`).join("\n"),
+      description: list.map((backup) => `${backup.id} · ${backupText(backup)}`).join("\n"),
     };
   },
 });

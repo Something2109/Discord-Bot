@@ -8,6 +8,7 @@ import { LogBuffer } from "./LogBuffer";
 import { ServerEvent, parseLine } from "./LogParser";
 import { readLines } from "./readLines";
 import { ServerConfig } from "./ServerConfig";
+import { SaveError, SaveWorld, WorldSave } from "./WorldSave";
 
 /**
  * Server status.
@@ -25,10 +26,13 @@ type PlayerInfo = {
 };
 
 /** What the players write and do in the game. */
-type GameEvent = Exclude<ServerEvent, { type: "done" }>;
+type GameEvent = Exclude<ServerEvent, { type: "done" | "saved" | "save-off" | "stopping" }>;
 
 /** The longest message a player can write in the game. */
 const MAX_CHAT = 256;
+
+/** The commands making the server write its world. */
+const SAVES = /^(?:minecraft:)?(?:stop|save-\w+)\b/;
 
 type Spawner = (
   command: string,
@@ -52,6 +56,7 @@ class Server {
   private killTimer?: NodeJS.Timeout;
   private updateSender?: Updater;
   private exited?: Promise<void>;
+  private readonly saving = new WorldSave((command) => this.write(command));
   /** Called after each update of the server, like to refresh a panel. */
   public onChange?: () => void;
   /** Called with what the players write and do. */
@@ -150,6 +155,8 @@ class Server {
     this.clearIdleTimer();
     if (!this.process) return this.state; // Still preparing
 
+    // The server saves its world as it stops
+    this.saving.stop();
     this.write("stop");
     this.killTimer = setTimeout(() => {
       this.logger.warn(
@@ -169,6 +176,10 @@ class Server {
     await this.exited;
   }
 
+  get online() {
+    return this.state === ServerStatus.Online;
+  }
+
   async status(): Promise<ServerStatus> {
     return this.state;
   }
@@ -180,6 +191,7 @@ class Server {
   command(text: string): boolean {
     if (this.state !== ServerStatus.Online) return false;
     const command = text.replace(/^\//, "");
+    if (SAVES.test(command)) this.saving.stop();
     const sent = this.write(command);
     if (sent) this.log.add(`> ${command}`);
     return sent;
@@ -203,6 +215,16 @@ class Server {
     );
     return this.write(`tellraw @a ${json}`);
   }
+
+  /**
+   * Run some work, like a copy, while the world is saved and does not change.
+   */
+  readonly whileSaved: SaveWorld = async (work) => {
+    if (this.state !== ServerStatus.Online) {
+      throw new SaveError("The server is not ready to save its world, try again once it is online or stopped");
+    }
+    return this.saving.run(work);
+  };
 
   /**
    * The server jar, to see and change its version.
@@ -328,6 +350,16 @@ class Server {
         this.notify("Server starts successfully");
         this.checkIdle();
         break;
+      case "saved":
+        this.saving.saved();
+        break;
+      case "save-off":
+        this.saving.off();
+        break;
+      case "stopping":
+        // Maybe by a player, not by the bot
+        this.saving.stop();
+        break;
       case "join":
         this.players.set(event.player, new Date());
         this.notify(`${event.player} joined the game`);
@@ -422,6 +454,7 @@ class Server {
   private reset() {
     this.process = undefined;
     this.state = ServerStatus.Offline;
+    this.saving.stop();
     this.players.clear();
     this.clearIdleTimer();
     clearTimeout(this.killTimer);

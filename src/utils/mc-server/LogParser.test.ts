@@ -17,6 +17,20 @@ describe("parseLine", () => {
     );
   });
 
+  it("finds when the world is saved, only told by the server", () => {
+    assert.deepEqual(parseLine(vanilla("Saved the game")), { type: "saved" });
+    assert.deepEqual(parseLine("[12:34:56 INFO]: Saved the world"), { type: "saved" });
+    assert.equal(parseLine(vanilla("<Steve> Saved the game"))?.type, "chat");
+    assert.equal(parseLine(vanilla("[Steve: Saved the game]")), undefined);
+    for (const off of ["Automatic saving is now disabled", "Saving is already turned off"]) {
+      assert.deepEqual(parseLine(vanilla(off)), { type: "save-off" });
+      assert.equal(parseLine(vanilla(`<Steve> ${off}`))?.type, "chat");
+    }
+    for (const stop of ["Stopping the server", "Stopping server"]) {
+      assert.deepEqual(parseLine(vanilla(stop)), { type: "stopping" });
+    }
+  });
+
   it("finds the players joining and leaving", () => {
     // Lines of a real 26.4.1 server
     assert.deepEqual(

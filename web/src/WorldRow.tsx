@@ -82,7 +82,7 @@ export function WorldRow({ world, guilds, guild, serverRunning, busy, send }: Wo
           Start
         </button>
         <button
-          disabled={busy || world.running || world.status !== "ready"}
+          disabled={busy || world.status !== "ready"}
           onClick={() => send(COMMANDS.world.backup, world.folder)}
         >
           Back up
@@ -104,7 +104,7 @@ export function WorldRow({ world, guilds, guild, serverRunning, busy, send }: Wo
           >
             {world.backups.map((item) => (
               <option key={item.id} value={item.id}>
-                {new Date(item.time).toLocaleString()}
+                {new Date(item.time).toLocaleString()} {item.auto && "(automatic)"}
               </option>
             ))}
           </select>

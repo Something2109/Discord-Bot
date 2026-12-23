@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { SqliteWorldRepository } from "../../database/SqliteWorldRepository";
 import { SqliteStore } from "../../database/Store";
+import { SaveError } from "../WorldSave";
 import { WorldService } from "./WorldService";
 
 describe("World backups", () => {
@@ -87,6 +88,109 @@ describe("World backups", () => {
   it("refuses a world without save", async () => {
     fs.mkdirSync(path.join(root, "fresh"));
     assert.match((await worlds.backup("fresh", 5))!, /nothing to back up/i);
+  });
+
+  describe("of the running world", () => {
+    let controller: AbortController;
+    let during: () => void;
+
+    beforeEach(() => {
+      controller = new AbortController();
+      during = () => {};
+      running = "survival";
+      const repository = new SqliteWorldRepository(new SqliteStore(":memory:"));
+      worlds = new WorldService(root, repository, () => running, () => orphan, async (work) => {
+        during();
+        return work(controller.signal);
+      });
+    });
+
+    it("copies it once saved, without the lock of the server", async () => {
+      fs.writeFileSync(path.join(root, "survival", "session.lock"), "x");
+      during = () => save("saved");
+      assert.equal(await worlds.backup("survival", 5), undefined);
+      const [{ id, auto }] = worlds.backups("survival");
+      assert.equal(auto, false);
+      const copy = path.join(root, ".backups", "survival", id);
+      assert.deepEqual(fs.readdirSync(copy), ["level.dat"]);
+      assert.equal(fs.readFileSync(path.join(copy, "level.dat"), "utf8"), "saved");
+    });
+
+    it("leaves nothing of a copy dropped by the server stopping", async () => {
+      const copies = path.join(root, ".backups", "survival");
+      let checks = 0;
+      let partial: string[] = [];
+      // In the middle of the copy: the folder is made, not its files
+      controller.signal.throwIfAborted = () => {
+        if (++checks < 2) return;
+        partial = fs.readdirSync(copies);
+        throw new SaveError("The server stopped");
+      };
+      assert.equal(await worlds.backup("survival", 5), "The server stopped");
+      assert.equal(partial.length, 1);
+      assert.deepEqual(worlds.backups("survival"), []);
+      assert.deepEqual(fs.readdirSync(copies), []);
+      assert.equal(worlds.isBusy("survival"), false);
+    });
+
+    it("tries again when a player file is replaced during the copy", async () => {
+      let checks = 0;
+      controller.signal.throwIfAborted = () => {
+        if (++checks === 2) throw Object.assign(new Error("gone"), { code: "ENOENT" });
+      };
+      assert.equal(await worlds.backup("survival", 5), undefined);
+      assert.equal(worlds.backups("survival").length, 1);
+    });
+
+    it("tells a failure of the copy", async () => {
+      during = () => controller.abort(new Error("disk full"));
+      await assert.rejects(worlds.backup("survival", 5), /disk full/);
+    });
+
+    it("does not restore it", async () => {
+      await worlds.backup("survival", 5);
+      const [{ id }] = worlds.backups("survival");
+      assert.match(String(await worlds.restore("survival", id)), /stop the server/i);
+    });
+  });
+
+  it("prunes the automatic backups apart from the others", async () => {
+    for (const auto of [false, false, true, true, true]) {
+      await worlds.backup("survival", 2, auto);
+      await tick();
+    }
+    assert.deepEqual(worlds.backups("survival").map(({ auto }) => auto), [true, true, false, false]);
+    assert.ok(worlds.backups("survival").every(({ time }) => !Number.isNaN(time.getTime())));
+
+    await worlds.backup("survival", 1);
+    assert.deepEqual(worlds.backups("survival").map(({ auto }) => auto), [false, true, true]);
+    await worlds.restore("survival", worlds.backups("survival")[1].id);
+    assert.equal(read(), "first");
+  });
+
+  it("backs up a stopped world after its own copy, not waiting for the others", async () => {
+    fs.mkdirSync(path.join(root, "other"));
+    fs.writeFileSync(level("other"), "other");
+    let order = "";
+    const other = worlds.backup("other", 5).then(() => (order += "other "));
+    const stopped = worlds.backupStopped("survival", 5);
+    assert.equal(worlds.isBusy("survival"), true, "blocked at once");
+    assert.equal(await stopped, undefined);
+    await other;
+
+    await tick();
+    const live = worlds.backup("survival", 3, true);
+    assert.equal(await worlds.backupStopped("survival", 5), undefined);
+    await live;
+    assert.equal(worlds.backups("survival").length, 3);
+  });
+
+  it("removes what a killed bot left of a copy", async () => {
+    const left = path.join(root, ".backups", "survival", ".partial-old");
+    fs.mkdirSync(left, { recursive: true });
+    await worlds.backup("survival", 0);
+    assert.equal(fs.existsSync(left), false);
+    assert.equal(worlds.backups("survival").length, 1);
   });
 
   it("holds the world while it copies it", async () => {

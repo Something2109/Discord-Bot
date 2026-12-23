@@ -11,6 +11,7 @@ import { Config } from "../Config";
 import { Updater } from "../Updater";
 import { GameEvent, Server, ServerStatus, Spawner } from "./Server";
 import { ServerConfig } from "./ServerConfig";
+import { SaveError } from "./WorldSave";
 
 /**
  * A fake java process: lines are written to its output by the test.
@@ -187,6 +188,61 @@ describe("Server", () => {
     assert.deepEqual(JSON.parse(child.input[0].slice("tellraw @a ".length)), {
       text: '[Discord] A"b: x /stop c\\ ế',
     });
+  });
+
+  it("holds the saving of the world only while online", async () => {
+    const server = makeServer();
+    await assert.rejects(server.whileSaved(async () => 1), SaveError);
+    await server.start();
+    await assert.rejects(server.whileSaved(async () => 1), SaveError);
+    child.print('Done (1s)! For help, type "help"');
+    await tick();
+
+    const work = server.whileSaved(async () => "copied");
+    child.print("Automatic saving is now disabled");
+    child.print("Saved the game");
+    assert.equal(await work, "copied");
+    await tick();
+    assert.deepEqual(child.input, ["save-off", "save-all flush", "save-on"]);
+  });
+
+  it("drops the work on the saved world when it stops or crashes", async () => {
+    const server = makeServer();
+    for (const end of [() => server.stop(), () => child.close(1)]) {
+      await server.start();
+      child.print('Done (1s)! For help, type "help"');
+      await tick();
+      const work = assert.rejects(server.whileSaved(async () => 1), SaveError);
+      await end();
+      await work;
+      await tick();
+      if (child.input.includes("stop")) assert.deepEqual(child.input.slice(-2), ["save-on", "stop"]);
+      child.close(0);
+    }
+  });
+
+  it("drops the work when the server stops or saves without the bot", async () => {
+    const server = makeServer();
+    await server.start();
+    child.print('Done (1s)! For help, type "help"');
+    for (const change of [
+      () => child.print("Stopping server"),
+      () => server.command("/stop"),
+      () => server.command("save-all"),
+      () => server.command("save-on"),
+    ]) {
+      await tick();
+      const work = server.whileSaved((signal) => new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
+      }));
+      child.print("Automatic saving is now disabled");
+      child.print("Saved the game");
+      await tick();
+      change();
+      await assert.rejects(work, SaveError);
+    }
+    await tick();
+    assert.deepEqual(child.input.slice(-2), ["save-on", "save-on"]);
   });
 
   it("does not start a world that is blocked", async () => {

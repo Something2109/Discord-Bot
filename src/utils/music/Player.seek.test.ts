@@ -28,7 +28,7 @@ describe("Player seek", () => {
     // Plays for real without a voice connection, except reading the audio
     AudioPlayer.prototype.play = function (this: AudioPlayer) {
       played++;
-      const resource = { playbackDuration: 0, readable: true, playStream: new Readable({ read() {} }) };
+      const resource = { playbackDuration: 0, readable: true, silencePaddingFrames: 5, silenceRemaining: -1, playStream: new Readable({ read() {} }) };
       (this as any).state = { status: AudioPlayerStatus.Playing, resource, onStreamError() {} };
     };
     player = new Player();
@@ -113,6 +113,38 @@ describe("Player seek", () => {
       assert.notEqual(player.position, 90);
     });
   }
+
+  it("drops the late audio of a seek when the song ended", async () => {
+    player.list.push({ url: "https://youtu.be/b", title: "B" });
+    const seeking = player.seek(90);
+    await tick();
+    (player as any).onIdle();
+    sources[0].stream.push(Buffer.concat([HEADER, AUDIO]));
+    await assert.rejects(seeking, /changed/);
+    assert.equal(player.current?.title, "B");
+    assert.notEqual(player.position, 90);
+  });
+
+  it("stays paused when paused while a seek loads", async () => {
+    const seeking = player.seek(90);
+    await tick();
+    AudioPlayer.prototype.play.call(player, {} as never);
+    assert.equal(player.pause(), true);
+    sources[0].stream.push(Buffer.concat([HEADER, AUDIO]));
+    await assert.rejects(seeking, /paused/);
+    assert.equal(player.isPaused, true);
+  });
+
+  it("skips a paused song", async () => {
+    player.list.push({ url: "https://youtu.be/b", title: "B" });
+    AudioPlayer.prototype.play.call(player, {} as never);
+    player.pause();
+    assert.deepEqual(player.skip(null).map(({ title }) => title), ["A"]);
+    await tick();
+    assert.equal(player.current?.title, "B");
+    assert.deepEqual(sources.map(({ url }) => url), ["https://youtu.be/b"]);
+    assert.equal(played, 2, "A, then B");
+  });
 
   it("only takes the last of two seeks", async () => {
     const first = player.seek(90);

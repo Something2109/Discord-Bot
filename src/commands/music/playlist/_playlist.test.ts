@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { readOptions, tokenize } from "../../../utils/command/Cli";
 import type { AnyCommand, Reply, Result } from "../../../utils/command/Command";
-import { buildRows } from "../../../utils/command/Components";
+import { buildRows, withValue } from "../../../utils/command/Components";
 import { Database } from "../../../utils/database/Database";
 import { MusicManager } from "../../../utils/music/MusicManager";
 import type { AudioInfo } from "../../../utils/music/Player";
@@ -143,6 +143,21 @@ describe("music playlist", () => {
     ]);
     assert.doesNotThrow(() => buildRows(reply));
     assert.equal(await run(show, "nothing"), "No playlist named nothing");
+  });
+
+  it("shows a long name typed in another Unicode form", async () => {
+    const name = "ế".repeat(50).normalize("NFC");
+    playlists().save(name, [song("A")]);
+    const reply = (await run(show, `"${name.normalize("NFD")}"`)) as Reply;
+    assert.equal(reply.description, `${name}, page 1 of 1:`);
+    assert.doesNotThrow(() => buildRows(reply));
+  });
+
+  it("plays a name between single quotes from the menu", async () => {
+    playlists().save("'chill'", [song("A")]);
+    const { select } = (await run(list, "")) as Reply;
+    const line = withValue(select!.command, select!.choices[0].value);
+    assert.deepEqual(tokenize(line).slice(3), ["'chill'"]);
   });
 
   it("suggests the names whatever their case", () => {

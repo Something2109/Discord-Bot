@@ -42,10 +42,10 @@ function decodeId(id: string): ComponentAction | undefined {
 }
 
 /**
- * Add a chosen value to the command line, quoted if it has spaces.
+ * Add a chosen value to the command line, quoted if it has spaces or single quotes.
  */
 function withValue(command: string, value: string) {
-  return `${command} ${/\s/.test(value) ? `"${value}"` : value}`;
+  return `${command} ${/[\s']/.test(value) ? `"${value}"` : value}`;
 }
 
 const styles: Record<ButtonStyle, DiscordButtonStyle> = {

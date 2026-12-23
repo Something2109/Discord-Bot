@@ -223,7 +223,7 @@ class Player extends AudioPlayer {
       // The header of the file comes before the audio is asked for, so only
       // the first packet to play tells that the seek worked
       await once(resource.playStream, "readable");
-      if (this.seeking !== seeking) throw new Error("the song changed while the audio was loading");
+      if (this.seeking !== seeking) throw new Error("the song changed or was paused while the audio was loading");
       this.playResource(resource, seconds);
     } catch (error) {
       this.drop(stream, resource?.playStream);
@@ -303,6 +303,13 @@ class Player extends AudioPlayer {
     return songs.length;
   }
 
+  /** Pause the song. A seek still loading is dropped, as it would resume it. */
+  public pause(interpolateSilence?: boolean): boolean {
+    const paused = super.pause(interpolateSilence);
+    if (paused) this.seeking = undefined;
+    return paused;
+  }
+
   /**
    * Skip the playing song and next song in the queue.
    * @param number The number of the song to be skipped.
@@ -317,9 +324,11 @@ class Player extends AudioPlayer {
       }
     }
     this.seeking = undefined;
-    super.stop();
+    const loading = this.starting !== undefined;
+    // A paused player never plays the silence it would end the song with
+    super.stop(this.isPaused);
     // Skipped while loading: the player is idle, so no event moves on
-    if (this.starting) {
+    if (loading) {
       this.starting = undefined;
       this.onIdle();
     }

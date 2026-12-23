@@ -8,9 +8,12 @@ export default defineCommand<{ name: string; page?: number }>({
   options: [nameOption, { name: "page", description: "The page of the playlist", type: "integer" }],
   guild: true,
   run(context) {
-    const { name, page: wanted = 1 } = context.options;
-    const songs = playlists(context)?.songs(name);
-    if (!songs) return unknown(name);
+    const { name: typed, page: wanted = 1 } = context.options;
+    const saved = playlists(context);
+    // The name as it is saved is short enough for the buttons
+    const name = saved?.find(typed);
+    const songs = name && saved?.songs(name);
+    if (!songs) return unknown(typed);
 
     const { page, pages, fields } = songPage(songs, wanted);
     const show = `music playlist show "${name}"`;

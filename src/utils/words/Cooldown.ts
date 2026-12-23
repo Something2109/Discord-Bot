@@ -24,8 +24,10 @@ class Cooldown {
     }
   }
 
-  isWaiting(scope: CooldownTarget, counting: boolean): boolean {
-    return this.waits.has(key(scope, counting));
+  /** The milliseconds left of a wait, 0 if there is none. */
+  left(scope: CooldownTarget, counting: boolean, seconds: number, now: number): number {
+    const wait = this.waits.get(key(scope, counting));
+    return wait ? Math.max(0, wait.time + seconds * 1000 - now) : 0;
   }
 
   start(scope: CooldownTarget, counting: boolean, now: number) {

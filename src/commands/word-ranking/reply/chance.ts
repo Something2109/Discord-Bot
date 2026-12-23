@@ -1,4 +1,5 @@
 import { defineCommand } from "../../../utils/command/Command";
+import { DEFAULT_CHANCE } from "../../../utils/database/WordRules";
 import { noGuildData, suggestWords, wordList, wordRules } from "../_group";
 
 const showChance = (percent: number) => (percent >= 100 ? "every time" : `${percent}% of the times`);
@@ -22,10 +23,11 @@ export default defineCommand<{ word?: string; percent?: number }>({
     if (!word) {
       if (percent !== undefined) return "Give the word to set the chance of.";
       const chances = rules.chances();
-      if (chances.length === 0) return "Every word is answered every time.";
+      if (chances.length === 0) return `Every word is answered ${showChance(DEFAULT_CHANCE)}.`;
+      const lines = chances.map((item) => `${item.word}: ${item.percent}%`);
       return {
         title: "Chance of a reply",
-        description: chances.map((item) => `${item.word}: ${item.percent}%`).join("\n").slice(0, 4000),
+        description: [...lines, `The other words: ${DEFAULT_CHANCE}%`].join("\n").slice(0, 4000),
       };
     }
 

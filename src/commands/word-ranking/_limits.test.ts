@@ -127,17 +127,18 @@ describe("word ranking limits", () => {
 
   it("sets and shows the chance of a reply", async () => {
     Database.get("g1")!.words.add("sometimes");
-    assert.equal(await run(chance), "Every word is answered every time.");
-    assert.equal(await run(chance, "sometimes"), "sometimes is answered every time.");
+    assert.equal(await run(chance), "Every word is answered 1% of the times.");
+    assert.equal(await run(chance, "sometimes"), "sometimes is answered 1% of the times.");
     assert.equal(await run(chance, "sometimes 30"),
       "sometimes is now answered 30% of the times, and still counted every time."
     );
     assert.equal(await run(chance, "SOMETIMES"), "sometimes is answered 30% of the times.");
-    assert.equal(await run(chance), "sometimes: 30%");
+    assert.equal(await run(chance), "sometimes: 30%\nThe other words: 1%");
     assert.equal(await run(chance, "sometimes 101"), "Give 0 to 100 percent, 100 to answer every time.");
     assert.equal(await run(chance, '"" 50'), "Give the word to set the chance of.");
     assert.equal(await run(chance, "nope 50"), "The word nope is not tracked.");
     assert.equal(await run(chance, "sometimes 100"), "sometimes is now answered every time.");
+    assert.equal(await run(chance, "sometimes"), "sometimes is answered every time.");
     assert.equal(chance.permission, "ManageGuild");
   });
 });

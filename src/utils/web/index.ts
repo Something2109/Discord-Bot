@@ -5,7 +5,7 @@ import { Database } from "../database/Database";
 import { DiscordInfo } from "../discord/DiscordInfo";
 import { images } from "../images/ImageStore";
 import { Logger } from "../Logger";
-import { server, worlds } from "../mc-server/instance";
+import { server, whitelist, worlds } from "../mc-server/instance";
 import { ServerStatus } from "../mc-server/Server";
 import { MusicManager } from "../music/MusicManager";
 import { PanelState } from "./types";
@@ -44,6 +44,7 @@ function startWebPanel(client: Client) {
       images: images.list(),
       words: guildId ? wordState(guildId) : undefined,
       server: await serverState(),
+      whitelist: whitelist.info(),
       worlds: worldState(),
     }),
   });

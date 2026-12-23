@@ -245,6 +245,23 @@ describe("Server", () => {
     assert.deepEqual(child.input.slice(-2), ["save-on", "save-on"]);
   });
 
+  it("gives the answer to a command, or why there is none", async () => {
+    const server = makeServer();
+    await assert.rejects(server.ask("list", /^There are/), /not online/);
+    await server.start();
+    child.print('Done (1s)! For help, type "help"');
+    await tick();
+    const answer = server.ask("list", /^There are (\d+)/);
+    await tick();
+    child.print("There are 3 players");
+    assert.equal((await answer)[1], "3");
+
+    const stopped = assert.rejects(server.ask("list", /^There are/), /stopped/);
+    await tick();
+    child.close(1);
+    await stopped;
+  });
+
   it("does not start a world that is blocked", async () => {
     const server = makeServer();
     server.blocked = (world) => `${world} is being copied`;

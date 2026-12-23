@@ -1,0 +1,19 @@
+import { defineCommand } from "../../utils/command/Command";
+import { checkGuild } from "../../utils/mc-server/checkGuild";
+import { suggestPlayers, whitelist } from "./_group";
+
+export default defineCommand<{ name: string }>({
+  name: "remove",
+  description: "Remove a player from the whitelist",
+  options: [
+    {
+      name: "name",
+      description: "The name of the player in Minecraft",
+      required: true,
+      autocomplete: suggestPlayers,
+    },
+  ],
+  permission: "ManageGuild",
+  before: checkGuild,
+  run: ({ options }) => whitelist.remove(options.name.trim()),
+});

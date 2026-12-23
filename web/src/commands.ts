@@ -1,6 +1,12 @@
 /** The command lines the panel runs. */
 export const COMMANDS = {
   server: { start: "mc-server start", console: "mc-server cmd" },
+  whitelist: {
+    add: "mc-whitelist add",
+    remove: "mc-whitelist remove",
+    on: "mc-whitelist on",
+    off: "mc-whitelist off",
+  },
   version: {
     current: "mc-version current",
     list: "mc-version list",

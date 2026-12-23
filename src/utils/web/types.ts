@@ -175,6 +175,14 @@ export type ServerInfo = {
   settings: SettingInfo[];
 };
 
+export type WhitelistInfo = {
+  enabled: boolean;
+  /** The names, sorted. */
+  players: string[];
+  /** Why the players cannot be read. */
+  error?: string;
+};
+
 export type LogLine = { id: number; text: string };
 
 /** The server log lines after the one asked for. */
@@ -194,5 +202,6 @@ export type PanelState = {
   images: string[];
   words?: WordsInfo;
   server: ServerInfo;
+  whitelist: WhitelistInfo;
   worlds: WorldInfo[];
 };

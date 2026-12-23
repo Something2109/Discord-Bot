@@ -7,12 +7,16 @@ import { Updater } from "../Updater";
 import { AutoBackup } from "./AutoBackup";
 import { ChatBridge } from "./ChatBridge";
 import { Server } from "./Server";
+import { Whitelist } from "./Whitelist";
 import { WorldService } from "./world/WorldService";
 
 /**
  * The Minecraft server, shared by all the guilds.
  */
 const server = new Server();
+
+/** Who may join the server, shared by all the guilds too. */
+const whitelist = new Whitelist(server);
 
 /**
  * Where the server sends its updates, the channel of the last command.
@@ -116,4 +120,4 @@ ConsoleLineInterface.onExit(async () => {
   await worlds.settled();
 });
 
-export { chatBridge, connectChat, server, serverUpdater, worlds };
+export { chatBridge, connectChat, server, serverUpdater, whitelist, worlds };

@@ -41,6 +41,12 @@ const DEATH = new RegExp(
     ")\\b"
 );
 
+/** What a log line says, without its prefix, undefined for a line without one. */
+function messageOf(line: string): string | undefined {
+  const prefix = line.match(PREFIX);
+  return prefix ? line.slice(prefix[0].length).trimEnd() : undefined;
+}
+
 /**
  * Read the server event of a log line.
  * Lines written by players start with < after the prefix, and the messages
@@ -49,9 +55,8 @@ const DEATH = new RegExp(
  * @returns The event, or undefined for the other lines.
  */
 function parseLine(line: string): ServerEvent | undefined {
-  const prefix = line.match(PREFIX);
-  if (!prefix) return undefined;
-  const message = line.slice(prefix[0].length).trimEnd();
+  const message = messageOf(line);
+  if (message === undefined) return undefined;
 
   if (DONE.test(message)) return { type: "done" };
   if (SAVED.test(message)) return { type: "saved" };
@@ -73,4 +78,4 @@ function parseLine(line: string): ServerEvent | undefined {
   return undefined;
 }
 
-export { parseLine, ServerEvent };
+export { messageOf, parseLine, ServerEvent };

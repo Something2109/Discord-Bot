@@ -8,6 +8,7 @@ import { LogBuffer } from "./LogBuffer";
 import { ServerEvent, parseLine } from "./LogParser";
 import { readLines } from "./readLines";
 import { ServerConfig } from "./ServerConfig";
+import { ServerAnswers } from "./ServerAnswers";
 import { SaveError, SaveWorld, WorldSave } from "./WorldSave";
 
 /**
@@ -65,6 +66,7 @@ class Server {
   public onStopped?: (world: string) => void;
   /** Why a world cannot be started now, if it cannot. */
   public blocked?: (world: string) => string | undefined;
+  private readonly answers = new ServerAnswers((command) => this.command(command));
   private resolveExit?: () => void;
 
   constructor(
@@ -198,6 +200,14 @@ class Server {
   }
 
   /**
+   * Run a command in the server console and wait for its answer.
+   * @param answer All the answers it may have.
+   */
+  ask(command: string, answer: RegExp) {
+    return this.answers.ask(command, answer);
+  }
+
+  /**
    * Show a message of Discord to the players, only as text.
    * @returns False if nobody could read it.
    */
@@ -259,6 +269,16 @@ class Server {
 
   set updater(updater: Updater) {
     this.updateSender = updater;
+  }
+
+  /** The folder of the server, with its own files. */
+  get directory() {
+    return this.Config.Directory;
+  }
+
+  /** A value of server.properties, undefined if it is not set. */
+  property(key: string) {
+    return this.Config.readProperty(key);
   }
 
   /**
@@ -342,6 +362,7 @@ class Server {
     this.log.add(line);
     this.logger.log(line);
 
+    this.answers.read(line);
     const event = parseLine(line);
     switch (event?.type) {
       case "done":
@@ -455,6 +476,7 @@ class Server {
     this.process = undefined;
     this.state = ServerStatus.Offline;
     this.saving.stop();
+    this.answers.stop();
     this.players.clear();
     this.clearIdleTimer();
     clearTimeout(this.killTimer);

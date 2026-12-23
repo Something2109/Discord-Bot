@@ -106,6 +106,14 @@ Before starting, the bot checks that the java program (`mc.java`) is recent enou
 
 `mc-server log [lines]` shows the last lines of the server (console and web panel), and the web panel follows the log live. `mc-server cmd <command>` runs a command in the server console, like `mc-server cmd whitelist add Steve`. The console and web panel can run any command. On Discord it needs Manage Server, works only while the server runs a world of that guild, and allows only `list`, `say`, `whitelist add/remove/list`, `time set/query` and `weather`, since the server console runs as op.
 
+Who can join is managed with the `mc-whitelist` commands, and in the web panel:
+
+- `mc-whitelist list`: the players, and if the whitelist is on. Everyone can use it, also while the server is stopped.
+- `mc-whitelist add <name>`, `mc-whitelist remove <name>`, `mc-whitelist on`: need Manage Server on Discord, and the server online with a world of that Discord server. They tell the real answer of the server.
+- `mc-whitelist off`: only from the console and the web panel.
+
+Minecraft keeps the whitelist off by default: until it is turned on, everyone can join. It is one list for all the worlds and Discord servers. Operators always get in, and a player removed while playing is not kicked, unless `enforce-whitelist` is set in `server.properties`.
+
 ## Minecraft worlds
 
 The world folders in `MC_WORLD_DIR` are the worlds of the server: a folder with a `level.dat` is a world, an empty folder a new world the server generates on its first start. The bot saves a name, a description and the servers allowed to start each world, managed with the `world` commands:

@@ -253,6 +253,23 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 9) {
+      // Version 9: the users tagged instead of the author when a word is said
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS word_mention (
+          guild_id TEXT NOT NULL,
+          word TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          PRIMARY KEY (guild_id, word, user_id),
+          FOREIGN KEY (guild_id, word)
+            REFERENCES banned_word(guild_id, word) ON DELETE CASCADE
+        );
+        PRAGMA user_version = 9;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

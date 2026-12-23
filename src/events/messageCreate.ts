@@ -1,4 +1,4 @@
-import { Events, Message } from "discord.js";
+import { Events, Message, userMention } from "discord.js";
 import { images } from "../utils/images/ImageStore";
 import { CustomClient } from "../utils/Client";
 import { Database } from "../utils/database/Database";
@@ -36,10 +36,14 @@ module.exports = {
     // A deleted image leaves only the sentence
     const file = reply?.image ? images.path(reply.image) : undefined;
     const sentence = reply?.sentence || (file ? "" : "Stop saying the banned word");
+    // The users bound to a word are tagged in place of who said it
+    const bound = guildData.mentions.of(said);
+    const tagged = bound.length > 0 ? bound : [message.author.id];
+    const mentions = bound.length > 0 ? bound.map(userMention).join(" ") : `${message.author}`;
     const answer = {
-      content: sentence ? `${sentence}, ${message.author}` : `${message.author}`,
+      content: sentence ? `${sentence}, ${mentions}` : mentions,
       // A saved message must not be able to ping everyone or a role
-      allowedMentions: { users: [message.author.id], repliedUser: true },
+      allowedMentions: { users: tagged, repliedUser: bound.length === 0 },
     };
 
     // Without the permission to attach files, the text is still sent

@@ -80,7 +80,7 @@ class WordList {
     // The counts follow the word: add it, move them, remove the old one
     this.transaction(() => {
       this.add(next, { anywhere, disguised });
-      for (const table of ["word_count", "word_day", "reply_binding"]) {
+      for (const table of ["word_count", "word_day", "reply_binding", "word_mention"]) {
         this.store.db
           .prepare(`UPDATE ${table} SET word = ? WHERE guild_id = ? AND word = ?`)
           .run(wordKey(next), this.guildId, current.word);

@@ -237,6 +237,8 @@ class SqliteStore {
           FOREIGN KEY (guild_id, word)
             REFERENCES banned_word(guild_id, word) ON DELETE CASCADE
         );
+        -- The web panel reads the periods every few seconds
+        CREATE INDEX IF NOT EXISTS word_day_ranking ON word_day (guild_id, day, user_id, count);
         CREATE TABLE IF NOT EXISTS word_rule (
           guild_id TEXT PRIMARY KEY REFERENCES guild(id) ON DELETE CASCADE,
           cooldown INTEGER NOT NULL

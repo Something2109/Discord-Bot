@@ -52,7 +52,7 @@ describe("targets", () => {
   it("names what is saved, also once deleted", () => {
     assert.deepEqual(nameTargets([{ kind: "role", id: "21" }, { kind: "channel", id: "99" }], targets), [
       { kind: "role", id: "21", name: "@Game Mod" },
-      { kind: "channel", id: "99", name: "deleted channel 99" },
+      { kind: "channel", id: "99", name: "deleted channel 99", deleted: true },
     ]);
   });
 });

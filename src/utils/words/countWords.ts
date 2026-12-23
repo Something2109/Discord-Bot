@@ -17,9 +17,17 @@ function countWords(data: GuildData, message: SaidMessage, now = new Date()): st
   if (said.length === 0 || data.wordRules.isExempt(message.channelIds, message.roleIds)) return [];
 
   const seconds = data.wordRules.cooldown;
-  const counted = seconds > 0 ? data.cooldown.take(message.userId, said, seconds, now.getTime()) : said;
-  data.words.count(counted, message.userId, now);
-  return counted;
+  if (seconds === 0) {
+    data.cooldown.clear();
+    data.words.count(said, message.userId, now);
+    return said;
+  }
+
+  const ready = data.cooldown.ready(message.userId, said, seconds, now.getTime());
+  data.words.count(ready, message.userId, now);
+  // Only once saved: a failed count must not silence the word
+  data.cooldown.start(message.userId, ready, now.getTime());
+  return ready;
 }
 
 export { countWords };

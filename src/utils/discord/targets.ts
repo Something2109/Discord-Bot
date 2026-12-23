@@ -44,11 +44,15 @@ function findTarget(typed: string, targets: Target[]): Target | string {
 
 /** Add the names to saved channels and roles, which may be deleted since. */
 function nameTargets(saved: Exemption[], targets: Target[]): Target[] {
-  return saved.map(({ kind, id }) => ({
-    kind,
-    id,
-    name: targets.find((item) => item.kind === kind && item.id === id)?.name ?? `deleted ${kind} ${id}`,
-  }));
+  return saved.map(
+    ({ kind, id }) =>
+      targets.find((item) => item.kind === kind && item.id === id) ?? {
+        kind,
+        id,
+        name: `deleted ${kind} ${id}`,
+        deleted: true,
+      }
+  );
 }
 
 export { findTarget, guildTargets, nameTargets };

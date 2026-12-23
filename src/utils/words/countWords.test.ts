@@ -48,6 +48,24 @@ describe("countWords", () => {
     assert.deepEqual(say("bad bad", 11), ["bad", "bad"]);
   });
 
+  it("starts afresh once the cooldown was off", () => {
+    data.wordRules.setCooldown(60);
+    say("bad");
+    data.wordRules.setCooldown(0);
+    say("bad", 1);
+    data.wordRules.setCooldown(60);
+    assert.deepEqual(say("bad", 2), ["bad"]);
+  });
+
+  it("counts nothing and starts no wait when saving fails", () => {
+    data.wordRules.setCooldown(60);
+    store.db.exec("CREATE TRIGGER full BEFORE INSERT ON word_day BEGIN SELECT RAISE(ABORT, 'full'); END");
+    assert.throws(() => say("bad"), /full/);
+    assert.equal(total("bad"), 0);
+    store.db.exec("DROP TRIGGER full");
+    assert.deepEqual(say("bad", 1), ["bad"]);
+  });
+
   it("leaves out the exempt channels, their threads and the exempt roles", () => {
     data.wordRules.addExempt({ kind: "channel", id: "c9" });
     data.wordRules.addExempt({ kind: "role", id: "r9" });

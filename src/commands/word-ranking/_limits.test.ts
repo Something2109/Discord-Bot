@@ -62,6 +62,8 @@ describe("word ranking limits", () => {
     const [saved] = channels.values();
     channels.delete("11");
     assert.equal(await run(list), "deleted channel 11\n@Mod");
+    // A mention would only show as unknown
+    assert.equal(await run(list, "", "discord"), "deleted channel 11\n<@&21>");
     assert.equal(await run(remove, "11"), "deleted channel 11 is counted again.");
     channels.set("11", saved);
     assert.equal(await run(remove, "#general"), "#general is not exempt.");
@@ -73,6 +75,14 @@ describe("word ranking limits", () => {
     assert.deepEqual(await suggest(add, "GEN", "discord"), [{ name: "#general", value: "11" }]);
     assert.deepEqual(await suggest(add, "#", "cli"), [{ name: "#general", value: "#general" }]);
     assert.deepEqual(await suggest(remove, "", "cli"), [{ name: "@Mod", value: "@Mod" }]);
+  });
+
+  it("tells apart the roles of one name", async () => {
+    roles.set("22", { id: "22", name: "Mod" });
+    const query = { source: "discord", client, guildId: "g1", typed: "mod", given: {} } as never;
+    const names = (await add.options![0].autocomplete!(query)).map(({ name }) => name);
+    roles.delete("22");
+    assert.deepEqual(names, ["@Mod (21)", "@Mod (22)"]);
   });
 
   it("ranks a period", async () => {

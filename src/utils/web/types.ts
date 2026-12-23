@@ -106,7 +106,11 @@ export type Period = "all" | "week" | "month";
 export type Exemption = { kind: "channel" | "role"; id: string };
 
 /** A channel or a role with its name, like #general or @Mod. */
-export type Target = Exemption & { name: string };
+export type Target = Exemption & {
+  name: string;
+  /** True if it is saved but no longer in the server. */
+  deleted?: boolean;
+};
 
 /** How a banned word is matched. */
 export type WordOptions = {

@@ -4,7 +4,7 @@ import { readOptions, tokenize } from "../../utils/command/Cli";
 import type { Reply } from "../../utils/command/Command";
 import { CommandRegistry } from "../../utils/command/Registry";
 import help from "./help";
-import { HELP_TOPICS } from "./_helpTexts";
+import { WORD_RANKING_HELP } from "./_helpTexts";
 
 describe("word ranking help", () => {
   const run = async (line: string) => {
@@ -27,7 +27,7 @@ describe("word ranking help", () => {
   });
 
   it("explains every topic, with its commands read from the code", async () => {
-    for (const topic of Object.keys(HELP_TOPICS)) {
+    for (const topic of Object.keys(WORD_RANKING_HELP.topics!)) {
       for (const language of ["vi", "en"]) {
         const reply = (await run(`${topic} ${language}`)) as Reply;
         assert.ok(reply.description!.length < 4000, `${topic} ${language} is too long`);

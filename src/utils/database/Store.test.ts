@@ -5,6 +5,7 @@ import path from "node:path";
 import { chatLinks } from "./ChatLinks";
 import { WordList } from "./Lists";
 import { PlaylistList } from "./Playlists";
+import { ReplyChances } from "./ReplyChances";
 import { SqliteStore } from "./Store";
 
 describe("SqliteStore", () => {
@@ -32,7 +33,7 @@ describe("SqliteStore", () => {
       assert.deepEqual(new WordList(store, "g1").wordList(), [
         { word: "bad", count: 3, anywhere: false, disguised: false, lookalike: false },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 12);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 13);
     } finally {
       store.db.close();
     }
@@ -54,7 +55,7 @@ describe("SqliteStore", () => {
     try {
       assert.equal(new WordList(store, "g1").find("bad"), "bad");
       assert.equal(new PlaylistList(store, "g1").save("mix", [{ url: "https://youtu.be/a", title: "A" }]), undefined);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 12);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 13);
     } finally {
       store.db.close();
     }
@@ -143,7 +144,36 @@ describe("SqliteStore", () => {
       assert.deepEqual(store.db.prepare("SELECT code, enabled FROM command_rule").all().map((row) => ({ ...row })), [
         { code: "word-ranking.cooldown.*", enabled: 0 },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 12);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 13);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("moves the chances of the words to the chances of version 13, with the rules of their command", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    new WordList(old, "g1").add("bad");
+    old.db.exec(`
+      DROP TABLE reply_chance;
+      CREATE TABLE word_reply_chance (
+        guild_id TEXT NOT NULL, word TEXT NOT NULL, percent INTEGER NOT NULL, PRIMARY KEY (guild_id, word)
+      );
+      PRAGMA user_version = 12;
+      INSERT INTO word_reply_chance (guild_id, word, percent) VALUES ('g1', 'bad', 30);
+      INSERT INTO command_rule (guild_id, code, enabled) VALUES ('g1', 'word-ranking.reply.chance', 0);
+    `);
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(new ReplyChances(store, "g1").of(["bad"], "u1"), 30);
+      assert.deepEqual(store.db.prepare("SELECT code FROM command_rule").all().map((row) => row.code), [
+        "word-ranking.chance.*",
+      ]);
+      assert.equal(store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'word_reply_chance'").get(), undefined);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 13);
     } finally {
       store.db.close();
     }

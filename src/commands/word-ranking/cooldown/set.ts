@@ -1,6 +1,6 @@
 import { defineCommand } from "../../../utils/command/Command";
-import { noGuildData, wordRules } from "../_group";
-import { LONGEST, readTarget, showScope, showTarget, targetOptions } from "./_group";
+import { noGuildData, readTarget, showTarget, targetOptions, wordRules } from "../_group";
+import { LONGEST, showScope } from "./_group";
 
 export default defineCommand<{ seconds: number; word?: string; user?: string }>({
   name: "set",

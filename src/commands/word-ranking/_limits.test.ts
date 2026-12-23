@@ -13,7 +13,9 @@ import add from "./exempt/add";
 import list from "./exempt/list";
 import remove from "./exempt/remove";
 import ranking from "./ranking";
-import chance from "./reply/chance";
+import chances from "./chance/list";
+import unchance from "./chance/remove";
+import chance from "./chance/set";
 
 describe("word ranking limits", () => {
   let folder: string;
@@ -125,20 +127,25 @@ describe("word ranking limits", () => {
     for (const command of [cooldowns, list, ranking]) assert.equal(command.permission, undefined);
   });
 
-  it("sets and shows the chance of a reply", async () => {
+  it("sets, shows and removes the chance of a reply, like the cooldown", async () => {
     Database.get("g1")!.words.add("sometimes");
-    assert.equal(await run(chance), "Every word is answered 1% of the times.");
-    assert.equal(await run(chance, "sometimes"), "sometimes is answered 1% of the times.");
-    assert.equal(await run(chance, "sometimes 30"),
-      "sometimes is now answered 30% of the times, and still counted every time."
+    const order = "A user for a word first, then the user, then the word, then the server.";
+    assert.equal(await run(chances), `**The server**: 1%\n\n${order}`);
+    assert.equal(await run(chance), "Missing the option <percent>");
+    assert.equal(await run(chance, "50"), "The chance of the server is now 50%, still counted every time.");
+    assert.equal(await run(chance, "30 SOMETIMES"), "The chance of sometimes is now 30%, still counted every time.");
+    assert.equal(
+      await run(chance, '100 "" <@123>'),
+      "The chance of every word of <@123> is now 100%, still counted every time."
     );
-    assert.equal(await run(chance, "SOMETIMES"), "sometimes is answered 30% of the times.");
-    assert.equal(await run(chance), "sometimes: 30%\nThe other words: 1%");
-    assert.equal(await run(chance, "sometimes 101"), "Give 0 to 100 percent, 100 to answer every time.");
-    assert.equal(await run(chance, '"" 50'), "Give the word to set the chance of.");
-    assert.equal(await run(chance, "nope 50"), "The word nope is not tracked.");
-    assert.equal(await run(chance, "sometimes 100"), "sometimes is now answered every time.");
-    assert.equal(await run(chance, "sometimes"), "sometimes is answered every time.");
-    assert.equal(chance.permission, "ManageGuild");
+    assert.equal(await run(chance, "101"), "Give 0 to 100 percent, 100 to answer every time.");
+    assert.equal(await run(chance, "50 nope"), "The word nope is not tracked.");
+    const listed = ["**The server**: 50%", "**sometimes**: 30%", "**every word of <@123>**: 100%"];
+    assert.equal(await run(chances), `${listed.join("\n")}\n\n${order}`);
+    assert.match(await run(unchance), /^Give a word, a user or both\. The chance of the server is changed with set/);
+    assert.equal(await run(unchance, "sometimes"), "Removed the chance of sometimes, the one of the server applies.");
+    assert.equal(await run(unchance, "sometimes"), "There is no chance of sometimes.");
+    for (const command of [chance, unchance]) assert.equal(command.permission, "ManageGuild");
+    assert.equal(chances.permission, undefined);
   });
 });

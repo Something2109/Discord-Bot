@@ -22,7 +22,7 @@ describe("messageCreate", () => {
 
     const data = Database.get("g1")!;
     data.words.add("bad");
-    data.wordRules.setChance("bad", 100);
+    data.chances.set(100, { word: "bad" });
     data.wordRules.addExempt({ kind: "channel", id: "c9" });
     data.wordRules.addExempt({ kind: "role", id: "r9" });
   });
@@ -85,7 +85,7 @@ describe("messageCreate", () => {
   it("tags the users of the said word instead of the author", async () => {
     const data = Database.get("g1")!;
     data.words.add("hieu");
-    data.wordRules.setChance("hieu", 100);
+    data.chances.set(100, { word: "hieu" });
     data.mentions.add("hieu", "u7");
     data.mentions.add("hieu", "u8");
     const [answer] = await answers({ content: "hieu" });
@@ -100,7 +100,7 @@ describe("messageCreate", () => {
     const data = Database.get("g1")!;
     data.sentences.add("For anyone");
     data.words.add("quiet");
-    data.wordRules.setChance("quiet", 100);
+    data.chances.set(100, { word: "quiet" });
     data.mentions.add("quiet", "u7");
     const [tagOnly] = await answers({ content: "quiet" });
     assert.equal(tagOnly.content, "<@u7>");
@@ -116,10 +116,10 @@ describe("messageCreate", () => {
   it("still counts a word but does not answer it without the chance", async () => {
     const data = Database.get("g1")!;
     data.words.add("rare");
-    data.wordRules.setChance("rare", 0);
+    data.chances.set(0, { word: "rare" });
     assert.equal(await say({ content: "rare" }), 0);
     assert.equal(data.words.ranking("rare")[0].count, 1);
-    data.wordRules.setChance("rare", 100);
+    data.chances.set(100, { word: "rare" });
     assert.equal(await say({ content: "rare" }), 1);
   });
 

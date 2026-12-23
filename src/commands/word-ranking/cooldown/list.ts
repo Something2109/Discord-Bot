@@ -1,6 +1,5 @@
 import { defineCommand } from "../../../utils/command/Command";
-import { noGuildData, wordRules } from "../_group";
-import { showTarget } from "./_group";
+import { noGuildData, showTarget, wordRules } from "../_group";
 
 const showSeconds = (seconds: number) => (seconds > 0 ? `${seconds} seconds` : "none");
 

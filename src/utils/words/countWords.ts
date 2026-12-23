@@ -13,9 +13,11 @@ type SaidMessage = {
  * Count the banned words of a message, by the rules of the guild.
  * A word with a cooldown counts once for each user in that time,
  * and is answered once in the scope of the cooldown: the guild, the word, the user or both.
+ * The answer is then given only by the chance of its words.
+ * @param random A number from 0 to 1, below the chance to answer.
  * @returns The words to answer, none if the message needs no answer.
  */
-function countWords(data: GuildData, message: SaidMessage, now = new Date()): string[] {
+function countWords(data: GuildData, message: SaidMessage, now = new Date(), random = Math.random()): string[] {
   const said = data.words.said(message.text);
   if (said.length === 0 || data.wordRules.isExempt(message.channelIds, message.roleIds)) return [];
 
@@ -44,10 +46,14 @@ function countWords(data: GuildData, message: SaidMessage, now = new Date()): st
     waits.push({ scope, counting: false });
   }
 
+  // A silent bot starts no wait to answer: the next one may be answered
+  const silent = answered.length > 0 && random * 100 >= data.chances.of(answered, userId);
   data.words.count(counted, userId, now);
   // Only once saved: a failed count must not silence the word
-  for (const { scope, counting } of waits) data.cooldown.start(scope, counting, time);
-  return answered;
+  for (const { scope, counting } of waits) {
+    if (counting || !silent) data.cooldown.start(scope, counting, time);
+  }
+  return silent ? [] : answered;
 }
 
 export { countWords };

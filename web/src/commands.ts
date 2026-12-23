@@ -52,7 +52,7 @@ export const COMMANDS = {
     remove: "word-ranking reply remove",
   },
   wordLimits: {
-    cooldown: "word-ranking cooldown",
+    cooldown: "word-ranking cooldown set",
     exempt: "word-ranking exempt add",
     count: "word-ranking exempt remove",
   },

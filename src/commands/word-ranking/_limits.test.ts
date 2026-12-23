@@ -6,7 +6,9 @@ import { ChannelType, Collection } from "discord.js";
 import { readOptions, tokenize } from "../../utils/command/Cli";
 import type { AnyCommand, Reply, Surface } from "../../utils/command/Command";
 import { Database } from "../../utils/database/Database";
-import cooldown from "./cooldown";
+import cooldowns from "./cooldown/list";
+import unset from "./cooldown/remove";
+import cooldown from "./cooldown/set";
 import add from "./exempt/add";
 import list from "./exempt/list";
 import remove from "./exempt/remove";
@@ -38,14 +40,27 @@ describe("word ranking limits", () => {
     fs.rmSync(folder, { recursive: true, force: true });
   });
 
-  it("sets and shows the cooldown", async () => {
-    assert.equal(await run(cooldown), "There is no cooldown: every time counts.");
-    assert.match(await run(cooldown, "60"), /now counts once every 60 seconds, the bot is silent meanwhile/);
-    assert.equal(await run(cooldown), "Each word of a user counts once every 60 seconds.");
+  it("sets and shows the cooldown of the server", async () => {
+    assert.equal(await run(cooldowns), "**The server**: none\n\nA word for a user first, then the word, then the user, then the server.");
+    assert.equal(await run(cooldown), "Missing the option <seconds>");
+    assert.equal(await run(cooldown, "60"), "The cooldown of the server is now 60 seconds, the bot is silent meanwhile.");
     for (const wrong of ["-1", "86401"]) {
       assert.equal(await run(cooldown, wrong), "Give 0 to 86400 seconds, 0 for no cooldown.");
     }
-    assert.equal(await run(cooldown, "0"), "Removed the cooldown: every time counts.");
+    assert.equal(await run(cooldown, "0"), "Removed the cooldown of the server: every time counts.");
+  });
+
+  it("sets and removes the cooldown of a word, a user or both", async () => {
+    Database.get("g1")!.words.add("rude");
+    assert.equal(await run(cooldown, "5 RUDE"), "The cooldown of rude is now 5 seconds, the bot is silent meanwhile.");
+    assert.equal(await run(cooldown, '7 "" <@123>'), "The cooldown of every word of <@123> is now 7 seconds, the bot is silent meanwhile.");
+    assert.equal(await run(cooldown, "0 rude 123"), "Removed the cooldown of rude for <@123>: every time counts.");
+    assert.equal(await run(cooldown, "5 nope"), "The word nope is not tracked.");
+    assert.equal(await run(cooldown, '5 "" someone'), "Give a user, like @Name or the id.");
+    assert.match(await run(cooldowns), /\*\*rude\*\*: 5 seconds\n\*\*rude for <@123>\*\*: none\n\*\*every word of <@123>\*\*: 7 seconds/);
+    assert.equal(await run(unset), "Give a word, a user or both. The cooldown of the server is changed with set, 0 for none.");
+    assert.equal(await run(unset, "rude"), "Removed the cooldown of rude, the one of the server applies.");
+    assert.equal(await run(unset, "rude"), "There is no cooldown of rude.");
   });
 
   it("exempts channels and roles", async () => {
@@ -100,7 +115,7 @@ describe("word ranking limits", () => {
   });
 
   it("lets only managers change the limits", () => {
-    for (const command of [cooldown, add, remove]) assert.equal(command.permission, "ManageGuild");
-    for (const command of [list, ranking]) assert.equal(command.permission, undefined);
+    for (const command of [cooldown, unset, add, remove]) assert.equal(command.permission, "ManageGuild");
+    for (const command of [cooldowns, list, ranking]) assert.equal(command.permission, undefined);
   });
 });

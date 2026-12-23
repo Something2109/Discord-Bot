@@ -1,9 +1,7 @@
-import type { Language } from "./_group";
-
-type Texts = { [language in Language]: string };
+import type { GroupHelp } from "../../utils/command/groupHelp";
 
 /** How a message is handled, the first page of help. */
-export const HELP_OVERVIEW: Texts = {
+const HELP_OVERVIEW: GroupHelp["overview"] = {
   vi: [
     "Bot theo dõi các từ cấm, đếm ai nói, và trả lời theo luật của server. Với mỗi tin nhắn:",
     "1. **Tìm từ**: tìm các từ đang theo dõi trong tin nhắn (`word`).",
@@ -16,8 +14,6 @@ export const HELP_OVERVIEW: Texts = {
     "",
     "Một tin nhắn có nhiều từ vẫn chỉ được trả lời một lần, gộp các từ lại.",
     "Muốn biết bot sẽ làm gì với một câu cụ thể, dùng `/word-ranking check`.",
-    "",
-    "**Chủ đề**: chạy `/word-ranking help topic:<chủ đề>` để xem kỹ từng phần.",
   ].join("\n"),
   en: [
     "The bot tracks banned words, counts who says them, and answers by the rules of the server. For each message:",
@@ -31,13 +27,11 @@ export const HELP_OVERVIEW: Texts = {
     "",
     "A message with several words is still answered once, for all of them.",
     "To know what the bot would do with a given text, use `/word-ranking check`.",
-    "",
-    "**Topics**: run `/word-ranking help topic:<topic>` to see each part in detail.",
   ].join("\n"),
 };
 
 /** The topics of help, in the order a message goes through them. */
-export const HELP_TOPICS: { [topic: string]: { summary: Texts; details: Texts } } = {
+const HELP_TOPICS: GroupHelp["topics"] = {
   word: {
     summary: { vi: "Các từ cấm và cách tìm chúng", en: "The banned words and how they are found" },
     details: {
@@ -290,3 +284,5 @@ export const HELP_TOPICS: { [topic: string]: { summary: Texts; details: Texts } 
     },
   },
 };
+
+export const WORD_RANKING_HELP: GroupHelp = { overview: HELP_OVERVIEW, topics: HELP_TOPICS };

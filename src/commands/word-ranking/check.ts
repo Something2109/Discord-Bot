@@ -5,7 +5,8 @@ import type { CooldownTarget } from "../../utils/database/WordRules";
 import { showReply } from "../../utils/replies/search";
 import { planWords, WordPlan } from "../../utils/words/countWords";
 import { planAnswer } from "../../utils/words/planAnswer";
-import { Language, languageOption, noGuildData, readLanguage } from "./_group";
+import { isLanguage, Language, languageOption, readLanguage } from "../../utils/command/groupHelp";
+import { noGuildData } from "./_group";
 
 const TEXTS = {
   vi: {
@@ -86,8 +87,8 @@ export default defineCommand<{ text: string; user?: string; language?: string }>
     const data = Database.get(context.guildId);
     if (!data) return noGuildData;
     const language = readLanguage(context.options.language);
-    if (!(language in TEXTS)) return language;
-    const texts = TEXTS[language as Language];
+    if (!isLanguage(language)) return language;
+    const texts = TEXTS[language];
 
     const userId = context.options.user || context.interaction?.user.id || "";
     const plan = planWords(data, { text: context.options.text, userId, ...placeOf(context, userId) });

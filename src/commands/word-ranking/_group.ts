@@ -165,3 +165,23 @@ export function showTarget({ word, userId }: CooldownTarget) {
   if (word && user) return `${word} for ${user}`;
   return word ?? (user ? `every word of ${user}` : "the server");
 }
+
+/** The languages of help and check. */
+export const LANGUAGES = { vi: "Tiếng Việt", en: "English" } as const;
+
+export type Language = keyof typeof LANGUAGES;
+
+export const languageOption: OptionSpec = {
+  name: "language",
+  description: "vi or en, vi if empty",
+  autocomplete: ({ typed }) =>
+    Object.entries(LANGUAGES)
+      .filter(([value, name]) => `${value} ${name}`.toLowerCase().includes(typed.toLowerCase()))
+      .map(([value, name]) => ({ name, value })),
+};
+
+/** @returns The language typed, Vietnamese if empty, or why it is not one. */
+export function readLanguage(typed?: string): Language | string {
+  const value = typed?.trim().toLowerCase() || "vi";
+  return value in LANGUAGES ? (value as Language) : "The language must be vi or en.";
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { GuildData } from "../database/GuildData";
 import { SqliteStore } from "../database/Store";
-import { countWords } from "./countWords";
+import { countWords, planWords } from "./countWords";
 
 describe("countWords", () => {
   let store: SqliteStore;
@@ -119,5 +119,20 @@ describe("countWords", () => {
       "bad",
     ]);
     assert.deepEqual(say("worse", 2, { user: "u3" }), []);
+  });
+
+  it("plans without counting nor waiting, telling how long is left", () => {
+    data.wordRules.setCooldown(60);
+    say("bad");
+    const cooldown = { seconds: 60, scope: {} };
+    const plan = planWords(data, { text: "bad worse worse", userId: "u1", channelIds: ["c1"], roleIds: [] }, at(20));
+    assert.equal(plan.exempt, false);
+    assert.deepEqual(plan.words, [
+      { word: "bad", times: 0, answered: false, cooldown, countLeft: 40000, answerLeft: 40000 },
+      { word: "worse", times: 1, answered: false, cooldown, countLeft: 0, answerLeft: 40000 },
+    ]);
+    assert.equal(total("worse"), 0);
+    data.wordRules.addExempt({ kind: "channel", id: "c9" });
+    assert.equal(planWords(data, { text: "bad", userId: "u1", channelIds: ["c9"], roleIds: [] }).exempt, true);
   });
 });

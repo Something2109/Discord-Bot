@@ -5,6 +5,7 @@ import { Database } from "../utils/database/Database";
 import { chatText } from "../utils/mc-server/chatText";
 import { chatBridge } from "../utils/mc-server/instance";
 import { countWords } from "../utils/words/countWords";
+import { planAnswer } from "../utils/words/planAnswer";
 
 module.exports = {
   name: Events.MessageCreate,
@@ -32,20 +33,16 @@ module.exports = {
     });
     if (said.length === 0) return;
 
-    // The users bound to a word are tagged in place of who said it,
-    // with a reply of the word or none at all
-    const bound = guildData.mentions.of(said);
-    const reply = guildData.sentences.get(said, bound.length === 0);
+    const plan = planAnswer(guildData, said, message.author.id);
+    const reply = plan.replies[Math.floor(Math.random() * plan.replies.length)];
     // A deleted image leaves only the sentence
     const file = reply?.image ? images.path(reply.image) : undefined;
-    const fallback = file || bound.length > 0 ? "" : "Stop saying the banned word";
-    const sentence = reply?.sentence || fallback;
-    const tagged = bound.length > 0 ? bound : [message.author.id];
-    const mentions = bound.length > 0 ? bound.map(userMention).join(" ") : `${message.author}`;
+    const sentence = reply?.sentence || (file ? "" : plan.fallback ?? "");
+    const mentions = plan.author ? `${message.author}` : plan.tagged.map(userMention).join(" ");
     const answer = {
       content: sentence ? `${sentence}, ${mentions}` : mentions,
       // A saved message must not be able to ping everyone or a role
-      allowedMentions: { users: tagged, repliedUser: bound.length === 0 },
+      allowedMentions: { users: plan.tagged, repliedUser: plan.author },
     };
 
     // Without the permission to attach files, the text is still sent

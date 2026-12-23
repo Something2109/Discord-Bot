@@ -339,6 +339,7 @@ export {
   runCliCommand,
   completeCli,
   help,
+  usage,
   tokenize,
   readOptions,
 };

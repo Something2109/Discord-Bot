@@ -1,6 +1,6 @@
 import { defineCommand } from "../../utils/command/Command";
 import { checkGuild } from "../../utils/mc-server/checkGuild";
-import { suggestPlayers, whitelist } from "./_group";
+import { nameStyle, suggestPlayers, whitelist } from "./_group";
 
 export default defineCommand<{ name: string }>({
   name: "remove",
@@ -15,5 +15,5 @@ export default defineCommand<{ name: string }>({
   ],
   permission: "ManageGuild",
   before: checkGuild,
-  run: ({ options }) => whitelist.remove(options.name.trim()),
+  run: (context) => whitelist.remove(context.options.name.trim(), nameStyle(context)),
 });

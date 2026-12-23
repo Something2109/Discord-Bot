@@ -11,7 +11,7 @@ describe("ServerAnswers", () => {
   beforeEach(() => {
     sent = [];
     online = true;
-    answers = new ServerAnswers((command) => online && sent.push(command) > 0, 20);
+    answers = new ServerAnswers((command) => online && sent.push(command) > 0, 20, 60);
   });
 
   it("gives the line of the server answering the command", async () => {
@@ -39,8 +39,30 @@ describe("ServerAnswers", () => {
     await second;
   });
 
-  it("tells when there is no answer, and goes on", async () => {
+  it("never takes a late answer for the one of the next command", async () => {
+    const first = answers.ask("one", /^done$/);
+    const queued = answers.ask("two", /^done$/);
+    await assert.rejects(first, AnswerError);
+    await assert.rejects(queued, /has not answered the last command/);
+    assert.deepEqual(sent, ["one"]);
+    answers.read(line("done"));
+
+    const next = answers.ask("three", /^done$/);
+    await turn();
+    answers.read(line("done"));
+    await next;
+  });
+
+  it("does not wait forever for a late answer", async () => {
     await assert.rejects(answers.ask("one", /^done$/), AnswerError);
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    const next = answers.ask("two", /^done$/);
+    await turn();
+    answers.read(line("done"));
+    await next;
+  });
+
+  it("tells when the server is not there, and goes on", async () => {
     online = false;
     await assert.rejects(answers.ask("two", /^done$/), /not online/);
     online = true;

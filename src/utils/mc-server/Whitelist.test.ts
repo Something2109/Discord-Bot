@@ -34,7 +34,10 @@ describe("Whitelist", () => {
 
   it("reads the files of the server", () => {
     assert.deepEqual(whitelist.info(), { enabled: true, players: [] });
+    // The server is writing its properties
     enabled = undefined;
+    assert.equal(whitelist.info().enabled, true);
+    enabled = "false";
     players("steve", "Alex");
     assert.deepEqual(whitelist.info(), { enabled: false, players: ["Alex", "steve"] });
     write("");
@@ -52,7 +55,7 @@ describe("Whitelist", () => {
     says = "Player is already whitelisted";
     assert.equal(await whitelist.add("steve"), "steve is already in the whitelist");
     says = "That player does not exist";
-    assert.match(await whitelist.add("steve"), /no player named steve/i);
+    assert.match(await whitelist.add("steve"), /no player named steve.*Mojang/i);
     says = "Added Alex to the whitelist";
     assert.match(await whitelist.add("steve"), /did not answer/);
     says = "Added aXb to the whitelist";
@@ -64,6 +67,40 @@ describe("Whitelist", () => {
     assert.equal(await whitelist.remove("Steve"), "Removed Steve from the whitelist");
     says = "Player is not whitelisted";
     assert.equal(await whitelist.remove("Steve"), "Steve is not in the whitelist");
+  });
+
+  it("explains why a listed player is not found", async () => {
+    players("OldName");
+    for (const answer of ["That player does not exist", "Player is not whitelisted"]) {
+      says = answer;
+      assert.match(await whitelist.remove("oldname"), /new name/);
+    }
+  });
+
+  it("writes the names as asked", async () => {
+    says = "Added _Alex_ to the whitelist";
+    assert.equal(await whitelist.add("_alex_", (name) => `<${name}>`), "Added <_Alex_> to the whitelist");
+  });
+
+  it("runs the console commands changing it, leaving the others", async () => {
+    says = "Added Steve to the whitelist";
+    assert.equal(await whitelist.run("whitelist add Steve"), "Added Steve to the whitelist");
+    says = "Whitelist is now turned off";
+    assert.equal(await whitelist.run("whitelist off"), "The whitelist is now off");
+    for (const other of ["whitelist list", "whitelist add a b", "say whitelist off", "list"]) {
+      assert.equal(whitelist.run(other), undefined);
+    }
+  });
+
+  it("tells when the files cannot be read", () => {
+    const broken = new Whitelist({
+      directory,
+      property: () => {
+        throw new Error("locked");
+      },
+      ask: async () => assert.fail(),
+    });
+    assert.match(broken.info().error!, /cannot read.*locked/i);
   });
 
   it("reminds that the whitelist is off", async () => {

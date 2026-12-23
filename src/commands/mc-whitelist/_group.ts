@@ -1,4 +1,5 @@
-import { AutocompleteQuery, Choice, defineGroup } from "../../utils/command/Command";
+import { escapeMarkdown } from "discord.js";
+import { AutocompleteQuery, Choice, Context, defineGroup } from "../../utils/command/Command";
 import { whitelist } from "../../utils/mc-server/instance";
 
 export default defineGroup({
@@ -7,6 +8,11 @@ export default defineGroup({
 });
 
 export { whitelist };
+
+/** How to write a player name, which may have several _, where the command is used. */
+export function nameStyle({ source }: Pick<Context, "source">) {
+  return source === "discord" ? escapeMarkdown : undefined;
+}
 
 /** The players in the whitelist containing what is typed. */
 export function suggestPlayers({ typed }: AutocompleteQuery): Choice[] {

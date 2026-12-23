@@ -4,8 +4,15 @@ import type { WhitelistInfo } from "../web/types";
 import type { Server } from "./Server";
 import { AnswerError } from "./ServerAnswers";
 
+/** How a name is written in a reply, like to keep it from being read as formatting. */
+type Show = (name: string) => string;
+
 const NAME = /^[\w.]{1,16}$/;
 const UNKNOWN = "That player does not exist";
+const CHANGES = {
+  add: { done: "Added", where: "to the whitelist", refused: "Player is already whitelisted" },
+  remove: { done: "Removed", where: "from the whitelist", refused: "Player is not whitelisted" },
+};
 
 /** The names in whitelist.json, written by the server at each change. */
 function readNames(file: string): string[] {
@@ -23,29 +30,30 @@ function readNames(file: string): string[] {
  * Read from its files, and only changed by its own commands.
  */
 class Whitelist {
+  private enabled = false;
+
   constructor(private readonly server: Pick<Server, "directory" | "property" | "ask">) {}
 
   info(): WhitelistInfo {
-    const enabled = this.server.property("white-list") === "true";
     try {
-      return { enabled, players: readNames(path.join(this.server.directory, "whitelist.json")) };
+      const value = this.server.property("white-list");
+      // The server empties the file before writing it again: the last value still holds
+      if (value !== undefined) this.enabled = value === "true";
+      return { enabled: this.enabled, players: readNames(path.join(this.server.directory, "whitelist.json")) };
     } catch (error) {
-      return { enabled, players: [], error: `Cannot read whitelist.json: ${(error as Error).message}` };
+      const reason = `Cannot read the whitelist of the server: ${(error as Error).message}`;
+      return { enabled: this.enabled, players: [], error: reason };
     }
   }
 
   /** @returns What happened, to show to the user. */
-  add(name: string) {
-    return this.change("add", name, "Added", "to the whitelist", {
-      "Player is already whitelisted": `${name} is already in the whitelist`,
-    });
+  add(name: string, show?: Show) {
+    return this.change("add", name, show);
   }
 
   /** @returns What happened, to show to the user. */
-  remove(name: string) {
-    return this.change("remove", name, "Removed", "from the whitelist", {
-      "Player is not whitelisted": `${name} is not in the whitelist`,
-    });
+  remove(name: string, show?: Show) {
+    return this.change("remove", name, show);
   }
 
   /** @returns What happened, to show to the user. */
@@ -60,24 +68,41 @@ class Whitelist {
     });
   }
 
-  private async change(
-    action: "add" | "remove",
-    name: string,
-    done: string,
-    where: string,
-    refusals: Record<string, string>
-  ) {
+  /**
+   * Run a console command changing the whitelist. Sent on its own, its answer
+   * could be taken for the one of another change.
+   * @returns What happened, or undefined for the other commands.
+   */
+  run(command: string, show?: Show): Promise<string> | undefined {
+    const match = /^whitelist (?:(on|off)|(add|remove) (\S+))$/.exec(command);
+    if (!match) return undefined;
+    const [, state, action, name] = match;
+    return state ? this.turn(state === "on") : this.change(action as keyof typeof CHANGES, name, show);
+  }
+
+  private async change(action: keyof typeof CHANGES, name: string, show: Show = (text) => text) {
     // Anything else could be another command, or several players
     if (!NAME.test(name)) return "This is not a player name: it needs 1 to 16 letters, digits, _ or .";
 
+    const { done, where, refused } = CHANGES[action];
     return this.tell(async () => {
       const success = `${done} (${name.replaceAll(".", "\\.")}) ${where}`;
-      const answer = new RegExp(`^(?:${[success, ...Object.keys(refusals), UNKNOWN].join("|")})$`, "i");
+      const answer = new RegExp(`^(?:${success}|${refused}|${UNKNOWN})$`, "i");
       const [text, player] = await this.server.ask(`whitelist ${action} ${name}`, answer);
-      if (!player) return refusals[text] ?? `Minecraft knows no player named ${name}`;
+      const { enabled, players } = this.info();
+      if (player) {
+        return `${done} ${show(player)} ${where}${enabled ? "" : ". The whitelist is off, so everyone can still join"}`;
+      }
 
-      const off = this.info().enabled ? "" : ". The whitelist is off, so everyone can still join";
-      return `${done} ${player} ${where}${off}`;
+      const listed = players.some((item) => item.toLowerCase() === name.toLowerCase());
+      if (action === "remove" && listed) {
+        return `Minecraft no longer knows ${show(name)} by this name: remove the player with their new name`;
+      }
+      if (text === UNKNOWN) {
+        const why = "Check the name, or try later if Mojang cannot be reached";
+        return `Minecraft found no player named ${show(name)}. ${why}`;
+      }
+      return `${show(name)} is ${action === "add" ? "already" : "not"} in the whitelist`;
     });
   }
 

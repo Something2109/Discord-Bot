@@ -66,6 +66,7 @@ describe("music panels", () => {
         [
           ["music list 1", false],
           ["music list 3", false],
+          ["music shuffle", false],
           ["music panel", false],
         ]
       );
@@ -88,6 +89,7 @@ describe("music panels", () => {
       const reply = queuePage(fakePlayer({}));
       assert.equal(reply.description, "The queue is empty");
       assert.deepEqual(reply.select?.choices, []);
+      assert.equal(reply.buttons?.find(({ command }) => command === "music shuffle")?.disabled, true);
     });
   });
 });

@@ -127,6 +127,7 @@ export function queuePage(player: Player, page = 1): Reply {
     buttons: [
       { label: "◀", command: `music list ${page - 1}`, disabled: page <= 1 },
       { label: "▶", command: `music list ${page + 1}`, disabled: page >= pages },
+      { label: "🔀 Shuffle", command: "music shuffle", disabled: queue.length < 2 },
       { label: "🎛 Panel", command: "music panel" },
     ],
     select: {

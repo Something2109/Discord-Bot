@@ -74,6 +74,20 @@ describe("Player", () => {
     );
   });
 
+  it("shuffles the queue once, keeping the song playing and every song", () => {
+    const player = new Player();
+    const queue = Array.from({ length: 50 }, (_, i) => ({ url: `https://youtu.be/${i}`, title: `Song ${i}` }));
+    (player as any).playing = { url: "https://youtu.be/a", title: "A" };
+    player.list.push(...queue);
+
+    assert.equal(player.shuffle(), 50);
+    assert.equal(player.current?.title, "A");
+    const titles = player.list.map((song) => song.title);
+    const before = queue.map((song) => song.title);
+    assert.notDeepEqual(titles, before);
+    assert.deepEqual([...titles].sort(), [...before].sort());
+  });
+
   it("tells the song playing, the loop and the pause", () => {
     const player = new Player();
     assert.equal(player.current, undefined);

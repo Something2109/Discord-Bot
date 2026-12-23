@@ -188,6 +188,22 @@ class Player extends AudioPlayer {
   }
 
   /**
+   * Put the songs of the queue in a random order, leaving the song playing.
+   * @returns How many songs were shuffled.
+   */
+  public shuffle(): number {
+    const songs = [...this.queue];
+    for (let i = songs.length - 1; i > 0; i--) {
+      const other = Math.floor(Math.random() * (i + 1));
+      [songs[i], songs[other]] = [songs[other], songs[i]];
+    }
+    this.queue = songs;
+
+    this.logger.log(`Shuffled ${songs.length} songs of the player queue`);
+    return songs.length;
+  }
+
+  /**
    * Skip the playing song and next song in the queue.
    * @param number The number of the song to be skipped.
    * @returns The audio info of the skipped song.

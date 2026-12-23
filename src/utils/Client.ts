@@ -50,7 +50,7 @@ class CustomClient extends Client {
     const eventsPath = path.join(rootPath, "events");
     const eventFiles = fs
       .readdirSync(eventsPath)
-      .filter((file: string) => file.endsWith(".js"));
+      .filter((file: string) => file.endsWith(".js") && !file.endsWith(".test.js"));
 
     for (const file of eventFiles) {
       const filePath = path.join(eventsPath, file);

@@ -40,6 +40,12 @@ class DiscordInfo {
     return this.guilds().find((guild) => guild.id === id)?.name;
   }
 
+  /** The name of a user in a guild, or the id if not cached. */
+  userName(guildId: string, id: string) {
+    const member = this.client.guilds.cache.get(guildId)?.members?.cache.get(id);
+    return member?.displayName ?? this.client.users.cache.get(id)?.displayName ?? id;
+  }
+
   /** The name of a cached channel, if the bot can see it. */
   channelName(id: string | undefined) {
     const channel = id ? this.client.channels.cache.get(id) : undefined;

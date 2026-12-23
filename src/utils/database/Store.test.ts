@@ -31,7 +31,7 @@ describe("SqliteStore", () => {
       assert.deepEqual(new WordList(store, "g1").wordList(), [
         { word: "bad", count: 3, anywhere: false, disguised: false },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 7);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 8);
     } finally {
       store.db.close();
     }
@@ -49,7 +49,7 @@ describe("SqliteStore", () => {
     try {
       assert.equal(new WordList(store, "g1").find("bad"), "bad");
       assert.equal(new PlaylistList(store, "g1").save("mix", [{ url: "https://youtu.be/a", title: "A" }]), undefined);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 7);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 8);
     } finally {
       store.db.close();
     }
@@ -68,6 +68,30 @@ describe("SqliteStore", () => {
       assert.equal(new PlaylistList(store, "g1").find("mix"), "mix");
       chatLinks(store).set("g1", "c1");
       assert.equal(chatLinks(store).get("g1"), "c1");
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("starts the periods of version 7 empty, keeping its totals", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    new WordList(old, "g1").add("bad");
+    old.db.exec(`
+      DROP TABLE word_day; DROP TABLE word_rule; DROP TABLE word_exempt;
+      INSERT INTO word_count (guild_id, word, user_id, count) VALUES ('g1', 'bad', 'u1', 3);
+      PRAGMA user_version = 7;
+    `);
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      const words = new WordList(store, "g1");
+      assert.deepEqual(words.ranking(undefined, undefined, "month"), []);
+      words.count(["bad"], "u1");
+      assert.deepEqual(words.ranking(undefined, undefined, "month"), [{ id: "u1", count: 1 }]);
+      assert.deepEqual(words.ranking(), [{ id: "u1", count: 4 }]);
     } finally {
       store.db.close();
     }

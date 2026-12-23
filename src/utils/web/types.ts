@@ -100,6 +100,14 @@ export type Ranking = {
   count: number;
 };
 
+export type Period = "all" | "week" | "month";
+
+/** A channel or a role whose messages are not counted in the word ranking. */
+export type Exemption = { kind: "channel" | "role"; id: string };
+
+/** A channel or a role with its name, like #general or @Mod. */
+export type Target = Exemption & { name: string };
+
 /** How a banned word is matched. */
 export type WordOptions = {
   /** Also inside other words. */
@@ -120,9 +128,19 @@ export type ReplyInfo = {
   words: string[];
 };
 
+/** The first users of each period. */
+export type Rankings = Record<Period, { id: string; name: string; count: number }[]>;
+
 export type WordsInfo = {
   words: TrackedWord[];
   replies: ReplyInfo[];
+  rankings: Rankings;
+  /** In seconds, 0 for none. */
+  cooldown: number;
+  /** The channels and roles not counted. */
+  exempt: Target[];
+  /** The ones that can be added to them. */
+  exemptable: Target[];
 };
 
 /**

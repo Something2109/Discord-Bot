@@ -3,12 +3,13 @@ import { runLine } from "../command/Cli";
 import { config } from "../Config";
 import { Database } from "../database/Database";
 import { DiscordInfo } from "../discord/DiscordInfo";
+import { guildTargets, nameTargets } from "../discord/targets";
 import { images } from "../images/ImageStore";
 import { Logger } from "../Logger";
 import { server, whitelist, worlds } from "../mc-server/instance";
 import { ServerStatus } from "../mc-server/Server";
 import { MusicManager } from "../music/MusicManager";
-import { PanelState } from "./types";
+import type { PanelState, Period, WordsInfo } from "./types";
 import { createWebPanel } from "./WebPanel";
 
 const logger = new Logger("WEB");
@@ -42,7 +43,7 @@ function startWebPanel(client: Client) {
       music: guildId ? musicState(discord, guildId) : undefined,
       playlists: guildId ? Database.get(guildId)?.playlists.list() : undefined,
       images: images.list(),
-      words: guildId ? wordState(guildId) : undefined,
+      words: guildId ? wordState(discord, client, guildId) : undefined,
       server: await serverState(),
       whitelist: whitelist.info(),
       worlds: worldState(),
@@ -73,10 +74,25 @@ function worldState() {
   }));
 }
 
-function wordState(guildId: string) {
+function wordState(discord: DiscordInfo, client: Client, guildId: string): WordsInfo | undefined {
   const data = Database.get(guildId);
   if (!data) return undefined;
-  return { words: data.words.wordList(), replies: data.sentences.all() };
+
+  const first = (period: Period) =>
+    data.words
+      .ranking(undefined, undefined, period)
+      .slice(0, 10)
+      .map(({ id, count }) => ({ id: id!, name: discord.userName(guildId, id!), count }));
+  const targets = guildTargets(client, guildId);
+  const exempt = nameTargets(data.wordRules.exempt(), targets);
+  return {
+    words: data.words.wordList(),
+    replies: data.sentences.all(),
+    rankings: { all: first("all"), week: first("week"), month: first("month") },
+    cooldown: data.wordRules.cooldown,
+    exempt,
+    exemptable: targets.filter(({ kind, id }) => !exempt.some((item) => item.kind === kind && item.id === id)),
+  };
 }
 
 function musicState(discord: DiscordInfo, guildId: string) {

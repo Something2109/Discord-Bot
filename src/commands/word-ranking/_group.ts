@@ -28,6 +28,11 @@ export function wordList(context: GuildContext) {
   return Database.get(context.guildId)?.words;
 }
 
+/** Which messages of the guild of the command are counted. */
+export function wordRules(context: GuildContext) {
+  return Database.get(context.guildId)?.wordRules;
+}
+
 /**
  * The reply messages of the guild of the command.
  */

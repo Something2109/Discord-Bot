@@ -1,5 +1,6 @@
-import type { Ranking, ReplyInfo, TrackedWord, WordOptions } from "../web/types";
+import type { Period, Ranking, ReplyInfo, TrackedWord, WordOptions } from "../web/types";
 import { findWords, wordKey } from "../words/findWords";
+import { dayKey, periodStart } from "../words/period";
 import { SqliteStore } from "./Store";
 
 /**
@@ -77,82 +78,74 @@ class WordList {
     if (this.find(next) !== undefined) return false;
 
     // The counts follow the word: add it, move them, remove the old one
-    this.store.db.exec("BEGIN");
-    try {
+    this.transaction(() => {
       this.add(next, { anywhere, disguised });
-      for (const table of ["word_count", "reply_binding"]) {
+      for (const table of ["word_count", "word_day", "reply_binding"]) {
         this.store.db
           .prepare(`UPDATE ${table} SET word = ? WHERE guild_id = ? AND word = ?`)
           .run(wordKey(next), this.guildId, current.word);
       }
       this.remove(current.word);
+    });
+    return true;
+  }
+
+  private transaction(work: () => void) {
+    this.store.db.exec("BEGIN");
+    try {
+      work();
       this.store.db.exec("COMMIT");
     } catch (error) {
       this.store.db.exec("ROLLBACK");
       throw error;
     }
-    return true;
   }
 
   /**
-   * Count the words a user said in a message, as given by said.
+   * Count the words a user said in a message, as given by said,
+   * in the total and in the day.
    */
-  count(said: string[], userId: string) {
-    const add = this.store.db.prepare(
+  count(said: string[], userId: string, now = new Date()) {
+    const total = this.store.db.prepare(
       `INSERT INTO word_count (guild_id, word, user_id, count)
        SELECT guild_id, word, ?, ? FROM banned_word
        WHERE guild_id = ? AND word = ?
        ON CONFLICT (guild_id, word, user_id) DO UPDATE SET count = count + excluded.count`
     );
-    // One write for each word: a message can repeat a short one thousands of times
-    for (const word of new Set(said)) {
-      add.run(userId, said.filter((item) => item === word).length, this.guildId, word);
-    }
+    const daily = this.store.db.prepare(
+      `INSERT INTO word_day (guild_id, word, user_id, day, count)
+       SELECT guild_id, word, ?, ?, ? FROM banned_word
+       WHERE guild_id = ? AND word = ?
+       ON CONFLICT (guild_id, word, user_id, day) DO UPDATE SET count = count + excluded.count`
+    );
+    this.transaction(() => {
+      // One write for each word: a message can repeat a short one thousands of times
+      for (const word of new Set(said)) {
+        const times = said.filter((item) => item === word).length;
+        total.run(userId, times, this.guildId, word);
+        daily.run(userId, dayKey(now), times, this.guildId, word);
+      }
+    });
   }
 
-  ranking(word?: string, userId?: string): Ranking[] {
-    if (userId) return this.wordRanking(userId);
-    return this.userRanking(word && (this.find(word) ?? word));
-  }
-
-  /**
-   * The word ranking of a user.
-   */
-  private wordRanking(userId: string): Ranking[] {
+  /** The words of a user, or the users of a word, or of all the words if neither is given. */
+  ranking(word?: string, userId?: string, period: Period = "all", now = new Date()): Ranking[] {
+    const wanted: [string, string | undefined][] = [
+      ["guild_id = ?", this.guildId],
+      ["user_id = ?", userId],
+      ["word = ?", userId || !word ? undefined : this.find(word) ?? word],
+      ["day >= ?", period === "all" ? undefined : periodStart(period, now)],
+    ];
+    const used = wanted.filter((item): item is [string, string] => Boolean(item[1]));
+    const column = userId ? "word" : "user_id";
     return this.store.db
       .prepare(
-        `SELECT word, count FROM word_count
-         WHERE guild_id = ? AND user_id = ? ORDER BY count DESC`
+        `SELECT ${column} AS name, SUM(count) AS total FROM ${period === "all" ? "word_count" : "word_day"}
+         WHERE ${used.map(([condition]) => condition).join(" AND ")}
+         GROUP BY ${column} ORDER BY total DESC, name`
       )
-      .all(this.guildId, userId)
-      .map((row) => ({
-        word: row.word as string,
-        count: row.count as number,
-      }));
-  }
-
-  /**
-   * The user ranking of a word, or of all the words if no word given.
-   */
-  private userRanking(word?: string): Ranking[] {
-    const rows = word
-      ? this.store.db
-          .prepare(
-            `SELECT user_id AS id, count FROM word_count
-             WHERE guild_id = ? AND word = ? ORDER BY count DESC`
-          )
-          .all(this.guildId, word)
-      : this.store.db
-          .prepare(
-            `SELECT user_id AS id, SUM(count) AS count FROM word_count
-             WHERE guild_id = ? GROUP BY user_id ORDER BY count DESC`
-          )
-          .all(this.guildId);
-
-    return rows.map((row) => ({
-      id: row.id as string,
-      count: row.count as number,
-    }));
+      .all(...used.map(([, value]) => value))
+      .map((row) => ({ [userId ? "word" : "id"]: row.name as string, count: row.total as number }));
   }
 }
 

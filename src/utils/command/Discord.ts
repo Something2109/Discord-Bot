@@ -289,6 +289,7 @@ async function runAutocomplete(interaction: AutocompleteInteraction) {
   const choices =
     (await spec?.autocomplete?.({
       source: "discord",
+      client: interaction.client,
       guildId: interaction.guildId ?? undefined,
       typed: String(focused.value),
       given: Object.fromEntries(

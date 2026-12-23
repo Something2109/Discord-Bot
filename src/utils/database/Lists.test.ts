@@ -52,6 +52,39 @@ describe("Lists", () => {
       ]);
     });
 
+    it("ranks this week and this month apart from the total", () => {
+      const words = new WordList(store, "g1");
+      words.add("bad");
+      words.add("worse");
+      const now = new Date(2026, 11, 23);
+      words.count(["bad"], "u1", new Date(2026, 10, 30));
+      words.count(["bad", "bad"], "u1", new Date(2026, 11, 20));
+      words.count(["bad"], "u1", new Date(2026, 11, 21));
+      words.count(["bad", "bad", "worse"], "u2", now);
+
+      assert.deepEqual(words.ranking("bad", undefined, "week", now), [
+        { id: "u2", count: 2 },
+        { id: "u1", count: 1 },
+      ]);
+      assert.deepEqual(words.ranking(undefined, undefined, "month", now), [
+        { id: "u1", count: 3 },
+        { id: "u2", count: 3 },
+      ]);
+      assert.deepEqual(words.ranking(undefined, "u1", "month", now), [{ word: "bad", count: 3 }]);
+      assert.deepEqual(words.ranking("bad", undefined, "all", now)[0], { id: "u1", count: 4 });
+    });
+
+    it("moves the days with a renamed word, and removes them with it", () => {
+      const words = new WordList(store, "g1");
+      words.add("bad");
+      words.count(["bad"], "u1");
+      words.edit("bad", { word: "awful" });
+      assert.deepEqual(words.ranking("awful", undefined, "week"), [{ id: "u1", count: 1 }]);
+      words.remove("awful");
+      words.add("awful");
+      assert.deepEqual(words.ranking(undefined, undefined, "week"), []);
+    });
+
     it("keeps the guilds apart", () => {
       new WordList(store, "g1").add("bad");
       assert.deepEqual(new WordList(store, "g2").wordList(), []);
@@ -98,7 +131,8 @@ describe("Lists", () => {
       const writes = () => store.db.prepare("SELECT total_changes() AS n").get()!.n as number;
       const before = writes();
       words.count([...words.said("a".repeat(50)), "bad"], "u1");
-      assert.equal(writes() - before, 2);
+      // The total and the day of each word
+      assert.equal(writes() - before, 4);
       assert.deepEqual(words.ranking(undefined, "u1"), [{ word: "a", count: 50 }, { word: "bad", count: 1 }]);
     });
 

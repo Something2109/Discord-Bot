@@ -221,6 +221,36 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 8) {
+      // Version 8: the counts of each day, for the ranking of a week or a month,
+      // and which messages are counted
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS word_day (
+          guild_id TEXT NOT NULL,
+          word TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          day TEXT NOT NULL,
+          count INTEGER NOT NULL,
+          PRIMARY KEY (guild_id, word, user_id, day),
+          FOREIGN KEY (guild_id, word)
+            REFERENCES banned_word(guild_id, word) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS word_rule (
+          guild_id TEXT PRIMARY KEY REFERENCES guild(id) ON DELETE CASCADE,
+          cooldown INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS word_exempt (
+          guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL,
+          target_id TEXT NOT NULL,
+          PRIMARY KEY (guild_id, kind, target_id)
+        );
+        PRAGMA user_version = 8;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

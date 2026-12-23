@@ -31,7 +31,7 @@ describe("SqliteStore", () => {
       assert.deepEqual(new WordList(store, "g1").wordList(), [
         { word: "bad", count: 3, anywhere: false, disguised: false },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 8);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 9);
     } finally {
       store.db.close();
     }
@@ -49,7 +49,7 @@ describe("SqliteStore", () => {
     try {
       assert.equal(new WordList(store, "g1").find("bad"), "bad");
       assert.equal(new PlaylistList(store, "g1").save("mix", [{ url: "https://youtu.be/a", title: "A" }]), undefined);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 8);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 9);
     } finally {
       store.db.close();
     }

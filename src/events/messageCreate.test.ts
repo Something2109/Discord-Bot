@@ -33,20 +33,31 @@ describe("messageCreate", () => {
     fs.rmSync(folder, { recursive: true, force: true });
   });
 
+  type Answer = { content: string; allowedMentions: { users: string[]; repliedUser: boolean } };
+
   /** @returns How many times the bot replied. */
-  async function say({ id = "c1", parentId = undefined as string | undefined, roles = [] as string[] | null } = {}) {
-    let replies = 0;
+  async function say(where: { id?: string; parentId?: string; roles?: string[] | null; content?: string } = {}) {
+    return (await answers(where)).length;
+  }
+
+  async function answers({
+    id = "c1",
+    parentId = undefined as string | undefined,
+    roles = [] as string[] | null,
+    content = "bad",
+  } = {}) {
+    const replies: Answer[] = [];
     await execute({
       guild: { id: "g1" },
-      content: "bad",
+      content,
       // Not a person talking: the chat of the game is left out of this test
       system: true,
-      author: { id: "u1", bot: false },
+      author: { id: "u1", bot: false, toString: () => "<@u1>" },
       client: { user: { id: "bot" } },
       channelId: id,
       channel: { id, parentId: parentId ?? "category", isThread: () => parentId !== undefined },
       member: roles && { roles: { cache: new Map(roles.map((role) => [role, {}])) } },
-      reply: async () => replies++,
+      reply: async (answer: Answer) => replies.push(answer),
     } as never);
     return replies;
   }
@@ -62,5 +73,24 @@ describe("messageCreate", () => {
     assert.equal(await say({ id: "t1", parentId: "c9" }), 0);
     assert.equal(await say({ roles: ["r9"] }), 0);
     assert.equal(await say({ id: "t2", parentId: "c1" }), 1);
+  });
+
+  it("tags the author of a word without users", async () => {
+    const [answer] = await answers();
+    assert.match(answer.content, /<@u1>$/);
+    assert.deepEqual(answer.allowedMentions, { users: ["u1"], repliedUser: true });
+  });
+
+  it("tags the users of the said word instead of the author", async () => {
+    const data = Database.get("g1")!;
+    data.words.add("hieu");
+    data.mentions.add("hieu", "u7");
+    data.mentions.add("hieu", "u8");
+    const [answer] = await answers({ content: "hieu" });
+    assert.match(answer.content, /<@u7> <@u8>$/);
+    assert.doesNotMatch(answer.content, /<@u1>/);
+    assert.deepEqual(answer.allowedMentions, { users: ["u7", "u8"], repliedUser: false });
+    // The author still said the word
+    assert.equal(data.words.ranking("hieu")[0].id, "u1");
   });
 });

@@ -133,6 +133,15 @@ describe("World backups", () => {
       assert.equal(worlds.isBusy("survival"), false);
     });
 
+    it("tries again when a player file is replaced during the copy", async () => {
+      let checks = 0;
+      controller.signal.throwIfAborted = () => {
+        if (++checks === 2) throw Object.assign(new Error("gone"), { code: "ENOENT" });
+      };
+      assert.equal(await worlds.backup("survival", 5), undefined);
+      assert.equal(worlds.backups("survival").length, 1);
+    });
+
     it("tells a failure of the copy", async () => {
       during = () => controller.abort(new Error("disk full"));
       await assert.rejects(worlds.backup("survival", 5), /disk full/);
@@ -157,6 +166,31 @@ describe("World backups", () => {
     assert.deepEqual(worlds.backups("survival").map(({ auto }) => auto), [false, true, true]);
     await worlds.restore("survival", worlds.backups("survival")[1].id);
     assert.equal(read(), "first");
+  });
+
+  it("backs up a stopped world after its own copy, not waiting for the others", async () => {
+    fs.mkdirSync(path.join(root, "other"));
+    fs.writeFileSync(level("other"), "other");
+    let order = "";
+    const other = worlds.backup("other", 5).then(() => (order += "other "));
+    const stopped = worlds.backupStopped("survival", 5);
+    assert.equal(worlds.isBusy("survival"), true, "blocked at once");
+    assert.equal(await stopped, undefined);
+    await other;
+
+    await tick();
+    const live = worlds.backup("survival", 3, true);
+    assert.equal(await worlds.backupStopped("survival", 5), undefined);
+    await live;
+    assert.equal(worlds.backups("survival").length, 3);
+  });
+
+  it("removes what a killed bot left of a copy", async () => {
+    const left = path.join(root, ".backups", "survival", ".partial-old");
+    fs.mkdirSync(left, { recursive: true });
+    await worlds.backup("survival", 0);
+    assert.equal(fs.existsSync(left), false);
+    assert.equal(worlds.backups("survival").length, 1);
   });
 
   it("holds the world while it copies it", async () => {

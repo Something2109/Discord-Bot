@@ -15,6 +15,7 @@ const SAVE_TIME = 2 * 60000;
  */
 class WorldSave {
   private current?: AbortController;
+  private onOff?: () => void;
   private onSaved?: () => void;
 
   /** @param write Write a command to the server. */
@@ -36,6 +37,11 @@ class WorldSave {
     }
   };
 
+  /** The server told that it turned the saving off. */
+  off() {
+    this.onOff?.();
+  }
+
   /** The server told that it saved the world. */
   saved() {
     this.onSaved?.();
@@ -46,7 +52,7 @@ class WorldSave {
     const controller = this.current;
     if (!controller) return;
     this.resume();
-    controller.abort(new SaveError("The server stopped before its world was copied"));
+    controller.abort(new SaveError("The server stopped, or saved its world, before the copy was done"));
   }
 
   private resume() {
@@ -58,14 +64,17 @@ class WorldSave {
     let timer: NodeJS.Timeout | undefined;
     try {
       await new Promise<void>((resolve, reject) => {
-        this.onSaved = resolve;
+        // It answers in order: what it saved before that is an older save
+        this.onOff = () => (this.onSaved = resolve);
         signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-        timer = setTimeout(() => reject(new Error("The server did not finish saving the world in time")), this.timeout);
+        const late = new SaveError("The server did not finish saving its world in time");
+        timer = setTimeout(() => reject(late), this.timeout);
         this.write("save-off");
         this.write("save-all flush");
       });
     } finally {
       clearTimeout(timer);
+      this.onOff = undefined;
       this.onSaved = undefined;
     }
   }

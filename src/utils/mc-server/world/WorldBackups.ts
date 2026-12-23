@@ -16,6 +16,7 @@ type CopyOptions = {
 };
 
 const BACKUPS = ".backups";
+const PARTIAL = ".partial-";
 const AUTO = "-auto";
 const STAMP = /^(\d{4}-\d\d-\d\dT\d\d)-(\d\d)-(\d\d)-(\d{3}Z)(?:-auto)?$/;
 /** Locked by the running server, which makes it again. */
@@ -40,13 +41,20 @@ class WorldBackups {
       .map((id) => ({ id, time: new Date(id.replace(STAMP, "$1:$2:$3.$4")), auto: id.endsWith(AUTO) }));
   }
 
-  /**
-   * Copy a world, then remove its oldest backups of the same kind.
-   * @param keep How many backups to keep, 0 for all of them.
-   */
-  async create(folder: string, keep: number, { auto = false, signal }: CopyOptions = {}) {
+  /** Copy a world. */
+  async create(folder: string, { auto = false, signal }: CopyOptions = {}) {
     const id = new Date().toISOString().replace(/[:.]/g, "-") + (auto ? AUTO : "");
     await this.copy(path.join(this.root, folder), path.join(this.directory(folder), id), signal);
+  }
+
+  /**
+   * Remove the oldest backups of a world, and the copies cut off by the bot being killed.
+   * @param keep How many backups of the kind to keep, 0 for all of them.
+   */
+  async prune(folder: string, keep: number, auto: boolean) {
+    const directory = this.directory(folder);
+    const partial = fs.readdirSync(directory).filter((name) => name.startsWith(PARTIAL));
+    for (const name of partial) await fs.promises.rm(path.join(directory, name), { recursive: true, force: true });
 
     if (keep <= 0) return;
     for (const old of this.list(folder).filter((backup) => backup.auto === auto).slice(keep)) {
@@ -66,8 +74,8 @@ class WorldBackups {
   }
 
   /** A copy cut off by the bot exiting must not look like a whole one. */
-  private async copy(source: string, target: string, signal?: AbortSignal) {
-    const partial = path.join(path.dirname(target), `.partial-${path.basename(target)}`);
+  private async copy(source: string, target: string, signal?: AbortSignal, again = !!signal): Promise<void> {
+    const partial = path.join(path.dirname(target), PARTIAL + path.basename(target));
     await fs.promises.rm(partial, { recursive: true, force: true });
     try {
       await fs.promises.cp(source, partial, {
@@ -83,6 +91,8 @@ class WorldBackups {
       await fs.promises.rename(partial, target);
     } catch (error) {
       await fs.promises.rm(partial, { recursive: true, force: true });
+      // A running server replaces the file of a player who leaves, even with the saving off
+      if (again && (error as NodeJS.ErrnoException).code === "ENOENT") return this.copy(source, target, signal, false);
       throw error;
     }
   }

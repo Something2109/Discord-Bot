@@ -26,10 +26,13 @@ type PlayerInfo = {
 };
 
 /** What the players write and do in the game. */
-type GameEvent = Exclude<ServerEvent, { type: "done" | "saved" }>;
+type GameEvent = Exclude<ServerEvent, { type: "done" | "saved" | "save-off" | "stopping" }>;
 
 /** The longest message a player can write in the game. */
 const MAX_CHAT = 256;
+
+/** The commands making the server write its world. */
+const SAVES = /^(?:minecraft:)?(?:stop|save-\w+)\b/;
 
 type Spawner = (
   command: string,
@@ -188,6 +191,7 @@ class Server {
   command(text: string): boolean {
     if (this.state !== ServerStatus.Online) return false;
     const command = text.replace(/^\//, "");
+    if (SAVES.test(command)) this.saving.stop();
     const sent = this.write(command);
     if (sent) this.log.add(`> ${command}`);
     return sent;
@@ -348,6 +352,13 @@ class Server {
         break;
       case "saved":
         this.saving.saved();
+        break;
+      case "save-off":
+        this.saving.off();
+        break;
+      case "stopping":
+        // Maybe by a player, not by the bot
+        this.saving.stop();
         break;
       case "join":
         this.players.set(event.player, new Date());

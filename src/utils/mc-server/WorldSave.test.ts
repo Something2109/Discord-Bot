@@ -16,6 +16,7 @@ describe("WorldSave", () => {
       return 42;
     });
     assert.deepEqual(written, ["save-off", "save-all flush"]);
+    save.off();
     save.saved();
     assert.equal(await done, 42);
     assert.deepEqual(written, ["save-off", "save-all flush", "work", "save-on"]);
@@ -25,12 +26,13 @@ describe("WorldSave", () => {
     const failed = save.run(async () => {
       throw new Error("disk full");
     });
+    save.off();
     save.saved();
     await assert.rejects(failed, /disk full/);
     assert.equal(written.pop(), "save-on");
 
     // Never answers
-    await assert.rejects(save.run(async () => assert.fail("not saved")), /did not finish saving/);
+    await assert.rejects(save.run(async () => assert.fail("not saved")), SaveError);
     assert.equal(written.pop(), "save-on");
   });
 
@@ -40,6 +42,7 @@ describe("WorldSave", () => {
       signal = given;
       await new Promise((_, reject) => given.addEventListener("abort", () => reject(given.reason)));
     });
+    save.off();
     save.saved();
     await new Promise(setImmediate);
     save.stop();
@@ -55,8 +58,21 @@ describe("WorldSave", () => {
   it("refuses a second work, leaving the first alone", async () => {
     const first = save.run(async () => "first");
     await assert.rejects(save.run(async () => "second"), SaveError);
+    save.off();
     save.saved();
     assert.equal(await first, "first");
     assert.deepEqual(written, ["save-off", "save-all flush", "save-on"]);
+  });
+
+  it("does not take the answer to an older save for its own", async () => {
+    let worked = false;
+    const done = save.run(async () => void (worked = true));
+    save.saved();
+    await new Promise(setImmediate);
+    assert.equal(worked, false);
+    save.off();
+    save.saved();
+    await done;
+    assert.equal(worked, true);
   });
 });

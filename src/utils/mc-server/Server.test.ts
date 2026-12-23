@@ -199,6 +199,7 @@ describe("Server", () => {
     await tick();
 
     const work = server.whileSaved(async () => "copied");
+    child.print("Automatic saving is now disabled");
     child.print("Saved the game");
     assert.equal(await work, "copied");
     await tick();
@@ -218,6 +219,30 @@ describe("Server", () => {
       if (child.input.includes("stop")) assert.deepEqual(child.input.slice(-2), ["save-on", "stop"]);
       child.close(0);
     }
+  });
+
+  it("drops the work when the server stops or saves without the bot", async () => {
+    const server = makeServer();
+    await server.start();
+    child.print('Done (1s)! For help, type "help"');
+    for (const change of [
+      () => child.print("Stopping server"),
+      () => server.command("/stop"),
+      () => server.command("save-all"),
+      () => server.command("save-on"),
+    ]) {
+      await tick();
+      const work = server.whileSaved((signal) => new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
+      }));
+      child.print("Automatic saving is now disabled");
+      child.print("Saved the game");
+      await tick();
+      change();
+      await assert.rejects(work, SaveError);
+    }
+    await tick();
+    assert.deepEqual(child.input.slice(-2), ["save-on", "save-on"]);
   });
 
   it("does not start a world that is blocked", async () => {

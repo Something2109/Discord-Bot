@@ -7,6 +7,7 @@ describe("AutoBackup", () => {
   let players: number;
   let interval: number;
   let runs: number;
+  let works: boolean;
   let auto: AutoBackup;
 
   beforeEach(() => {
@@ -15,12 +16,16 @@ describe("AutoBackup", () => {
     players = 0;
     interval = 30;
     runs = 0;
+    works = true;
     auto = new AutoBackup({
       online: () => online,
       players: () => players,
       interval: () => interval,
-      run: async () => void runs++,
-    });
+      run: async () => {
+        runs++;
+        return works;
+      },
+    }, now);
     auto.tick(now);
   });
 
@@ -71,5 +76,18 @@ describe("AutoBackup", () => {
     auto.played();
     await pass(1);
     assert.equal(runs, 1);
+  });
+
+  it("tries again after a failure, even once everyone left", async () => {
+    works = false;
+    auto.played();
+    await pass(30);
+    works = true;
+    await pass(29);
+    assert.equal(runs, 1);
+    await pass(1);
+    assert.equal(runs, 2);
+    await pass(60);
+    assert.equal(runs, 2);
   });
 });

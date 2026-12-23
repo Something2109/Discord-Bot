@@ -4,7 +4,8 @@ type AutoBackupOptions = {
   players: () => number;
   /** The minutes between two backups, 0 for none. */
   interval: () => number;
-  run: () => Promise<unknown>;
+  /** @returns False if there is no new backup. */
+  run: () => Promise<boolean>;
 };
 
 /**
@@ -12,11 +13,13 @@ type AutoBackupOptions = {
  * if someone played since.
  */
 class AutoBackup {
-  private last = 0;
   private changed = false;
   private running = false;
 
-  constructor(private readonly options: AutoBackupOptions) {}
+  constructor(
+    private readonly options: AutoBackupOptions,
+    private last = Date.now()
+  ) {}
 
   /** Someone joined: the world changes, even if they leave before the next tick. */
   played() {
@@ -41,7 +44,8 @@ class AutoBackup {
     this.changed = players() > 0;
     this.running = true;
     try {
-      await run();
+      // What was played is still to back up
+      if (!(await run())) this.changed = true;
     } finally {
       this.running = false;
     }

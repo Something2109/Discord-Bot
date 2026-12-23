@@ -315,14 +315,29 @@ class WorldService {
       return `There is nothing to back up in ${folder}`;
     }
 
-    const copy = (signal?: AbortSignal) => this.copies.create(folder, keep, { auto, signal });
+    const copy = (signal?: AbortSignal) => this.copies.create(folder, { auto, signal });
     const running = this.runningWorld() === folder;
     try {
-      await this.hold(folder, () => (running && saveWorld ? saveWorld(copy) : copy()));
+      await this.hold(folder, async () => {
+        await (running && saveWorld ? saveWorld(copy) : copy());
+        // Once the server saves again: deleting a big copy takes a while
+        await this.copies.prune(folder, keep, auto);
+      });
     } catch (error) {
       if (error instanceof SaveError) return error.message;
       throw error;
     }
+  }
+
+  /**
+   * Back up the world the server just closed. A copy of it dropped by the stop is
+   * waited for, and the world is never free to start in between.
+   * @returns Why it is refused, if it is.
+   */
+  async backupStopped(folder: string, keep: number) {
+    const dropped = this.busy.get(folder);
+    if (dropped) await Promise.allSettled([dropped]);
+    return this.backup(folder, keep);
   }
 
   /**

@@ -46,9 +46,7 @@ async function backupStopped(world: string) {
   if (!keep) return;
 
   try {
-    // The server may have stopped during a copy, still being dropped
-    await worlds.settled();
-    const refused = await worlds.backup(world, keep);
+    const refused = await worlds.backupStopped(world, keep);
     if (refused) logger.warn(refused);
     else serverUpdater.send({ description: `Backed up the world ${world}` });
   } catch (error) {
@@ -63,11 +61,17 @@ async function backupRunning() {
   const { world } = server;
   try {
     const refused = await worlds.backup(world, AUTO_KEPT, true);
-    if (refused) logger.warn(refused);
-    else logger.log(`Backed up the running world ${world}`);
+    if (!refused) {
+      logger.log(`Backed up the running world ${world}`);
+      return true;
+    }
+    logger.warn(refused);
+    // Else it stopped, which makes its own backup
+    if (server.online) serverUpdater.send({ description: `Cannot back up the world ${world}: ${refused}` });
   } catch (error) {
     backupFailed(world, error);
   }
+  return false;
 }
 const autoBackup = new AutoBackup({
   online: () => server.online,

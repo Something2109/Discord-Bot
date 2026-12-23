@@ -23,9 +23,13 @@ type DiscordChat = { guildId: string; channelId: string; author: string; text: s
 
 type Line = { text: string; world: string; type: GameEvent["type"] };
 
-/** Show the text as it was typed, leaving the links as they are. */
+/**
+ * Show the text as it was typed, leaving the links as they are, up to the first
+ * character Discord could read as formatting.
+ */
 function escape(text: string) {
-  return text.replace(/https?:\/\/[^\s)]+|[\\*_~`|<>[\]]/g, (found) => (found.length > 1 ? found : `\\${found}`));
+  const line = text.replace(/[\u2028\u2029]/g, " ");
+  return line.replace(/https?:\/\/[^\s()<>[\]|*`\\]+|[\\*_~`|<>[\]]/g, (found) => (found.length > 1 ? found : `\\${found}`));
 }
 
 function show(event: GameEvent) {
@@ -99,7 +103,12 @@ class ChatBridge {
   fromDiscord({ guildId, channelId, author, text }: DiscordChat): boolean {
     const { links, server, canUse } = this.options;
     if (links.get(guildId) !== channelId || !canUse(guildId, server.world)) return false;
-    return server.chat(author, text);
+    try {
+      return server.chat(author, text);
+    } catch (error) {
+      this.logger.error(error, "Cannot send the message to the game");
+      return false;
+    }
   }
 
   private async deliver(guildId: string, channelId: string, lines: Line[]) {
@@ -112,7 +121,9 @@ class ChatBridge {
       for (const text of pack(shown.map(({ text }) => text))) await send(channelId, text);
     } catch (error) {
       this.logger.error(error, `Cannot send the chat of the game to the channel ${channelId}`);
-      if ((error as { code?: unknown }).code === RESTJSONErrorCodes.UnknownChannel) links.remove(guildId);
+      if ((error as { code?: unknown }).code !== RESTJSONErrorCodes.UnknownChannel) return;
+      // Another channel may have been linked meanwhile
+      if (links.get(guildId) === channelId) links.remove(guildId);
     }
   }
 }

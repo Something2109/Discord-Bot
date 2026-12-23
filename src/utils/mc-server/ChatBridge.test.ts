@@ -75,6 +75,36 @@ describe("ChatBridge", () => {
     );
   });
 
+  it("does not let a link carry formatting", async () => {
+    chat("https://x.y<[nitro](https://evil.example)");
+    chat("https://a<@123> https://b**c** https://d||e||");
+    chat("one\u2028two");
+    await bridge.flush();
+    assert.deepEqual(texts("c1")[0].split("\n"), [
+      "**Steve**: https://x.y\\<\\[nitro\\](https://evil.example)",
+      "**Steve**: https://a\\<@123\\> https://b\\*\\*c\\*\\* https://d\\|\\|e\\|\\|",
+      "**Steve**: one two",
+    ]);
+  });
+
+  it("keeps a link made while the old channel fails", async () => {
+    (bridge as any).options.send = async (channel: string) => {
+      if (channel !== "c1") return;
+      chatLinks(store).set("g1", "new");
+      throw Object.assign(new Error("Unknown Channel"), { code: 10003 });
+    };
+    chat("hi");
+    await bridge.flush();
+    assert.equal(chatLinks(store).get("g1"), "new");
+  });
+
+  it("does not stop the message of Discord when the game fails", () => {
+    (bridge as any).options.server.chat = () => {
+      throw new Error("broken");
+    };
+    assert.equal(bridge.fromDiscord({ guildId: "g1", channelId: "c1", author: "Alex", text: "hi" }), false);
+  });
+
   it("puts many lines in few messages, losing none", async () => {
     for (let i = 0; i < 40; i++) chat(`${i} ${"a".repeat(200)}`);
     await bridge.flush();

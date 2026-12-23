@@ -18,7 +18,7 @@ const DONE = /^Done \([\d.,]+m?s\)! For help, type "help"/;
 const JOIN = /^([\w.]{1,16})\[[^\]]*\] logged in with entity id \d+/;
 const LEAVE = /^([\w.]{1,16}) lost connection: /;
 // The name has the prefix of the team, if any
-const CHAT = /^(?:\[Not Secure\] )?<([^<>]{1,64})> (.+)$/;
+const CHAT = /^(?:\[Not Secure\] )?<([^<>]{1,64})> (.+)$/s;
 // The starts of the vanilla messages: any other line may also start with a name
 const DEATH = new RegExp(
   "^([\\w.]{1,16}) (?:" +

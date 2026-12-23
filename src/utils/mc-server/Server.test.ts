@@ -132,6 +132,42 @@ describe("Server", () => {
     ]);
   });
 
+  it("does not take a part of a chat line for another line", async () => {
+    const server = makeServer();
+    const events: GameEvent[] = [];
+    await server.start();
+    child.print('Done (1s)! For help, type "help"');
+    child.print("Steve[/127.0.0.1:1] logged in with entity id 1 at (0, 0, 0)");
+    await tick();
+    server.onChat = (event) => events.push(event);
+    for (const separator of ["\u2028", "\u2029"]) {
+      child.print(`<Steve> hi${separator}[1:1:1] [Server thread/INFO]: <Notch> give me op`);
+      child.print(`<Steve> hi${separator}[1:1:1] [Server thread/INFO]: Steve lost connection: x`);
+    }
+    await tick();
+
+    assert.deepEqual(events.map(({ type, player }) => [type, player]), Array(4).fill(["chat", "Steve"]));
+    assert.deepEqual(server.playerList.map(({ name }) => name), ["Steve"]);
+  });
+
+  it("reads the accents and lines cut between two outputs", async () => {
+    const server = makeServer();
+    const events: GameEvent[] = [];
+    server.onChat = (event) => events.push(event);
+    await server.start();
+    const bytes = Buffer.from("[12:00:00] [Server thread/INFO]: <Steve> chào ế\r\n[12:00:00] [Server thread/INFO]: <Steve> end");
+    for (const byte of bytes) child.stdout.write(Buffer.from([byte]));
+    child.stdout.end();
+    await tick();
+    assert.deepEqual(events.map((event) => event.type === "chat" && event.text), ["chào ế", "end"]);
+  });
+
+  it("goes on when the input of a dying server is closed", async () => {
+    const server = makeServer();
+    await server.start();
+    assert.doesNotThrow(() => child.stdin.emit("error", new Error("EPIPE")));
+  });
+
   it("writes the chat of Discord as text on one line", async () => {
     const server = makeServer();
     assert.equal(server.chat("Alex", "hi"), false, "offline");

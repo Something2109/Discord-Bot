@@ -1,12 +1,12 @@
 import { ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import readline from "node:readline";
 import { Updater } from "../Updater";
 import { Logger } from "../Logger";
 import { javaVersion } from "./Java";
 import { LogBuffer } from "./LogBuffer";
 import { ServerEvent, parseLine } from "./LogParser";
+import { readLines } from "./readLines";
 import { ServerConfig } from "./ServerConfig";
 
 /**
@@ -300,20 +300,16 @@ class Server {
     this.exited = new Promise((resolve) => (this.resolveExit = resolve));
 
     // Read whole lines: a chunk of output may end in the middle of one
-    if (child.stdout) {
-      readline
-        .createInterface({ input: child.stdout })
-        .on("line", (line) => this.onLine(line));
-    }
+    if (child.stdout) readLines(child.stdout, (line) => this.onLine(line));
     if (child.stderr) {
-      readline
-        .createInterface({ input: child.stderr })
-        .on("line", (line) => {
-          if (!line.trim()) return;
-          this.log.add(line);
-          this.logger.warn(`Server: ${line}`);
-        });
+      readLines(child.stderr, (line) => {
+        if (!line.trim()) return;
+        this.log.add(line);
+        this.logger.warn(`Server: ${line}`);
+      });
     }
+    // Written to just as it dies: without a listener, this stops the bot
+    child.stdin?.on("error", (error) => this.logger.warn(`Cannot write to the server: ${error.message}`));
     // Emitted when java cannot be started, e.g. it is not installed.
     child.on("error", (error) => this.onError(child, error));
     child.on("close", (code, signal) => this.onClose(child, code, signal));

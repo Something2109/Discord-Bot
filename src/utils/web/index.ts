@@ -40,6 +40,7 @@ function startWebPanel(client: Client) {
       guilds: discord.guilds(),
       minecraft: await runLine("mc-server status", "web"),
       music: guildId ? musicState(discord, guildId) : undefined,
+      playlists: guildId ? Database.get(guildId)?.playlists.list() : undefined,
       images: images.list(),
       words: guildId ? wordState(guildId) : undefined,
       server: await serverState(),

@@ -1,15 +1,21 @@
 import { FormEvent } from "react";
-import type { MusicInfo, VoiceChannelInfo } from "../../src/utils/web/types";
+import type { MusicInfo, PlaylistInfo, VoiceChannelInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
 import { NowPlaying } from "./NowPlaying";
+import { Playlists } from "./Playlists";
 import { Result } from "./Result";
 import { SongQueue } from "./SongQueue";
 import { useCommand } from "./useCommand";
 import { VoiceBar } from "./VoiceBar";
 
-type MusicProps = { music?: MusicInfo; guild: string; channels: VoiceChannelInfo[] };
+type MusicProps = {
+  music?: MusicInfo;
+  playlists: PlaylistInfo[];
+  guild: string;
+  channels: VoiceChannelInfo[];
+};
 
-export function Music({ music, guild, channels }: MusicProps) {
+export function Music({ music, playlists, guild, channels }: MusicProps) {
   const { result, busy, send } = useCommand();
 
   const add = async (event: FormEvent<HTMLFormElement>) => {
@@ -59,6 +65,7 @@ export function Music({ music, guild, channels }: MusicProps) {
         ) : (
           <p className="muted">Nothing played in this server since the bot started.</p>
         )}
+        <Playlists playlists={playlists} busy={busy} send={send} />
       </>
     );
   };

@@ -130,6 +130,7 @@ export function App() {
           <Settings settings={state.server.settings} />
           <Music
             music={state.music}
+            playlists={state.playlists ?? []}
             guild={guild}
             channels={state.guilds.find((item) => item.id === guild)?.voice ?? []}
           />

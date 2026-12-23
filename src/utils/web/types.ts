@@ -71,6 +71,8 @@ export type MusicInfo = {
   paused: boolean;
   looping: boolean;
   playing?: SongInfo;
+  /** How far the song playing is, in seconds. */
+  position?: number;
   queue: SongInfo[];
   voiceChannel?: string;
   updatesChannel?: string;
@@ -185,6 +187,8 @@ export type PanelState = {
   guilds: GuildInfo[];
   minecraft: PanelResult;
   music?: MusicInfo;
+  /** The saved playlists of the chosen server. */
+  playlists?: PlaylistInfo[];
   images: string[];
   words?: WordsInfo;
   server: ServerInfo;

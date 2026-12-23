@@ -155,7 +155,8 @@ describe("Server", () => {
     const events: GameEvent[] = [];
     server.onChat = (event) => events.push(event);
     await server.start();
-    const bytes = Buffer.from("[12:00:00] [Server thread/INFO]: <Steve> chào ế\r\n[12:00:00] [Server thread/INFO]: <Steve> end");
+    const prefix = "[12:00:00] [Server thread/INFO]: ";
+    const bytes = Buffer.from(`${prefix}<Steve> chào ế\r\n${prefix}<Steve> end`);
     for (const byte of bytes) child.stdout.write(Buffer.from([byte]));
     child.stdout.end();
     await tick();

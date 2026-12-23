@@ -29,7 +29,9 @@ type Line = { text: string; world: string; type: GameEvent["type"] };
  */
 function escape(text: string) {
   const line = text.replace(/[\u2028\u2029]/g, " ");
-  return line.replace(/https?:\/\/[^\s()<>[\]|*`\\]+|[\\*_~`|<>[\]]/g, (found) => (found.length > 1 ? found : `\\${found}`));
+  return line.replace(/https?:\/\/[^\s()<>[\]|*`\\]+|[\\*_~`|<>[\]]/g, (found) =>
+    found.length > 1 ? found : `\\${found}`
+  );
 }
 
 function show(event: GameEvent) {

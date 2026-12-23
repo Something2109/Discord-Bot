@@ -23,8 +23,9 @@ const CHAT = /^(?:\[Not Secure\] )?<([^<>]{1,64})> (.+)$/s;
 const DEATH = new RegExp(
   "^([\\w.]{1,16}) (?:" +
     [
-      "was (?:slain|shot|blown up|killed|pummeled|fireballed|impaled|skewered|speared|stung|pricked|poked|squashed|squished)",
-      "was (?:struck by lightning|burned to a crisp|burnt to a crisp|roasted|frozen to death|obliterated|smashed|doomed to fall)",
+      "was (?:slain|shot|blown up|killed|pummeled|fireballed|impaled|skewered|speared|stung|pricked|poked)",
+      "was (?:squashed|squished|struck by lightning|burned to a crisp|burnt to a crisp|roasted|frozen to death)",
+      "was (?:obliterated|smashed|doomed to fall)",
       "fell (?:from|off|while|too far|out of the world)|hit the ground too hard|experienced kinetic energy",
       "drowned|died|blew up|burned to death|went up in flames|went off with a bang|froze to death|starved to death",
       "walked into|tried to swim in lava|discovered the floor was lava|suffocated in a wall|withered away",

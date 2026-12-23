@@ -103,8 +103,8 @@ describe("WordRules", () => {
       words.add("worse");
     });
 
-    it("answers every time until a chance is set, taking the highest of the said words", () => {
-      assert.equal(rules.chanceOf(["bad"]), 100);
+    it("answers 1% of the times until a chance is set, taking the highest of the said words", () => {
+      assert.equal(rules.chanceOf(["bad"]), 1);
       rules.setChance("bad", 25);
       rules.setChance("worse", 40);
       assert.equal(rules.chanceOf(["bad"]), 25);
@@ -113,9 +113,13 @@ describe("WordRules", () => {
         { word: "bad", percent: 25 },
         { word: "worse", percent: 40 },
       ]);
-      assert.equal(new WordRules(store, "g2").chanceOf(["bad"]), 100);
+      assert.equal(new WordRules(store, "g2").chanceOf(["bad"]), 1);
       rules.setChance("bad", 100);
-      assert.deepEqual(rules.chances(), [{ word: "worse", percent: 40 }]);
+      assert.equal(rules.chanceOf(["bad"]), 100);
+      assert.deepEqual(rules.chances(), [
+        { word: "bad", percent: 100 },
+        { word: "worse", percent: 40 },
+      ]);
     });
 
     it("follows the word when it is renamed or removed", () => {

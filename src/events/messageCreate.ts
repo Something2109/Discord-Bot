@@ -2,12 +2,24 @@ import { Events, Message } from "discord.js";
 import { images } from "../utils/images/ImageStore";
 import { CustomClient } from "../utils/Client";
 import { Database } from "../utils/database/Database";
+import { chatText } from "../utils/mc-server/chatText";
+import { chatBridge } from "../utils/mc-server/instance";
 
 module.exports = {
   name: Events.MessageCreate,
   async execute(message: Message) {
     const guildData = Database.get(message.guild?.id);
     if (!guildData || message.author.id === message.client.user.id) return;
+
+    // Other bots and the notices of Discord are not people talking
+    if (!message.author.bot && !message.system) {
+      chatBridge.fromDiscord({
+        guildId: guildData.id,
+        channelId: message.channelId,
+        author: message.member?.displayName ?? message.author.displayName,
+        text: chatText(message),
+      });
+    }
 
     const said = guildData.words.said(message.content);
     if (said.length === 0) return;

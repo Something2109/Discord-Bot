@@ -53,9 +53,10 @@ class WordList {
   remove(word: string) {
     const saved = this.find(word);
     if (saved === undefined) return undefined;
-    this.store.db
-      .prepare("DELETE FROM banned_word WHERE guild_id = ? AND word = ?")
-      .run(this.guildId, saved);
+    // The cooldowns have no key to the word, the empty one meaning any word
+    for (const table of ["word_cooldown", "banned_word"]) {
+      this.store.db.prepare(`DELETE FROM ${table} WHERE guild_id = ? AND word = ?`).run(this.guildId, saved);
+    }
     return word;
   }
 
@@ -86,7 +87,7 @@ class WordList {
     // The counts follow the word: add it, move them, remove the old one
     this.transaction(() => {
       this.add(next, { anywhere, disguised, lookalike });
-      for (const table of ["word_count", "word_day", "reply_binding", "word_mention"]) {
+      for (const table of ["word_count", "word_day", "reply_binding", "word_mention", "word_cooldown"]) {
         this.store.db
           .prepare(`UPDATE ${table} SET word = ? WHERE guild_id = ? AND word = ?`)
           .run(wordKey(next), this.guildId, current.word);

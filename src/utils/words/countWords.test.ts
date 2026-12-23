@@ -76,4 +76,19 @@ describe("countWords", () => {
     assert.deepEqual(say("bad", 0, { channels: ["r9"], roles: ["c9"] }), ["bad"]);
     assert.equal(total("bad"), 1);
   });
+
+  it("waits by the cooldown of each word and user", () => {
+    data.wordRules.setCooldown(60);
+    data.wordRules.setCooldown(0, { word: "worse" });
+    data.wordRules.setCooldown(10, { userId: "u2" });
+    assert.deepEqual(say("bad worse worse"), ["bad", "worse", "worse"]);
+    assert.deepEqual(say("bad worse", 30), ["worse"]);
+    assert.deepEqual(say("bad", 0, { user: "u2" }), ["bad"]);
+    assert.deepEqual(say("bad", 10, { user: "u2" }), ["bad"]);
+    // A word without a cooldown starts waiting from the first time after one is set
+    data.wordRules.setCooldown(120, { word: "worse" });
+    assert.deepEqual(say("worse", 31), ["worse"]);
+    assert.deepEqual(say("worse", 150), []);
+    assert.deepEqual(say("worse", 151), ["worse"]);
+  });
 });

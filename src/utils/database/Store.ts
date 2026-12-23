@@ -280,6 +280,25 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 11) {
+      // Version 11: the cooldown of a word, a user or both, over the one of the guild.
+      // An empty word or user stands for any, so the key has no null in it.
+      // The cooldown command became a group: its rules go to the whole group.
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS word_cooldown (
+          guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+          word TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          seconds INTEGER NOT NULL,
+          PRIMARY KEY (guild_id, word, user_id)
+        );
+        UPDATE command_rule SET code = 'word-ranking.cooldown.*' WHERE code = 'word-ranking.cooldown';
+        PRAGMA user_version = 11;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

@@ -32,7 +32,7 @@ describe("SqliteStore", () => {
       assert.deepEqual(new WordList(store, "g1").wordList(), [
         { word: "bad", count: 3, anywhere: false, disguised: false, lookalike: false },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 10);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 11);
     } finally {
       store.db.close();
     }
@@ -54,7 +54,7 @@ describe("SqliteStore", () => {
     try {
       assert.equal(new WordList(store, "g1").find("bad"), "bad");
       assert.equal(new PlaylistList(store, "g1").save("mix", [{ url: "https://youtu.be/a", title: "A" }]), undefined);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 10);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 11);
     } finally {
       store.db.close();
     }
@@ -122,6 +122,28 @@ describe("SqliteStore", () => {
         { word: "ngốc", count: 0, anywhere: false, disguised: true, lookalike: false },
       ]);
       assert.deepEqual(words.said("ngoc"), []);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("keeps the rules of the cooldown command for its new group in version 11", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    old.db.exec(`
+      DROP TABLE word_cooldown;
+      PRAGMA user_version = 10;
+      INSERT INTO command_rule (guild_id, code, enabled) VALUES ('g1', 'word-ranking.cooldown', 0);
+    `);
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.deepEqual(store.db.prepare("SELECT code, enabled FROM command_rule").all().map((row) => ({ ...row })), [
+        { code: "word-ranking.cooldown.*", enabled: 0 },
+      ]);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 11);
     } finally {
       store.db.close();
     }

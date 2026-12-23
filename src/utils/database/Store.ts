@@ -270,6 +270,16 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 10) {
+      // Version 10: the words also found without accents, or with digits for letters
+      this.db.exec(`
+        BEGIN;
+        ALTER TABLE banned_word ADD COLUMN lookalike INTEGER NOT NULL DEFAULT 0;
+        PRAGMA user_version = 10;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

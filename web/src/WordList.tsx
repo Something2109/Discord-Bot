@@ -16,14 +16,17 @@ export function WordList({ words, busy, isTicked, onTick, send }: WordListProps)
   const [word, setWord] = useState("");
   const [anywhere, setAnywhere] = useState(false);
   const [disguised, setDisguised] = useState(false);
+  const [lookalike, setLookalike] = useState(false);
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
     if (!word.trim()) return;
-    await send(COMMANDS.word.add, word.trim(), String(anywhere), String(disguised));
+    const options = [anywhere, disguised, lookalike].map(String);
+    await send(COMMANDS.word.add, word.trim(), ...options);
     setWord("");
     setAnywhere(false);
     setDisguised(false);
+    setLookalike(false);
   };
 
   return (
@@ -31,7 +34,8 @@ export function WordList({ words, busy, isTicked, onTick, send }: WordListProps)
       <h3>Words</h3>
       <p className="muted">
         Match anywhere also finds a word inside others, like bad in badge. Match disguised also finds it stretched or
-        split, like baaad or b.a.d. Use both only for long words.
+        split, like baaad or b.a.d. Match lookalike also finds it without its accents or with digits for
+        letters, like ngoc for ngốc or b4d for bad. Use several together only for long words.
       </p>
       {words.length === 0 && <p className="muted">No tracked word.</p>}
       <table>
@@ -73,6 +77,15 @@ export function WordList({ words, busy, isTicked, onTick, send }: WordListProps)
             onChange={(e) => setDisguised(e.target.checked)}
           />{" "}
           Match disguised
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={lookalike}
+            disabled={busy}
+            onChange={(e) => setLookalike(e.target.checked)}
+          />{" "}
+          Match lookalike
         </label>
         <button disabled={busy}>Add word</button>
       </form>

@@ -4,9 +4,14 @@ import { findWords } from "./findWords";
 
 describe("findWords", () => {
   const said = (text: string, ...words: [string, Partial<WordOptions>?][]) =>
-    findWords(words.map(([word, options]) => ({ word, anywhere: false, disguised: false, ...options })), text);
+    findWords(
+      words.map(([word, options]) => ({ word, anywhere: false, disguised: false, lookalike: false, ...options })),
+      text
+    );
   const anywhere = { anywhere: true };
   const disguised = { disguised: true };
+  const lookalike = { lookalike: true };
+  const every = { ...anywhere, ...disguised, ...lookalike };
 
   it("finds whole words only by default", () => {
     assert.deepEqual(said('Bad, not badge. "BAD"', ["bad"]), ["bad", "bad"]);
@@ -83,6 +88,61 @@ describe("findWords", () => {
     assert.deepEqual(said("la a n", ["an", disguised]), ["an"]);
     assert.deepEqual(said("laa a n", ["an", { ...anywhere, ...disguised }]), ["an"]);
   });
+
+  it("finds a word without its accents, or with only some, with lookalike", () => {
+    for (const text of ["ngốc", "ngoc", "NGÔC", "ngóc", "ngoc".normalize("NFD")])
+      assert.deepEqual(said(text, ["ngốc", lookalike]), ["ngốc"], text);
+    for (const text of ["ngọc", "ngồc", "ngocs"]) assert.deepEqual(said(text, ["ngốc", lookalike]), [], text);
+    assert.deepEqual(said("do ngu", ["đồ ngu", lookalike]), ["đồ ngu"]);
+    assert.deepEqual(said("ngoc", ["ngốc"], ["ngốc x", disguised]), []);
+    assert.deepEqual(said("ngốc", ["ngoc", lookalike]), []);
+  });
+
+  it("finds the letters typed as digits or symbols with lookalike", () => {
+    for (const text of ["b4d", "b@d", "8ad", "hey b@d!"])
+      assert.deepEqual(said(text, ["bad", lookalike]), ["bad"], text);
+    assert.deepEqual(said("ng0c sh!t $hit chi11", ["ngốc", lookalike], ["shit", lookalike], ["chill", lookalike]), [
+      "ngốc",
+      "shit",
+      "shit",
+      "chill",
+    ]);
+    assert.deepEqual(said("b4d", ["bad"], ["bad x", disguised]), []);
+  });
+
+  it("does not take a number or an exclamation for a word", () => {
+    assert.deepEqual(said("50 người, 5 0, <@5050505050>", ["so", every], ["ai", lookalike]), []);
+    assert.deepEqual(said("a! dạ!", ["ai", lookalike], ["dai", lookalike]), []);
+    assert.deepEqual(said("50 so", ["so", lookalike], ["50"]), ["50", "so"]);
+    assert.deepEqual(said("50", ["50", lookalike]), ["50"]);
+  });
+
+  it("combines lookalike with the other options", () => {
+    const both = { ...disguised, ...lookalike };
+    for (const text of ["b.4.d", "b44d", "b a d", "b@@@d", "b$a$d", "8 4 d"])
+      assert.deepEqual(said(text, ["bad", both]), ["bad"], text);
+    assert.deepEqual(said("ng00c n.g.o.c", ["ngốc", both]), ["ngốc", "ngốc"]);
+    assert.deepEqual(said("xxb4dxx", ["bad", { ...anywhere, ...lookalike }]), ["bad"]);
+    assert.deepEqual(said("xxb.4dxx", ["bad", every]), ["bad"]);
+  });
+
+  // Letters next to each other that can be typed the same way
+  for (const [word, part] of [
+    ["ililiz", "1"],
+    ["ilililb", "i1l"],
+    ["aáàãb", "a"],
+    ["asasasx", "@$"],
+    ["a@a@a@x", "@"],
+    ["sossosx", "50 "],
+    ["bititix", "!1"],
+  ] as const) {
+    it(`stays fast with the lookalike word ${word}`, () => {
+      const start = Date.now();
+      for (const options of [lookalike, { ...disguised, ...lookalike }, every])
+        said(part.repeat(4000 / part.length), [word, options]);
+      assert.ok(Date.now() - start < 300, `${Date.now() - start} ms`);
+    });
+  }
 
   it("finds a letter that changes length in lower case", () => {
     assert.deepEqual(said("İSTANBUL", ["i\u0307stanbul"]), ["i\u0307stanbul"]);

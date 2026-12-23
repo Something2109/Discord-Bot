@@ -23,9 +23,9 @@ export function WordRow({ item, busy, ticked, onTick, send }: WordRowProps) {
   };
 
   const setMatch = (change: Partial<WordOptions>) => {
-    const { anywhere, disguised } = { ...item, ...change };
+    const { anywhere, disguised, lookalike } = { ...item, ...change };
     // The options come after the new word, so give the same one
-    send(COMMANDS.word.edit, word, word, String(anywhere), String(disguised));
+    send(COMMANDS.word.edit, word, word, String(anywhere), String(disguised), String(lookalike));
   };
 
   return (
@@ -55,6 +55,15 @@ export function WordRow({ item, busy, ticked, onTick, send }: WordRowProps) {
               onChange={(e) => setMatch({ disguised: e.target.checked })}
             />{" "}
             Match disguised
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={item.lookalike}
+              disabled={busy}
+              onChange={(e) => setMatch({ lookalike: e.target.checked })}
+            />{" "}
+            Match lookalike
           </label>
         </div>
       </td>

@@ -118,6 +118,8 @@ export type WordOptions = {
   anywhere: boolean;
   /** Also stretched or split by symbols and spaces. */
   disguised: boolean;
+  /** Also without its accents, or with digits and symbols for letters. */
+  lookalike: boolean;
 };
 
 /** A banned word and how many times it was said. */

@@ -20,6 +20,7 @@ describe("SqliteStore", () => {
     old.db.exec(`
       ALTER TABLE banned_word DROP COLUMN anywhere;
       ALTER TABLE banned_word DROP COLUMN disguised;
+      ALTER TABLE banned_word DROP COLUMN lookalike;
       PRAGMA user_version = 4;
       INSERT INTO banned_word (guild_id, word) VALUES ('g1', 'bad');
       INSERT INTO word_count (guild_id, word, user_id, count) VALUES ('g1', 'bad', 'u1', 3);
@@ -29,9 +30,9 @@ describe("SqliteStore", () => {
     const store = new SqliteStore(file);
     try {
       assert.deepEqual(new WordList(store, "g1").wordList(), [
-        { word: "bad", count: 3, anywhere: false, disguised: false },
+        { word: "bad", count: 3, anywhere: false, disguised: false, lookalike: false },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 9);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 10);
     } finally {
       store.db.close();
     }
@@ -42,14 +43,18 @@ describe("SqliteStore", () => {
     const old = new SqliteStore(file);
     old.addGuild("g1");
     new WordList(old, "g1").add("bad");
-    old.db.exec("DROP TABLE playlist_song; DROP TABLE playlist; PRAGMA user_version = 5;");
+    old.db.exec(`
+      DROP TABLE playlist_song; DROP TABLE playlist;
+      ALTER TABLE banned_word DROP COLUMN lookalike;
+      PRAGMA user_version = 5;
+    `);
     old.db.close();
 
     const store = new SqliteStore(file);
     try {
       assert.equal(new WordList(store, "g1").find("bad"), "bad");
       assert.equal(new PlaylistList(store, "g1").save("mix", [{ url: "https://youtu.be/a", title: "A" }]), undefined);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 9);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 10);
     } finally {
       store.db.close();
     }
@@ -60,7 +65,11 @@ describe("SqliteStore", () => {
     const old = new SqliteStore(file);
     old.addGuild("g1");
     new PlaylistList(old, "g1").save("mix", [{ url: "https://youtu.be/a", title: "A" }]);
-    old.db.exec("DROP TABLE chat_link; PRAGMA user_version = 6;");
+    old.db.exec(`
+      DROP TABLE chat_link;
+      ALTER TABLE banned_word DROP COLUMN lookalike;
+      PRAGMA user_version = 6;
+    `);
     old.db.close();
 
     const store = new SqliteStore(file);
@@ -81,6 +90,7 @@ describe("SqliteStore", () => {
     old.db.exec(`
       DROP TABLE word_day; DROP TABLE word_rule; DROP TABLE word_exempt;
       INSERT INTO word_count (guild_id, word, user_id, count) VALUES ('g1', 'bad', 'u1', 3);
+      ALTER TABLE banned_word DROP COLUMN lookalike;
       PRAGMA user_version = 7;
     `);
     old.db.close();
@@ -92,6 +102,26 @@ describe("SqliteStore", () => {
       words.count(["bad"], "u1");
       assert.deepEqual(words.ranking(undefined, undefined, "month"), [{ id: "u1", count: 1 }]);
       assert.deepEqual(words.ranking(), [{ id: "u1", count: 4 }]);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("matches the words of version 9 as before, keeping their options", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    new WordList(old, "g1").add("ngốc", { disguised: true });
+    old.db.exec("ALTER TABLE banned_word DROP COLUMN lookalike; PRAGMA user_version = 9;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      const words = new WordList(store, "g1");
+      assert.deepEqual(words.wordList(), [
+        { word: "ngốc", count: 0, anywhere: false, disguised: true, lookalike: false },
+      ]);
+      assert.deepEqual(words.said("ngoc"), []);
     } finally {
       store.db.close();
     }

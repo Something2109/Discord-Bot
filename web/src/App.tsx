@@ -10,6 +10,7 @@ import { ServerConsole } from "./ServerConsole";
 import { ServerVersion } from "./ServerVersion";
 import { Settings } from "./Settings";
 import { Worlds } from "./Worlds";
+import { Whitelist } from "./Whitelist";
 import { Panel, PanelContext } from "./panelContext";
 import { Words } from "./Words";
 
@@ -125,6 +126,7 @@ export function App() {
         <div key={guild}>
           <Minecraft state={state.minecraft} />
           <ServerConsole running={state.server.running} />
+          <Whitelist whitelist={state.whitelist} running={state.server.running} />
           <Worlds worlds={state.worlds} guilds={state.guilds} guild={guild} serverRunning={state.server.running} />
           <ServerVersion server={state.server} />
           <Settings settings={state.server.settings} />

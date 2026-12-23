@@ -7,6 +7,7 @@ h3 { font-size: .95rem; margin: .9rem 0 .3rem; }
 section { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
 .muted { opacity: .65; }
 .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.row + .row { margin-top: .5rem; }
 .grow { flex: 1; min-width: 12rem; }
 .fields { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: .6rem 0; }
 .fields dt { opacity: .7; } .fields dd { margin: 0; white-space: pre-wrap; }

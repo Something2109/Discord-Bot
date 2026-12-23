@@ -4,7 +4,10 @@
 type ServerEvent =
   | { type: "done" }
   | { type: "join"; player: string }
-  | { type: "leave"; player: string };
+  | { type: "leave"; player: string }
+  | { type: "chat"; player: string; text: string }
+  /** The text is the whole sentence, like "Steve drowned". */
+  | { type: "death"; player: string; text: string };
 
 // "[12:34:56] [Server thread/INFO]: " in vanilla, "[12:34:56 INFO]: " in Paper
 const PREFIX = /^(?:\[[^\]]*\]\s*)+:\s*/;
@@ -14,11 +17,27 @@ const DONE = /^Done \([\d.,]+m?s\)! For help, type "help"/;
 // which 26.x logs as "System chat: ..." like any message made by /tellraw
 const JOIN = /^([\w.]{1,16})\[[^\]]*\] logged in with entity id \d+/;
 const LEAVE = /^([\w.]{1,16}) lost connection: /;
+// The name has the prefix of the team, if any
+const CHAT = /^(?:\[Not Secure\] )?<([^<>]{1,64})> (.+)$/s;
+// The starts of the vanilla messages: any other line may also start with a name
+const DEATH = new RegExp(
+  "^([\\w.]{1,16}) (?:" +
+    [
+      "was (?:slain|shot|blown up|killed|pummeled|fireballed|impaled|skewered|speared|stung|pricked|poked)",
+      "was (?:squashed|squished|struck by lightning|burned to a crisp|burnt to a crisp|roasted|frozen to death)",
+      "was (?:obliterated|smashed|doomed to fall)",
+      "fell (?:from|off|while|too far|out of the world)|hit the ground too hard|experienced kinetic energy",
+      "drowned|died|blew up|burned to death|went up in flames|went off with a bang|froze to death|starved to death",
+      "walked into|tried to swim in lava|discovered the floor was lava|suffocated in a wall|withered away",
+      "left the confines of this world|didn't want to live in the same world as",
+    ].join("|") +
+    ")\\b"
+);
 
 /**
  * Read the server event of a log line.
- * Lines written by players start with < or [ after the prefix, and
- * the messages of /say or /tellraw with [ or "System chat:", so they never match.
+ * Lines written by players start with < after the prefix, and the messages
+ * of /say or /tellraw with [ or "System chat:", so they never pass for another event.
  * @param line One line of the server output.
  * @returns The event, or undefined for the other lines.
  */
@@ -35,7 +54,13 @@ function parseLine(line: string): ServerEvent | undefined {
   const leave = message.match(LEAVE);
   if (leave) return { type: "leave", player: leave[1] };
 
+  const chat = message.match(CHAT);
+  if (chat) return { type: "chat", player: chat[1], text: chat[2] };
+
+  const death = message.match(DEATH);
+  if (death) return { type: "death", player: death[1], text: message };
+
   return undefined;
 }
 
-export { parseLine };
+export { parseLine, ServerEvent };

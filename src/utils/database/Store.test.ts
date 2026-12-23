@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { chatLinks } from "./ChatLinks";
 import { WordList } from "./Lists";
 import { PlaylistList } from "./Playlists";
 import { SqliteStore } from "./Store";
@@ -30,7 +31,7 @@ describe("SqliteStore", () => {
       assert.deepEqual(new WordList(store, "g1").wordList(), [
         { word: "bad", count: 3, anywhere: false, disguised: false },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 6);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 7);
     } finally {
       store.db.close();
     }
@@ -48,7 +49,25 @@ describe("SqliteStore", () => {
     try {
       assert.equal(new WordList(store, "g1").find("bad"), "bad");
       assert.equal(new PlaylistList(store, "g1").save("mix", [{ url: "https://youtu.be/a", title: "A" }]), undefined);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 6);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 7);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("adds the chat links to version 6, keeping its playlists", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    new PlaylistList(old, "g1").save("mix", [{ url: "https://youtu.be/a", title: "A" }]);
+    old.db.exec("DROP TABLE chat_link; PRAGMA user_version = 6;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(new PlaylistList(store, "g1").find("mix"), "mix");
+      chatLinks(store).set("g1", "c1");
+      assert.equal(chatLinks(store).get("g1"), "c1");
     } finally {
       store.db.close();
     }

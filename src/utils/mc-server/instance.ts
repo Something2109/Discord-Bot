@@ -1,8 +1,10 @@
+import { Client } from "discord.js";
 import { config } from "../Config";
 import { Database } from "../database/Database";
 import ConsoleLineInterface from "../logging/Console";
 import { Logger } from "../Logger";
 import { Updater } from "../Updater";
+import { ChatBridge } from "./ChatBridge";
 import { Server } from "./Server";
 import { WorldService } from "./world/WorldService";
 
@@ -45,10 +47,34 @@ async function backupStopped(world: string) {
 }
 server.onStopped = backupStopped;
 
+let discord: Client | undefined;
+
+/**
+ * The chat of the game, shared with the linked channels.
+ */
+const chatBridge = new ChatBridge({
+  links: Database.chatLinks,
+  server,
+  canUse: (guildId, world) => worlds.canUse(guildId, world),
+  async send(channelId, content) {
+    const channel = await discord?.channels.fetch(channelId);
+    if (!channel?.isSendable()) throw new Error("the bot cannot send messages there");
+    await channel.send({ content, allowedMentions: { parse: [] } });
+  },
+  updatesChannel: () => serverUpdater.channelId,
+});
+server.onChat = (event) => chatBridge.fromGame(event);
+
+/** Let the chat reach Discord, once the bot is logged in. */
+function connectChat(client: Client) {
+  discord = client;
+}
+
 // Save the world, then finish its backup, before the bot exits
 ConsoleLineInterface.onExit(async () => {
   await server.shutdown();
+  await chatBridge.flush();
   await worlds.settled();
 });
 
-export { server, serverUpdater, worlds };
+export { chatBridge, connectChat, server, serverUpdater, worlds };

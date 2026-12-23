@@ -1,12 +1,12 @@
 import { ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import readline from "node:readline";
 import { Updater } from "../Updater";
 import { Logger } from "../Logger";
 import { javaVersion } from "./Java";
 import { LogBuffer } from "./LogBuffer";
-import { parseLine } from "./LogParser";
+import { ServerEvent, parseLine } from "./LogParser";
+import { readLines } from "./readLines";
 import { ServerConfig } from "./ServerConfig";
 
 /**
@@ -23,6 +23,12 @@ type PlayerInfo = {
   name: string;
   time: Date;
 };
+
+/** What the players write and do in the game. */
+type GameEvent = Exclude<ServerEvent, { type: "done" }>;
+
+/** The longest message a player can write in the game. */
+const MAX_CHAT = 256;
 
 type Spawner = (
   command: string,
@@ -48,6 +54,8 @@ class Server {
   private exited?: Promise<void>;
   /** Called after each update of the server, like to refresh a panel. */
   public onChange?: () => void;
+  /** Called with what the players write and do. */
+  public onChat?: (event: GameEvent) => void;
   /** Called with the world once the server closed it cleanly. */
   public onStopped?: (world: string) => void;
   /** Why a world cannot be started now, if it cannot. */
@@ -178,6 +186,25 @@ class Server {
   }
 
   /**
+   * Show a message of Discord to the players, only as text.
+   * @returns False if nobody could read it.
+   */
+  chat(author: string, text: string): boolean {
+    if (this.state !== ServerStatus.Online || this.players.size === 0) return false;
+    // § would change the colors of the line
+    const clean = (value: string) => value.replaceAll("§", "").replace(/\s+/g, " ").trim();
+    const shown = [...clean(text)].slice(0, MAX_CHAT).join("");
+    if (!shown) return false;
+
+    // Escaped, so the encoding java reads its input with does not matter
+    const json = JSON.stringify({ text: `[Discord] ${clean(author)}: ${shown}` }).replace(
+      /[^\x20-\x7e]/g,
+      (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`
+    );
+    return this.write(`tellraw @a ${json}`);
+  }
+
+  /**
    * The server jar, to see and change its version.
    */
   get jar() {
@@ -273,20 +300,16 @@ class Server {
     this.exited = new Promise((resolve) => (this.resolveExit = resolve));
 
     // Read whole lines: a chunk of output may end in the middle of one
-    if (child.stdout) {
-      readline
-        .createInterface({ input: child.stdout })
-        .on("line", (line) => this.onLine(line));
-    }
+    if (child.stdout) readLines(child.stdout, (line) => this.onLine(line));
     if (child.stderr) {
-      readline
-        .createInterface({ input: child.stderr })
-        .on("line", (line) => {
-          if (!line.trim()) return;
-          this.log.add(line);
-          this.logger.warn(`Server: ${line}`);
-        });
+      readLines(child.stderr, (line) => {
+        if (!line.trim()) return;
+        this.log.add(line);
+        this.logger.warn(`Server: ${line}`);
+      });
     }
+    // Written to just as it dies: without a listener, this stops the bot
+    child.stdin?.on("error", (error) => this.logger.warn(`Cannot write to the server: ${error.message}`));
     // Emitted when java cannot be started, e.g. it is not installed.
     child.on("error", (error) => this.onError(child, error));
     child.on("close", (code, signal) => this.onClose(child, code, signal));
@@ -309,11 +332,20 @@ class Server {
         this.players.set(event.player, new Date());
         this.notify(`${event.player} joined the game`);
         this.checkIdle();
+        this.onChat?.(event);
         break;
       case "leave":
         this.players.delete(event.player);
         this.notify(`${event.player} left the game`);
         this.checkIdle();
+        this.onChat?.(event);
+        break;
+      case "chat":
+        this.onChat?.(event);
+        break;
+      case "death":
+        // Another line may start like one, for something that is not a player
+        if (this.players.has(event.player)) this.onChat?.(event);
         break;
     }
   }
@@ -398,4 +430,4 @@ class Server {
   }
 }
 
-export { Server, ServerStatus, PlayerInfo, Spawner };
+export { GameEvent, Server, ServerStatus, PlayerInfo, Spawner };

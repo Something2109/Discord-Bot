@@ -208,6 +208,19 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 7) {
+      // Version 7: the channel each guild shares with the chat of the game
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS chat_link (
+          guild_id TEXT PRIMARY KEY REFERENCES guild(id) ON DELETE CASCADE,
+          channel_id TEXT NOT NULL
+        );
+        PRAGMA user_version = 7;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

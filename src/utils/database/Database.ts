@@ -1,6 +1,7 @@
 import path from "node:path";
 import { SettingStore } from "../Config";
 import { RuleStore } from "../command/Rules";
+import { ChatLinkStore, chatLinks } from "./ChatLinks";
 import { sqliteRules } from "./SqliteRules";
 import { Logger } from "../Logger";
 import { GuildData } from "./GuildData";
@@ -66,6 +67,13 @@ class Database {
    */
   static get commandRules(): RuleStore {
     return sqliteRules(this.store);
+  }
+
+  /**
+   * The channels sharing the chat of the Minecraft server.
+   */
+  static get chatLinks(): ChatLinkStore {
+    return chatLinks(this.store);
   }
 
   /**

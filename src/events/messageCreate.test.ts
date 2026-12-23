@@ -33,7 +33,7 @@ describe("messageCreate", () => {
     fs.rmSync(folder, { recursive: true, force: true });
   });
 
-  type Answer = { content: string; allowedMentions: { users: string[]; repliedUser: boolean } };
+  type Answer = { content: string; files?: string[]; allowedMentions: { users: string[]; repliedUser: boolean } };
 
   /** @returns How many times the bot replied. */
   async function say(where: { id?: string; parentId?: string; roles?: string[] | null; content?: string } = {}) {
@@ -92,5 +92,21 @@ describe("messageCreate", () => {
     assert.deepEqual(answer.allowedMentions, { users: ["u7", "u8"], repliedUser: false });
     // The author still said the word
     assert.equal(data.words.ranking("hieu")[0].id, "u1");
+  });
+
+  it("answers a word with users only by its own replies, or else only tags", async () => {
+    const data = Database.get("g1")!;
+    data.sentences.add("For anyone");
+    data.words.add("quiet");
+    data.mentions.add("quiet", "u7");
+    const [tagOnly] = await answers({ content: "quiet" });
+    assert.equal(tagOnly.content, "<@u7>");
+    assert.deepEqual(tagOnly.files, []);
+
+    data.sentences.add("Hush");
+    const hush = data.sentences.all().find(({ sentence }) => sentence === "Hush")!;
+    data.sentences.bind(["quiet"], [hush.id]);
+    const [own] = await answers({ content: "quiet" });
+    assert.equal(own.content, "Hush, <@u7>");
   });
 });

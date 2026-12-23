@@ -1,6 +1,5 @@
 import { defineCommand } from "../../../utils/command/Command";
-import { noGuildData, wordRules } from "../_group";
-import { readTarget, showTarget, targetOptions } from "./_group";
+import { noGuildData, readTarget, showTarget, targetOptions, wordRules } from "../_group";
 
 export default defineCommand<{ word?: string; user?: string }>({
   name: "remove",

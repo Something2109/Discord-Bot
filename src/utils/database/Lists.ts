@@ -4,7 +4,7 @@ import { dayKey, periodStart } from "../words/period";
 import { SqliteStore } from "./Store";
 
 /** The tables keyed by a word, which follow it when it is renamed. */
-const WORD_TABLES = ["word_count", "word_day", "reply_binding", "word_mention", "word_cooldown", "word_reply_chance"];
+const WORD_TABLES = ["word_count", "word_day", "reply_binding", "word_mention", "word_cooldown", "reply_chance"];
 
 /**
  * The banned words of a guild and how many times each user said them.
@@ -56,8 +56,8 @@ class WordList {
   remove(word: string) {
     const saved = this.find(word);
     if (saved === undefined) return undefined;
-    // The cooldowns have no key to the word, the empty one meaning any word
-    for (const table of ["word_cooldown", "banned_word"]) {
+    // The cooldowns and chances have no key to the word, the empty one meaning any word
+    for (const table of ["word_cooldown", "reply_chance", "banned_word"]) {
       this.store.db.prepare(`DELETE FROM ${table} WHERE guild_id = ? AND word = ?`).run(this.guildId, saved);
     }
     return word;

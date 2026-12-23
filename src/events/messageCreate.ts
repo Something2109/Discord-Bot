@@ -30,8 +30,7 @@ module.exports = {
       channelIds: [channel.id, ...(parentId ? [parentId] : [])],
       roleIds: [...(message.member?.roles.cache.keys() ?? [])],
     });
-    // Counted every time, answered only by the chance of its words
-    if (said.length === 0 || Math.random() * 100 >= guildData.wordRules.chanceOf(said)) return;
+    if (said.length === 0) return;
 
     // The users bound to a word are tagged in place of who said it,
     // with a reply of the word or none at all

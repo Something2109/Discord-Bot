@@ -17,12 +17,6 @@ type Cooldowns = {
   seconds(scope: CooldownTarget): number;
 };
 
-/** How often a word is answered, in percent. */
-type WordChance = { word: string; percent: number };
-
-/** How often a word without its own chance is answered, in percent. */
-const DEFAULT_CHANCE = 1;
-
 /** Which messages of a guild are counted in its word ranking. */
 class WordRules {
   constructor(private readonly store: SqliteStore, private readonly guildId: string) {}
@@ -94,31 +88,6 @@ class WordRules {
     };
   }
 
-  /** The words answered only some of the times, by word. */
-  chances(): WordChance[] {
-    return this.store.db
-      .prepare("SELECT word, percent FROM word_reply_chance WHERE guild_id = ? ORDER BY word")
-      .all(this.guildId)
-      .map((row) => ({ word: row.word as string, percent: row.percent as number }));
-  }
-
-  /** @param word A tracked word, as it is saved. 100 answers it every time. */
-  setChance(word: string, percent: number) {
-    // Kept at 100 too: without a row the word falls back to the default
-    this.store.db
-      .prepare(
-        `INSERT INTO word_reply_chance (guild_id, word, percent) VALUES (?, ?, ?)
-         ON CONFLICT (guild_id, word) DO UPDATE SET percent = excluded.percent`
-      )
-      .run(this.guildId, word, percent);
-  }
-
-  /** The percent of the times a message is answered: the highest of its words, DEFAULT_CHANCE by default. */
-  chanceOf(said: string[]): number {
-    const all = this.chances();
-    return Math.max(0, ...said.map((word) => all.find((item) => item.word === word)?.percent ?? DEFAULT_CHANCE));
-  }
-
   /** The channels and roles left out, in the order they were added. */
   exempt(): Exemption[] {
     return this.store.db
@@ -148,4 +117,4 @@ class WordRules {
   }
 }
 
-export { WordRules, CooldownTarget, Cooldowns, WordCooldown, WordChance, DEFAULT_CHANCE };
+export { WordRules, CooldownTarget, Cooldowns, WordCooldown };

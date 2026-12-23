@@ -17,6 +17,8 @@ describe("countWords", () => {
     data = new GuildData("g1", store);
     data.words.add("bad");
     data.words.add("worse");
+    // Answered every time, unless a test sets less
+    data.chances.set(100);
   });
   afterEach(() => store.db.close());
 
@@ -105,5 +107,17 @@ describe("countWords", () => {
     assert.deepEqual(say("worse", 100, { user: "u2" }), ["worse"]);
     assert.deepEqual(say("worse", 151), ["worse"]);
     assert.equal(total("worse"), 7);
+  });
+
+  it("answers by the chance, starting the wait only for an answer", () => {
+    data.wordRules.setCooldown(60);
+    data.chances.set(50);
+    assert.deepEqual(countWords(data, { text: "bad", userId: "u1", channelIds: [], roleIds: [] }, at(0), 0.5), []);
+    // Counted, but the bot was silent: the next user is answered
+    assert.equal(total("bad"), 1);
+    assert.deepEqual(countWords(data, { text: "bad", userId: "u2", channelIds: [], roleIds: [] }, at(1), 0.49), [
+      "bad",
+    ]);
+    assert.deepEqual(say("worse", 2, { user: "u3" }), []);
   });
 });

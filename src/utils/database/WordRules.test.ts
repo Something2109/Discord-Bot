@@ -94,40 +94,4 @@ describe("WordRules", () => {
       assert.deepEqual(rules.cooldowns(), [{ word: "awful", userId: undefined, seconds: 5 }]);
     });
   });
-
-  describe("chance of a reply", () => {
-    let words: WordList;
-    beforeEach(() => {
-      words = new WordList(store, "g1");
-      words.add("bad");
-      words.add("worse");
-    });
-
-    it("answers 1% of the times until a chance is set, taking the highest of the said words", () => {
-      assert.equal(rules.chanceOf(["bad"]), 1);
-      rules.setChance("bad", 25);
-      rules.setChance("worse", 40);
-      assert.equal(rules.chanceOf(["bad"]), 25);
-      assert.equal(rules.chanceOf(["bad", "worse"]), 40);
-      assert.deepEqual(rules.chances(), [
-        { word: "bad", percent: 25 },
-        { word: "worse", percent: 40 },
-      ]);
-      assert.equal(new WordRules(store, "g2").chanceOf(["bad"]), 1);
-      rules.setChance("bad", 100);
-      assert.equal(rules.chanceOf(["bad"]), 100);
-      assert.deepEqual(rules.chances(), [
-        { word: "bad", percent: 100 },
-        { word: "worse", percent: 40 },
-      ]);
-    });
-
-    it("follows the word when it is renamed or removed", () => {
-      rules.setChance("bad", 0);
-      words.edit("bad", { word: "awful" });
-      assert.equal(rules.chanceOf(["awful"]), 0);
-      words.remove("awful");
-      assert.deepEqual(rules.chances(), []);
-    });
-  });
 });

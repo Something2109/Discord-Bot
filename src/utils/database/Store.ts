@@ -316,6 +316,27 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 13) {
+      // Version 13: the chance of a reply for the guild, a word, a user or both, like the cooldowns.
+      // An empty word and user is the guild. The chance command moved to its own group.
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS reply_chance (
+          guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+          word TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          percent INTEGER NOT NULL,
+          PRIMARY KEY (guild_id, word, user_id)
+        );
+        INSERT OR IGNORE INTO reply_chance (guild_id, word, user_id, percent)
+          SELECT guild_id, word, '', percent FROM word_reply_chance;
+        DROP TABLE word_reply_chance;
+        UPDATE command_rule SET code = 'word-ranking.chance.*' WHERE code = 'word-ranking.reply.chance';
+        PRAGMA user_version = 13;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

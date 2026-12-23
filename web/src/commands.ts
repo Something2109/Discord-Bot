@@ -51,6 +51,11 @@ export const COMMANDS = {
     edit: "word-ranking reply edit",
     remove: "word-ranking reply remove",
   },
+  wordLimits: {
+    cooldown: "word-ranking cooldown",
+    exempt: "word-ranking exempt add",
+    count: "word-ranking exempt remove",
+  },
   bound: {
     add: "word-ranking bound add",
     remove: "word-ranking bound remove",

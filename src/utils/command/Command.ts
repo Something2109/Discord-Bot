@@ -25,6 +25,7 @@ type Permission = keyof typeof PermissionFlagsBits;
  */
 type AutocompleteQuery = {
   source: Surface;
+  client?: Client;
   guildId?: string;
   /** What the user has typed so far. */
   typed: string;

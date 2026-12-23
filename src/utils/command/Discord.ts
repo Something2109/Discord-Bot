@@ -48,7 +48,7 @@ function render(result: Result, title?: string): BaseMessageOptions {
  */
 function refusal(
   command: AnyCommand,
-  interaction: ChatInputCommandInteraction | MessageComponentInteraction,
+  interaction: ChatInputCommandInteraction | MessageComponentInteraction | AutocompleteInteraction,
   code: string
 ): string | undefined {
   if (command.guild && !interaction.inGuild()) {
@@ -283,12 +283,19 @@ async function runComponent(
  */
 async function runAutocomplete(interaction: AutocompleteInteraction) {
   const focused = interaction.options.getFocused(true);
-  const options = find(interaction)?.command.options ?? [];
+  const found = find(interaction);
+  // The suggestions may name what the user cannot see, like a private channel
+  if (!found || refusal(found.command, interaction, found.code)) {
+    await interaction.respond([]);
+    return;
+  }
+  const options = found.command.options ?? [];
   const spec = options.find((option) => option.name === focused.name);
 
   const choices =
     (await spec?.autocomplete?.({
       source: "discord",
+      client: interaction.client,
       guildId: interaction.guildId ?? undefined,
       typed: String(focused.value),
       given: Object.fromEntries(

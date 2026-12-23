@@ -1,4 +1,5 @@
 import { ChannelType, Client, Events, Guild } from "discord.js";
+import { Logger } from "../Logger";
 import type { GuildInfo } from "../web/types";
 
 /** Without an event, the snapshot is still rebuilt after this time. */
@@ -6,12 +7,15 @@ const MAX_AGE = 60_000;
 
 /**
  * The Discord guilds, channels and users the web panel shows.
- * Read only from the gateway cache of discord.js, never from the REST API,
- * so polling the panel cannot hit the rate limits. The snapshot is kept
+ * Read from the gateway cache of discord.js, and only the name of a user missing
+ * there is asked from the REST API, once, so polling the panel cannot hit the
+ * rate limits. The snapshot is kept
  * until an event changes it, or for a minute at most.
  */
 class DiscordInfo {
   private snapshot?: { at: number; guilds: GuildInfo[] };
+  private readonly asked = new Set<string>();
+  private readonly logger = new Logger("DIS");
 
   constructor(private readonly client: Client) {
     const clear = () => (this.snapshot = undefined);
@@ -38,6 +42,17 @@ class DiscordInfo {
 
   guildName(id: string) {
     return this.guilds().find((guild) => guild.id === id)?.name;
+  }
+
+  /** The name of a user in a guild. The id if not cached, until Discord gives the name. */
+  userName(guildId: string, id: string) {
+    const member = this.client.guilds.cache.get(guildId)?.members?.cache.get(id);
+    const name = member?.displayName ?? this.client.users.cache.get(id)?.displayName;
+    if (name === undefined && !this.asked.has(id)) {
+      this.asked.add(id);
+      this.client.users.fetch(id).catch((error) => this.logger.error(error, `Cannot get the name of the user ${id}`));
+    }
+    return name ?? id;
   }
 
   /** The name of a cached channel, if the bot can see it. */

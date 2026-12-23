@@ -4,6 +4,7 @@ import { CustomClient } from "../utils/Client";
 import { Database } from "../utils/database/Database";
 import { chatText } from "../utils/mc-server/chatText";
 import { chatBridge } from "../utils/mc-server/instance";
+import { countWords } from "../utils/words/countWords";
 
 module.exports = {
   name: Events.MessageCreate,
@@ -21,10 +22,15 @@ module.exports = {
       });
     }
 
-    const said = guildData.words.said(message.content);
+    const { channel } = message;
+    const parentId = channel.isThread() ? channel.parentId : undefined;
+    const said = countWords(guildData, {
+      text: message.content,
+      userId: message.author.id,
+      channelIds: [channel.id, ...(parentId ? [parentId] : [])],
+      roleIds: [...(message.member?.roles.cache.keys() ?? [])],
+    });
     if (said.length === 0) return;
-
-    guildData.words.count(said, message.author.id);
 
     const reply = guildData.sentences.get(said);
     // A deleted image leaves only the sentence

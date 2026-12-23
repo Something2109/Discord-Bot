@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { ChannelType, Collection } from "discord.js";
+import { readOptions, tokenize } from "../../utils/command/Cli";
+import type { AnyCommand, Reply, Surface } from "../../utils/command/Command";
+import { Database } from "../../utils/database/Database";
+import cooldown from "./cooldown";
+import add from "./exempt/add";
+import list from "./exempt/list";
+import remove from "./exempt/remove";
+import ranking from "./ranking";
+
+describe("word ranking limits", () => {
+  let folder: string;
+  const channels = new Collection([["11", { id: "11", name: "general", type: ChannelType.GuildText }]]);
+  const roles = new Collection([["21", { id: "21", name: "Mod" }]]);
+  const guild = { id: "g1", channels: { cache: channels }, roles: { cache: roles } };
+  const client = { guilds: { cache: new Collection([["g1", guild]]) } };
+
+  const run = async (command: AnyCommand, line = "", source: Surface = "cli") => {
+    const options = readOptions(command.options, tokenize(line));
+    if (typeof options === "string") return options;
+    const result = await command.run({ source, client, guildId: "g1", options } as never);
+    return typeof result === "string" ? result : result.description;
+  };
+
+  before(() => {
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), "limits-"));
+    Database.use(folder);
+    Database.add("g1");
+  });
+  after(() => {
+    // Windows cannot delete the file while it is open
+    Database["sqlite"]?.db.close();
+    Database.use(path.join(".", "database"));
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("sets and shows the cooldown", async () => {
+    assert.equal(await run(cooldown), "There is no cooldown: every time counts.");
+    assert.match(await run(cooldown, "60"), /now counts once every 60 seconds, the bot is silent meanwhile/);
+    assert.equal(await run(cooldown), "Each word of a user counts once every 60 seconds.");
+    for (const wrong of ["-1", "86401"]) {
+      assert.equal(await run(cooldown, wrong), "Give 0 to 86400 seconds, 0 for no cooldown.");
+    }
+    assert.equal(await run(cooldown, "0"), "Removed the cooldown: every time counts.");
+  });
+
+  it("exempts channels and roles", async () => {
+    assert.equal(await run(list), "Every channel and role is counted.");
+    assert.equal(await run(add, "#general"), "#general is now exempt: its messages are not counted nor answered.");
+    assert.equal(await run(add, "11"), "#general is already exempt.");
+    assert.equal(await run(add, "@Mod", "discord"), "<@&21> is now exempt: its messages are not counted nor answered.");
+    assert.equal(await run(add, "nope"), "There is no channel or role nope in this server");
+    assert.equal(await run(list), "#general\n@Mod");
+    assert.equal(await run(list, "", "discord"), "<#11>\n<@&21>");
+  });
+
+  it("removes a deleted channel", async () => {
+    const [saved] = channels.values();
+    channels.delete("11");
+    assert.equal(await run(list), "deleted channel 11\n@Mod");
+    // A mention would only show as unknown
+    assert.equal(await run(list, "", "discord"), "deleted channel 11\n<@&21>");
+    assert.equal(await run(remove, "11"), "deleted channel 11 is counted again.");
+    channels.set("11", saved);
+    assert.equal(await run(remove, "#general"), "#general is not exempt.");
+  });
+
+  it("suggests what can be added, and only what can be removed", async () => {
+    const suggest = (command: AnyCommand, typed: string, source: Surface) =>
+      command.options![0].autocomplete!({ source, client, guildId: "g1", typed, given: {} } as never);
+    assert.deepEqual(await suggest(add, "GEN", "discord"), [{ name: "#general", value: "11" }]);
+    assert.deepEqual(await suggest(add, "#", "cli"), [{ name: "#general", value: "#general" }]);
+    assert.deepEqual(await suggest(remove, "", "cli"), [{ name: "@Mod", value: "@Mod" }]);
+  });
+
+  it("tells apart the roles of one name", async () => {
+    roles.set("22", { id: "22", name: "Mod" });
+    const query = { source: "discord", client, guildId: "g1", typed: "mod", given: {} } as never;
+    const names = (await add.options![0].autocomplete!(query)).map(({ name }) => name);
+    roles.delete("22");
+    assert.deepEqual(names, ["@Mod (21)", "@Mod (22)"]);
+  });
+
+  it("ranks a period", async () => {
+    const words = Database.get("g1")!.words;
+    words.add("bad");
+    words.count(["bad"], "u1", new Date(2020, 0, 1));
+    const fields = async (line: string) => {
+      const options = readOptions(ranking.options, tokenize(line));
+      return ((await ranking.run({ guildId: "g1", options } as never)) as Reply).fields;
+    };
+    assert.equal((await fields(""))?.length, 1);
+    assert.equal((await fields('"" "" week'))?.length, 0);
+    assert.equal(await run(ranking, '"" "" month'), "Nobody said a tracked word this month");
+    assert.equal(await run(ranking, '"" "" year'), "The period must be all, week or month.");
+  });
+
+  it("lets only managers change the limits", () => {
+    for (const command of [cooldown, add, remove]) assert.equal(command.permission, "ManageGuild");
+    for (const command of [list, ranking]) assert.equal(command.permission, undefined);
+  });
+});

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { PermissionFlagsBits, PermissionsBitField } from "discord.js";
 import { encodeId } from "./Components";
-import { runComponent, render } from "./Discord";
+import { runComponent, render, runAutocomplete } from "./Discord";
 import { CommandRegistry } from "./Registry";
 import { CommandRule, CommandRules } from "./Rules";
 
@@ -111,6 +111,7 @@ describe("runComponent", () => {
       path.join(group, "admin.js"),
       `exports.default = {
         name: "admin", description: "Admin", permission: "ManageGuild", guild: true,
+        options: [{ name: "secret", description: "", autocomplete: () => [{ name: "#hidden", value: "1" }] }],
         run: () => "Admin done",
       };`
     );
@@ -238,6 +239,30 @@ describe("runComponent", () => {
     } finally {
       CommandRules.store = undefined;
     }
+  });
+
+  it("suggests values only to who can run the command", async () => {
+    const suggested = async (permissions: bigint) => {
+      let choices: unknown;
+      await runAutocomplete({
+        commandName: "panel",
+        guildId: "g1",
+        client: {},
+        memberPermissions: new PermissionsBitField(permissions),
+        member: { roles: [] },
+        inGuild: () => true,
+        options: {
+          getSubcommandGroup: () => null,
+          getSubcommand: () => "admin",
+          getFocused: () => ({ name: "secret", value: "" }),
+          get: () => null,
+        },
+        respond: async (given: unknown) => (choices = given),
+      } as never);
+      return choices;
+    };
+    assert.deepEqual(await suggested(0n), []);
+    assert.deepEqual(await suggested(PermissionFlagsBits.ManageGuild), [{ name: "#hidden", value: "1" }]);
   });
 
   it("leaves the components made by something else", async () => {

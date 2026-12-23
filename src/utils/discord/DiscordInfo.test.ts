@@ -27,7 +27,7 @@ describe("DiscordInfo", () => {
       },
     };
     client.guilds = { cache: new Collection([["g1", guild]]) };
-    client.users = { cache: new Collection([["u2", { username: "alex" }]]) };
+    client.users = { cache: new Collection([["u2", { username: "alex", displayName: "alex" }]]) };
     client.channels = { cache: guild.channels.cache };
     return { client, guild };
   }
@@ -46,8 +46,26 @@ describe("DiscordInfo", () => {
     ]);
     assert.equal(info.guildName("g1"), "Alpha");
     assert.equal(info.guildName("nope"), undefined);
+    assert.equal(info.userName("g1", "u2"), "alex");
     assert.equal(info.channelName("t1"), "general");
     assert.equal(info.channelName(undefined), undefined);
+  });
+
+  it("asks once for the name of a user not cached", async () => {
+    const { client } = fakeClient();
+    const asked: string[] = [];
+    client.users.fetch = async (id: string) => {
+      asked.push(id);
+      await Promise.resolve();
+      if (id === "gone") throw new Error("Unknown User");
+      client.users.cache.set(id, { username: "sam", displayName: "Sam" });
+    };
+    const info = new DiscordInfo(client as unknown as Client);
+    for (const id of ["u3", "u3", "gone"]) assert.equal(info.userName("g1", id), id);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(info.userName("g1", "u3"), "Sam");
+    assert.equal(info.userName("g1", "gone"), "gone");
+    assert.deepEqual(asked, ["u3", "gone"]);
   });
 
   it("keeps the snapshot until an event or a minute", () => {

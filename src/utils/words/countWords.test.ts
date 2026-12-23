@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { GuildData } from "../database/GuildData";
+import { SqliteStore } from "../database/Store";
+import { countWords } from "./countWords";
+
+describe("countWords", () => {
+  let store: SqliteStore;
+  let data: GuildData;
+  const at = (seconds: number) => new Date(2026, 11, 23, 12, 0, seconds);
+  const say = (text: string, seconds = 0, { user = "u1", channels = ["c1"], roles = [] as string[] } = {}) =>
+    countWords(data, { text, userId: user, channelIds: channels, roleIds: roles }, at(seconds));
+  const total = (word: string) => data.words.wordList().find((item) => item.word === word)?.count;
+
+  beforeEach(() => {
+    store = new SqliteStore(":memory:");
+    store.addGuild("g1");
+    data = new GuildData("g1", store);
+    data.words.add("bad");
+    data.words.add("worse");
+  });
+  afterEach(() => store.db.close());
+
+  it("counts every time without a cooldown", () => {
+    assert.deepEqual(say("bad bad"), ["bad", "bad"]);
+    assert.deepEqual(say("bad"), ["bad"]);
+    assert.equal(total("bad"), 3);
+  });
+
+  it("counts a word once for each user during the cooldown", () => {
+    data.wordRules.setCooldown(60);
+    assert.deepEqual(say("bad bad bad"), ["bad"]);
+    assert.deepEqual(say("bad", 59), []);
+    assert.deepEqual(say("bad", 59, { user: "u2" }), ["bad"]);
+    // Only the word not waiting is counted and answered
+    assert.deepEqual(say("bad worse", 59), ["worse"]);
+    // The refused ones did not make it longer
+    assert.deepEqual(say("bad", 60), ["bad"]);
+    assert.equal(total("bad"), 3);
+    assert.equal(total("worse"), 1);
+  });
+
+  it("follows a change of the cooldown at once", () => {
+    data.wordRules.setCooldown(3600);
+    say("bad");
+    data.wordRules.setCooldown(10);
+    assert.deepEqual(say("bad", 10), ["bad"]);
+    data.wordRules.setCooldown(0);
+    assert.deepEqual(say("bad bad", 11), ["bad", "bad"]);
+  });
+
+  it("starts afresh once the cooldown was off", () => {
+    data.wordRules.setCooldown(60);
+    say("bad");
+    data.wordRules.setCooldown(0);
+    say("bad", 1);
+    data.wordRules.setCooldown(60);
+    assert.deepEqual(say("bad", 2), ["bad"]);
+  });
+
+  it("counts nothing and starts no wait when saving fails", () => {
+    data.wordRules.setCooldown(60);
+    store.db.exec("CREATE TRIGGER full BEFORE INSERT ON word_day BEGIN SELECT RAISE(ABORT, 'full'); END");
+    assert.throws(() => say("bad"), /full/);
+    assert.equal(total("bad"), 0);
+    store.db.exec("DROP TRIGGER full");
+    assert.deepEqual(say("bad", 1), ["bad"]);
+  });
+
+  it("leaves out the exempt channels, their threads and the exempt roles", () => {
+    data.wordRules.addExempt({ kind: "channel", id: "c9" });
+    data.wordRules.addExempt({ kind: "role", id: "r9" });
+    assert.deepEqual(say("bad", 0, { channels: ["c9"] }), []);
+    assert.deepEqual(say("bad", 0, { channels: ["thread", "c9"] }), []);
+    assert.deepEqual(say("bad", 0, { roles: ["r1", "r9"] }), []);
+    // A channel and a role are never mixed up
+    assert.deepEqual(say("bad", 0, { channels: ["r9"], roles: ["c9"] }), ["bad"]);
+    assert.equal(total("bad"), 1);
+  });
+});

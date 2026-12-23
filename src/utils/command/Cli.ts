@@ -322,6 +322,7 @@ async function completeCli(line: string): Promise<[string[], string]> {
 
   const choices = await spec.autocomplete({
     source: "cli",
+    client: CliContext.client,
     guildId: CliContext.guild?.id,
     typed,
     given: Object.fromEntries(args.slice(0, options.length).map((value, i) => [options[i].name, value])),

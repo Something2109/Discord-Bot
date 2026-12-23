@@ -3,6 +3,9 @@ import { findWords, wordKey } from "../words/findWords";
 import { dayKey, periodStart } from "../words/period";
 import { SqliteStore } from "./Store";
 
+/** The tables keyed by a word, which follow it when it is renamed. */
+const WORD_TABLES = ["word_count", "word_day", "reply_binding", "word_mention", "word_cooldown", "word_reply_chance"];
+
 /**
  * The banned words of a guild and how many times each user said them.
  */
@@ -87,7 +90,7 @@ class WordList {
     // The counts follow the word: add it, move them, remove the old one
     this.transaction(() => {
       this.add(next, { anywhere, disguised, lookalike });
-      for (const table of ["word_count", "word_day", "reply_binding", "word_mention", "word_cooldown"]) {
+      for (const table of WORD_TABLES) {
         this.store.db
           .prepare(`UPDATE ${table} SET word = ? WHERE guild_id = ? AND word = ?`)
           .run(wordKey(next), this.guildId, current.word);

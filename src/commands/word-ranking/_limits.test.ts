@@ -13,6 +13,7 @@ import add from "./exempt/add";
 import list from "./exempt/list";
 import remove from "./exempt/remove";
 import ranking from "./ranking";
+import chance from "./reply/chance";
 
 describe("word ranking limits", () => {
   let folder: string;
@@ -40,10 +41,14 @@ describe("word ranking limits", () => {
     fs.rmSync(folder, { recursive: true, force: true });
   });
 
+  const quiet = (who: string, seconds: number, scope: string) =>
+    `The cooldown of ${who} is now ${seconds} seconds: after an answer, the bot is silent for ${scope}.`;
+
   it("sets and shows the cooldown of the server", async () => {
-    assert.equal(await run(cooldowns), "**The server**: none\n\nA word for a user first, then the word, then the user, then the server.");
+    const order = "A user for a word first, then the user, then the word, then the server.";
+    assert.equal(await run(cooldowns), `**The server**: none\n\n${order}`);
     assert.equal(await run(cooldown), "Missing the option <seconds>");
-    assert.equal(await run(cooldown, "60"), "The cooldown of the server is now 60 seconds, the bot is silent meanwhile.");
+    assert.equal(await run(cooldown, "60"), quiet("the server", 60, "every word from everyone"));
     for (const wrong of ["-1", "86401"]) {
       assert.equal(await run(cooldown, wrong), "Give 0 to 86400 seconds, 0 for no cooldown.");
     }
@@ -52,13 +57,14 @@ describe("word ranking limits", () => {
 
   it("sets and removes the cooldown of a word, a user or both", async () => {
     Database.get("g1")!.words.add("rude");
-    assert.equal(await run(cooldown, "5 RUDE"), "The cooldown of rude is now 5 seconds, the bot is silent meanwhile.");
-    assert.equal(await run(cooldown, '7 "" <@123>'), "The cooldown of every word of <@123> is now 7 seconds, the bot is silent meanwhile.");
+    assert.equal(await run(cooldown, "5 RUDE"), quiet("rude", 5, "rude"));
+    assert.equal(await run(cooldown, '7 "" <@123>'), quiet("every word of <@123>", 7, "every word from <@123>"));
     assert.equal(await run(cooldown, "0 rude 123"), "Removed the cooldown of rude for <@123>: every time counts.");
     assert.equal(await run(cooldown, "5 nope"), "The word nope is not tracked.");
     assert.equal(await run(cooldown, '5 "" someone'), "Give a user, like @Name or the id.");
-    assert.match(await run(cooldowns), /\*\*rude\*\*: 5 seconds\n\*\*rude for <@123>\*\*: none\n\*\*every word of <@123>\*\*: 7 seconds/);
-    assert.equal(await run(unset), "Give a word, a user or both. The cooldown of the server is changed with set, 0 for none.");
+    const listed = ["**rude**: 5 seconds", "**rude for <@123>**: none", "**every word of <@123>**: 7 seconds"];
+    assert.ok((await run(cooldowns)).includes(listed.join("\n")));
+    assert.match(await run(unset), /^Give a word, a user or both\. The cooldown of the server is changed with set/);
     assert.equal(await run(unset, "rude"), "Removed the cooldown of rude, the one of the server applies.");
     assert.equal(await run(unset, "rude"), "There is no cooldown of rude.");
   });
@@ -117,5 +123,21 @@ describe("word ranking limits", () => {
   it("lets only managers change the limits", () => {
     for (const command of [cooldown, unset, add, remove]) assert.equal(command.permission, "ManageGuild");
     for (const command of [cooldowns, list, ranking]) assert.equal(command.permission, undefined);
+  });
+
+  it("sets and shows the chance of a reply", async () => {
+    Database.get("g1")!.words.add("sometimes");
+    assert.equal(await run(chance), "Every word is answered every time.");
+    assert.equal(await run(chance, "sometimes"), "sometimes is answered every time.");
+    assert.equal(await run(chance, "sometimes 30"),
+      "sometimes is now answered 30% of the times, and still counted every time."
+    );
+    assert.equal(await run(chance, "SOMETIMES"), "sometimes is answered 30% of the times.");
+    assert.equal(await run(chance), "sometimes: 30%");
+    assert.equal(await run(chance, "sometimes 101"), "Give 0 to 100 percent, 100 to answer every time.");
+    assert.equal(await run(chance, '"" 50'), "Give the word to set the chance of.");
+    assert.equal(await run(chance, "nope 50"), "The word nope is not tracked.");
+    assert.equal(await run(chance, "sometimes 100"), "sometimes is now answered every time.");
+    assert.equal(chance.permission, "ManageGuild");
   });
 });

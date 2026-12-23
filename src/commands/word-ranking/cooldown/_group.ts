@@ -4,7 +4,7 @@ import type { CooldownTarget } from "../../../utils/database/WordRules";
 import { suggestWords, wordList } from "../_group";
 
 export default defineGroup({
-  description: "Count each word of a user once in some time, for the server, a word or a user",
+  description: "Keep the bot silent for some time after an answer, in the server, for a word, a user or both",
 });
 
 export const LONGEST = 86400;
@@ -25,6 +25,12 @@ export function readTarget(context: GuildContext<{ word?: string; user?: string 
   if (word?.trim() && saved === undefined) return `The word ${word} is not tracked.`;
   if (user && !/^\d+$/.test(user)) return "Give a user, like @Name or the id.";
   return { word: saved, userId: user || undefined };
+}
+
+/** What the bot is silent for after an answer, in words. */
+export function showScope({ word, userId }: CooldownTarget) {
+  if (word && userId) return `${word} from ${userMention(userId)}`;
+  return word ?? (userId ? `every word from ${userMention(userId)}` : "every word from everyone");
 }
 
 /** Who a cooldown is for, in words. */

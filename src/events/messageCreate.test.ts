@@ -109,4 +109,14 @@ describe("messageCreate", () => {
     const [own] = await answers({ content: "quiet" });
     assert.equal(own.content, "Hush, <@u7>");
   });
+
+  it("still counts a word but does not answer it without the chance", async () => {
+    const data = Database.get("g1")!;
+    data.words.add("rare");
+    data.wordRules.setChance("rare", 0);
+    assert.equal(await say({ content: "rare" }), 0);
+    assert.equal(data.words.ranking("rare")[0].count, 1);
+    data.wordRules.setChance("rare", 100);
+    assert.equal(await say({ content: "rare" }), 1);
+  });
 });

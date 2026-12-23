@@ -32,12 +32,14 @@ module.exports = {
     });
     if (said.length === 0) return;
 
-    const reply = guildData.sentences.get(said);
+    // The users bound to a word are tagged in place of who said it,
+    // with a reply of the word or none at all
+    const bound = guildData.mentions.of(said);
+    const reply = guildData.sentences.get(said, bound.length === 0);
     // A deleted image leaves only the sentence
     const file = reply?.image ? images.path(reply.image) : undefined;
-    const sentence = reply?.sentence || (file ? "" : "Stop saying the banned word");
-    // The users bound to a word are tagged in place of who said it
-    const bound = guildData.mentions.of(said);
+    const fallback = file || bound.length > 0 ? "" : "Stop saying the banned word";
+    const sentence = reply?.sentence || fallback;
     const tagged = bound.length > 0 ? bound : [message.author.id];
     const mentions = bound.length > 0 ? bound.map(userMention).join(" ") : `${message.author}`;
     const answer = {

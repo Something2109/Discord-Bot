@@ -186,12 +186,12 @@ class SentenceList {
 
   /**
    * A random reply bound to one of the said words,
-   * or else one bound to no word.
+   * or else one bound to no word, unless general is false.
    */
-  get(said: string[] = []): ReplyContent | undefined {
+  get(said: string[] = [], general = true): ReplyContent | undefined {
     const all = this.all();
     const own = all.filter(({ words }) => words.some((w) => said.includes(w)));
-    const pool = own.length > 0 ? own : all.filter(({ words }) => words.length === 0);
+    const pool = own.length > 0 || !general ? own : all.filter(({ words }) => words.length === 0);
     return pool[Math.floor(Math.random() * pool.length)];
   }
 

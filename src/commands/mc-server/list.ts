@@ -15,6 +15,6 @@ export default defineCommand({
         : server.playerList.length > 0
         ? "Players in the server"
         : "No player currently in the server";
-    return serverPanel(description, context);
+    return serverPanel.reply(description, context);
   },
 });

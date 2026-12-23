@@ -1,7 +1,8 @@
 import { defineCommand } from "../../utils/command/Command";
 import { ServerStatus } from "../../utils/mc-server/Server";
 import { World } from "../../utils/mc-server/world/WorldService";
-import { checkGuild } from "../../utils/mc-server/checkGuild";
+import { guildScope } from "../../utils/mc-server/world/guildScope";
+import { checkGuild, sendUpdatesHere } from "../../utils/mc-server/checkGuild";
 import { server, serverPanel, worlds } from "./_group";
 
 type Options = { world?: string };
@@ -13,19 +14,19 @@ export default defineCommand<Options>({
     {
       name: "world",
       description: "The world to load",
-      autocomplete: ({ typed, guildId, source }) =>
-        worlds.suggest(typed, source === "discord" ? guildId ?? "" : undefined),
+      autocomplete: (query) => worlds.suggest(query.typed, guildScope(query)),
     },
   ],
   before: checkGuild,
   async run(context) {
+    sendUpdatesHere(context);
     // Every answer is the panel, so a button press keeps its buttons
-    const reply = (description: string) => serverPanel(description, context);
+    const reply = (description: string) => serverPanel.reply(description, context);
 
     let status = await server.status();
     if (status === ServerStatus.Offline) {
       // On Discord only the worlds of the guild, on the console any world
-      const scope = context.source === "discord" ? context.guildId ?? "" : undefined;
+      const scope = guildScope(context);
       const world: World | string = context.options.world
         ? worlds.find(context.options.world, scope)
         : worlds.choose(server.world, scope);

@@ -1,7 +1,7 @@
 import { PermissionFlagsBits } from "discord.js";
 import { Context, defineCommand } from "../../utils/command/Command";
 import { ServerStatus } from "../../utils/mc-server/Server";
-import { checkGuild } from "../../utils/mc-server/checkGuild";
+import { checkGuild, sendUpdatesHere } from "../../utils/mc-server/checkGuild";
 import { server, serverPanel } from "./_group";
 
 const messages = {
@@ -32,5 +32,8 @@ export default defineCommand({
   name: "stop",
   description: "Stop the minecraft server",
   before: mayStop,
-  run: async (context) => serverPanel(messages[await server.stop()], context),
+  async run(context) {
+    sendUpdatesHere(context);
+    return serverPanel.reply(messages[await server.stop()], context);
+  },
 });

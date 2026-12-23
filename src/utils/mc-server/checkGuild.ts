@@ -4,12 +4,10 @@ import { ServerStatus } from "./Server";
 import { server, serverUpdater, worlds } from "./instance";
 
 /**
- * On Discord, refuse the command if the server runs a world of another guild,
- * else send the server updates to the channel of the command.
+ * On Discord, refuse the command if the server runs a world of another guild.
  */
 export async function checkGuild(context: Context): Promise<Result | void> {
-  const interaction = context.interaction;
-  if (!interaction) return;
+  if (!context.interaction) return;
 
   const status = await server.status();
   if (
@@ -18,6 +16,9 @@ export async function checkGuild(context: Context): Promise<Result | void> {
   ) {
     return "Server is running in another guild.";
   }
+}
 
-  serverUpdater.channel = interaction.channel as SendableChannels;
+/** Send the server updates to the channel of the command, for those that start or stop it. */
+export function sendUpdatesHere({ interaction }: Context) {
+  if (interaction) serverUpdater.channel = interaction.channel as SendableChannels;
 }

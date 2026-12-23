@@ -36,7 +36,7 @@ sharing playlists between servers.
 ## Approaches
 
 - **Seek with `startTimeMs` of ytdl-core (picked)**: no FFmpeg and no download of the skipped part. It starts from the
-  segment holding the time, so it can be a few seconds early, and a few videos without a seek index refuse it.
+  segment holding the time, so it can be up to about 10 seconds early, and a few videos without a seek index refuse it.
 - Seek with FFmpeg: exact, but needs FFmpeg for every song and converts the audio again.
 - **Save the title, link and length of each song (picked)**: keeps a queue made by hand.
 - Save only a YouTube playlist link: smaller, but cannot keep such a queue.

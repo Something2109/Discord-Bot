@@ -4,11 +4,13 @@ import {
   StreamType,
   AudioPlayerStatus as Status,
   AudioPlayerState as State,
-  AudioPlayerError as Error,
 } from "@discordjs/voice";
+import { once } from "node:events";
+import { Readable } from "node:stream";
 import { Updater } from "../Updater";
 import { Youtube } from "./Youtube";
 import { Logger } from "../Logger";
+import { formatTime } from "./time";
 
 type AudioInfo = {
   url: string;
@@ -24,6 +26,12 @@ class Player extends AudioPlayer {
   private playing?: AudioInfo;
   /** The song whose audio is loading. */
   private starting?: AudioInfo;
+  /** The seek whose audio is loading, a new object for each one. */
+  private seeking?: object;
+  /** Where the audio playing starts in the song, in seconds. */
+  private offset = 0;
+  /** True until the audio of a seek plays: the song was announced already. */
+  private silent = false;
   private queue: Array<AudioInfo>;
   private updateSender?: Updater;
   private logger: Logger;
@@ -92,6 +100,10 @@ class Player extends AudioPlayer {
     ) {
       return;
     }
+    if (this.silent) {
+      this.silent = false;
+      return;
+    }
     const message = `Playing ${this.playing?.title}`;
     this.updateSender?.send({
       description: message,
@@ -110,6 +122,7 @@ class Player extends AudioPlayer {
    * Play the song saved in the #playing field.
    */
   public play() {
+    this.seeking = undefined;
     const song = this.playing;
     if (!song) return;
     this.starting = song;
@@ -124,16 +137,11 @@ class Player extends AudioPlayer {
     try {
       const { stream, opus } = await this.audioDownloader.source(song.url);
       if (this.starting !== song) {
-        stream.on("error", () => {});
-        stream.destroy();
+        this.drop(stream);
         return;
       }
       this.starting = undefined;
-      super.play(
-        createAudioResource(stream, {
-          inputType: opus ? StreamType.WebmOpus : StreamType.Arbitrary,
-        })
-      );
+      this.playStream(stream, opus);
     } catch (error) {
       if (this.starting !== song) return;
       // Like a missing FFmpeg: thrown from a state event, it would stop the bot.
@@ -142,6 +150,50 @@ class Player extends AudioPlayer {
       this.onError(error as Error);
       this.playing = undefined;
     }
+  }
+
+  /** Play the audio, of a seek if it starts at a time of the song. */
+  private playStream(stream: Readable, opus: boolean, seekedTo?: number) {
+    const resource = createAudioResource(stream, {
+      inputType: opus ? StreamType.WebmOpus : StreamType.Arbitrary,
+    });
+    this.offset = seekedTo ?? 0;
+    this.silent = seekedTo !== undefined;
+    super.play(resource);
+  }
+
+  private drop(stream: Readable) {
+    stream.on("error", () => {});
+    stream.destroy();
+  }
+
+  /**
+   * Play the current song from another time. The old audio plays until
+   * the new one is there, so a failed seek leaves the song as it was.
+   * @throws Why the song cannot be played from there.
+   */
+  public async seek(seconds: number): Promise<void> {
+    const song = this.playing;
+    if (!song) throw new Error("there's no song playing");
+    if (this.starting) throw new Error("the song is still loading");
+    // YouTube gives the length as text in some replies
+    const length = Number(song.length);
+    if (length && seconds >= length) throw new Error(`the song is ${formatTime(length)} long`);
+
+    const seeking = {};
+    this.seeking = seeking;
+    const { stream, opus } = await this.audioDownloader.source(song.url, seconds);
+    try {
+      // A video that cannot be seeked is only known once the audio is read
+      await once(stream, "readable");
+      if (this.seeking !== seeking) throw new Error("the song changed while the audio was loading");
+      this.playStream(stream, opus, seconds);
+    } catch (error) {
+      this.drop(stream);
+      throw error;
+    }
+    this.seeking = undefined;
+    this.logger.log(`Playing ${song.title} from ${formatTime(seconds)}`);
   }
 
   /**
@@ -216,6 +268,7 @@ class Player extends AudioPlayer {
         result.push(...this.remove(1, number - 1));
       }
     }
+    this.seeking = undefined;
     super.stop();
     // Skipped while loading: the player is idle, so no event moves on
     if (this.starting) {
@@ -234,6 +287,7 @@ class Player extends AudioPlayer {
     this.clearqueue();
     this.playing = undefined;
     this.starting = undefined;
+    this.seeking = undefined;
 
     this.logger.log(`Stopped the player`);
     return super.stop(true);
@@ -244,6 +298,12 @@ class Player extends AudioPlayer {
    */
   public get current(): AudioInfo | undefined {
     return this.playing;
+  }
+
+  /** How far the song playing is, in seconds. */
+  public get position(): number | undefined {
+    if (!this.playing || this.state.status === Status.Idle) return undefined;
+    return this.offset + this.state.resource.playbackDuration / 1000;
   }
 
   public get isLooping() {

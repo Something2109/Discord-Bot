@@ -115,7 +115,7 @@ CREATE TABLE playlist_song (
   - `remove` declares `permission: "ManageGuild"`.
 - [ ] **Step 2:** Run `npx mocha -g "playlist"`. Expected: they fail.
 - [ ] **Step 3:** Implement. Options: `save` has `name`, `link`, `replace` (boolean); `play` and `remove` have `name`; `show` has `name`, `page` (integer). `name` is required, and suggested by `suggestPlaylists` of `_group.ts`, ignoring the case, in all but `save`. `play.before` checks the name, then calls `joinVoice`. `list` shows the count and total length of each, with a menu running `music playlist play` with `newMessage: true`. `show` has pages of `PAGE_SIZE` like `queuePage`, turned with the `page` option, so no page button is made when the command line would pass the 100 characters of a Discord id.
-- [ ] **Step 4:** Describe shuffle, seek and the playlists in the music part of `README.md`, with who can replace and remove, the limits, and that a seek may start a few seconds early.
+- [ ] **Step 4:** Describe shuffle, seek and the playlists in the music part of `README.md`, with who can replace and remove, the limits, and that a seek may start up to 10 seconds early.
 - [ ] **Step 5:** `npm test` passes. Commit `save, play and manage the playlists of a server`.
 
 ### Task 5: The web panel

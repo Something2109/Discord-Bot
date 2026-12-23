@@ -7,6 +7,7 @@ import {
 } from "../../utils/command/Command";
 import { AudioInfo, Player } from "../../utils/music/Player";
 import { MusicManager } from "../../utils/music/MusicManager";
+import { formatTime } from "../../utils/music/time";
 import { voiceRefusal } from "../../utils/music/voiceRule";
 
 export default defineGroup({
@@ -71,6 +72,9 @@ export const PAGE_SIZE = 10;
 export function panel(player: Player, description: string): Reply {
   const current = player.current;
   const queue = player.list;
+  const length = Number(current?.length);
+  const times = [player.position, length || undefined].filter((time) => time !== undefined).map(formatTime);
+  const progress = player.position === undefined ? "" : ` (${times.join(" / ")})`;
   const next = queue
     .slice(0, 3)
     .map((info, index) => `${index + 1}. ${info.title}`)
@@ -80,7 +84,7 @@ export function panel(player: Player, description: string): Reply {
     description,
     fields: [
       {
-        name: player.isPaused ? "Paused" : "Now playing",
+        name: (player.isPaused ? "Paused" : "Now playing") + progress,
         value: current ? `${current.title}\n${current.url}` : "Nothing",
       },
       {

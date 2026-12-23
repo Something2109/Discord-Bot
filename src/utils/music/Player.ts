@@ -1,5 +1,6 @@
 import {
   AudioPlayer,
+  AudioResource,
   createAudioResource,
   StreamType,
   AudioPlayerStatus as Status,
@@ -18,6 +19,9 @@ type AudioInfo = {
   title: string;
 };
 
+/** Songs failing to load in a row before the queue waits, like when YouTube cannot be reached. */
+const MAX_FAILURES = 3;
+
 /**
  * The audio player of a guild, playing the songs of its queue.
  */
@@ -32,6 +36,8 @@ class Player extends AudioPlayer {
   private offset = 0;
   /** True until the audio of a seek plays: the song was announced already. */
   private silent = false;
+  /** How many songs in a row could not be loaded. */
+  private failures = 0;
   private queue: Array<AudioInfo>;
   private updateSender?: Updater;
   private logger: Logger;
@@ -134,37 +140,65 @@ class Player extends AudioPlayer {
    * the song is left alone.
    */
   private async start(song: AudioInfo) {
+    let audio;
     try {
-      const { stream, opus } = await this.audioDownloader.source(song.url);
-      if (this.starting !== song) {
-        this.drop(stream);
-        return;
-      }
-      this.starting = undefined;
-      this.playStream(stream, opus);
+      audio = await this.audioDownloader.source(song.url);
     } catch (error) {
       if (this.starting !== song) return;
-      // Like a missing FFmpeg: thrown from a state event, it would stop the bot.
-      // The song is dropped and the rest of the queue waits for the next one.
+      this.failed(error as Error);
+      // Only this video may be gone: the rest of the queue goes on
+      if (++this.failures < MAX_FAILURES && this.queue.length > 0) {
+        this.playing = this.queue.shift();
+        this.play();
+      } else {
+        this.failures = 0;
+      }
+      return;
+    }
+
+    if (this.starting !== song) {
+      this.drop(audio.stream);
+      return;
+    }
+    this.failures = 0;
+    try {
+      const resource = this.resource(audio.stream, audio.opus);
       this.starting = undefined;
-      this.onError(error as Error);
-      this.playing = undefined;
+      this.playResource(resource);
+    } catch (error) {
+      // Like a missing FFmpeg: thrown from a state event, it would stop the bot.
+      // It fails for the other songs too, so the rest of the queue waits.
+      this.drop(audio.stream);
+      this.failed(error as Error);
     }
   }
 
-  /** Play the audio, of a seek if it starts at a time of the song. */
-  private playStream(stream: Readable, opus: boolean, seekedTo?: number) {
-    const resource = createAudioResource(stream, {
+  /** Tell why the song could not start, and drop it. */
+  private failed(error: Error) {
+    this.starting = undefined;
+    this.onError(error);
+    this.playing = undefined;
+  }
+
+  /** @throws When the audio needs FFmpeg and there is none. */
+  private resource(stream: Readable, opus: boolean) {
+    return createAudioResource(stream, {
       inputType: opus ? StreamType.WebmOpus : StreamType.Arbitrary,
     });
+  }
+
+  /** Play the audio, of a seek if it starts at a time of the song. */
+  private playResource(resource: AudioResource, seekedTo?: number) {
     this.offset = seekedTo ?? 0;
     this.silent = seekedTo !== undefined;
     super.play(resource);
   }
 
-  private drop(stream: Readable) {
-    stream.on("error", () => {});
-    stream.destroy();
+  private drop(...streams: (Readable | undefined)[]) {
+    for (const stream of streams) {
+      stream?.on("error", () => {});
+      stream?.destroy();
+    }
   }
 
   /**
@@ -183,13 +217,16 @@ class Player extends AudioPlayer {
     const seeking = {};
     this.seeking = seeking;
     const { stream, opus } = await this.audioDownloader.source(song.url, seconds);
+    let resource: AudioResource | undefined;
     try {
-      // A video that cannot be seeked is only known once the audio is read
-      await once(stream, "readable");
+      resource = this.resource(stream, opus);
+      // The header of the file comes before the audio is asked for, so only
+      // the first packet to play tells that the seek worked
+      await once(resource.playStream, "readable");
       if (this.seeking !== seeking) throw new Error("the song changed while the audio was loading");
-      this.playStream(stream, opus, seconds);
+      this.playResource(resource, seconds);
     } catch (error) {
-      this.drop(stream);
+      this.drop(stream, resource?.playStream);
       throw error;
     }
     this.seeking = undefined;

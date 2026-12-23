@@ -4,6 +4,14 @@ import { Readable } from "node:stream";
 import { Updater } from "../Updater";
 import { Player } from "./Player";
 
+/** The start of a WebM file with an Opus track, and a part of it with one packet. */
+const HEADER = Buffer.concat([
+  Buffer.from("1a45dfa380" + "1853806780" + "1654ae6b80" + "ae80" + "d78101" + "838102" + "63a293", "hex"),
+  Buffer.from("OpusHead"),
+  Buffer.from("01020000" + "80bb0000" + "000000", "hex"),
+]);
+const AUDIO = Buffer.from("1f43b67580" + "a387" + "81000080" + "fcfffe", "hex");
+
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("Player seek", () => {
@@ -43,7 +51,10 @@ describe("Player seek", () => {
     const seeking = player.seek(90);
     await tick();
     assert.equal(played, 0, "the old audio plays until the new one is read");
-    sources[0].stream.push("audio");
+    sources[0].stream.push(HEADER);
+    await tick();
+    assert.equal(played, 0, "the header is not audio yet");
+    sources[0].stream.push(AUDIO);
     await seeking;
 
     assert.equal(sources[0].url, "https://youtu.be/a");
@@ -75,6 +86,17 @@ describe("Player seek", () => {
     assert.equal(player.current?.title, "A");
   });
 
+  it("keeps the song when the audio fails after its header", async () => {
+    const seeking = player.seek(90);
+    await tick();
+    sources[0].stream.push(HEADER);
+    await tick();
+    sources[0].stream.destroy(new Error("HTTP 500"));
+    await assert.rejects(seeking, /HTTP 500/);
+    assert.equal(played, 0);
+    assert.equal(player.current?.title, "A");
+  });
+
   const changes: [string, () => void][] = [
     ["skipped", () => player.skip(null)],
     ["stopped", () => player.stop()],
@@ -85,7 +107,7 @@ describe("Player seek", () => {
       const seeking = player.seek(90);
       await tick();
       change();
-      sources[0].stream.push("audio");
+      sources[0].stream.push(Buffer.concat([HEADER, AUDIO]));
       await assert.rejects(seeking, /changed/);
       assert.equal(sources[0].stream.destroyed, true);
       assert.notEqual(player.position, 90);
@@ -96,7 +118,7 @@ describe("Player seek", () => {
     const first = player.seek(90);
     const second = player.seek(120);
     await tick();
-    sources.forEach(({ stream }) => stream.push("audio"));
+    sources.forEach(({ stream }) => stream.push(Buffer.concat([HEADER, AUDIO])));
     await assert.rejects(first, /changed/);
     await second;
     assert.equal(player.position, 120);

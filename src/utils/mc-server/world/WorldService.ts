@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { WorldInfo, WorldStatus } from "../../web/types";
+import { SaveError, SaveWorld } from "../WorldSave";
 import { WorldBackups } from "./WorldBackups";
 import { WorldRecord, WorldRepository } from "./WorldRepository";
 
@@ -29,12 +30,14 @@ class WorldService {
    * @param repository Where the world information is saved.
    * @param runningWorld The folder of the world the server runs, if any.
    * @param orphan The pid of a server this bot does not control, if one runs.
+   * @param saveWorld How to copy the running world, which is refused without it.
    */
   constructor(
     private readonly root: string,
     private readonly repository: WorldRepository,
     private readonly runningWorld: () => string | undefined = () => undefined,
-    private readonly orphan: () => number | undefined = () => undefined
+    private readonly orphan: () => number | undefined = () => undefined,
+    private readonly saveWorld?: SaveWorld
   ) {
     this.copies = new WorldBackups(root);
   }
@@ -281,10 +284,11 @@ class WorldService {
     await Promise.allSettled(this.busy.values());
   }
 
-  private refuseCopy(folder: string) {
+  /** @param live The world may be running. */
+  private refuseCopy(folder: string, live = false) {
     const pid = this.orphan();
     if (pid) return `A server the bot does not control is running (pid ${pid}), stop it first`;
-    if (this.runningWorld() === folder) return "Stop the server before copying the world it runs";
+    if (!live && this.runningWorld() === folder) return "Stop the server before copying the world it runs";
     if (this.isBusy(folder)) return `The world ${folder} is being copied, try again in a moment`;
   }
 
@@ -299,16 +303,26 @@ class WorldService {
   }
 
   /**
-   * @param keep How many backups to keep, 0 for all of them.
+   * @param keep How many backups of this kind to keep, 0 for all of them.
+   * @param auto Made by the bot while the server runs.
    * @returns Why it is refused, if it is.
    */
-  async backup(folder: string, keep: number): Promise<string | undefined> {
-    const refused = this.refuseCopy(folder);
+  async backup(folder: string, keep: number, auto = false): Promise<string | undefined> {
+    const { saveWorld } = this;
+    const refused = this.refuseCopy(folder, !!saveWorld);
     if (refused) return refused;
     if (!fs.existsSync(path.join(this.root, folder, "level.dat"))) {
       return `There is nothing to back up in ${folder}`;
     }
-    await this.hold(folder, () => this.copies.create(folder, keep));
+
+    const copy = (signal?: AbortSignal) => this.copies.create(folder, keep, { auto, signal });
+    const running = this.runningWorld() === folder;
+    try {
+      await this.hold(folder, () => (running && saveWorld ? saveWorld(copy) : copy()));
+    } catch (error) {
+      if (error instanceof SaveError) return error.message;
+      throw error;
+    }
   }
 
   /**

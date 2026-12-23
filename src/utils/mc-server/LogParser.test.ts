@@ -17,6 +17,13 @@ describe("parseLine", () => {
     );
   });
 
+  it("finds when the world is saved, only told by the server", () => {
+    assert.deepEqual(parseLine(vanilla("Saved the game")), { type: "saved" });
+    assert.deepEqual(parseLine("[12:34:56 INFO]: Saved the world"), { type: "saved" });
+    assert.equal(parseLine(vanilla("<Steve> Saved the game"))?.type, "chat");
+    assert.equal(parseLine(vanilla("[Steve: Saved the game]")), undefined);
+  });
+
   it("finds the players joining and leaving", () => {
     // Lines of a real 26.4.1 server
     assert.deepEqual(

@@ -68,6 +68,7 @@ const SETTINGS: Setting[] = [
   { name: "mc.timeout", env: "MC_TIMEOUT", description: "Minutes without player before the server stops, 0 to never", fallback: 5, live: true, parse: minNumber(0) },
   { name: "mc.stop_timeout", env: "MC_STOP_TIMEOUT", description: "Seconds to wait for the server to stop before killing it", fallback: 60, live: true, parse: minNumber(0) },
   { name: "mc.backups", env: "MC_BACKUPS", description: "Backups kept of each world, one is made when the server stops, 0 to only make them by hand", fallback: 5, live: true, parse: minNumber(0, true) },
+  { name: "mc.backup_interval", env: "MC_BACKUP_INTERVAL", description: "Minutes between two backups while someone plays, 0 to only back up when the server stops", fallback: 30, live: true, parse: minNumber(0) },
   { name: "mc.address", env: "MC_ADDRESS", description: "The address players connect to, with the port if needed", live: true, parse: text },
   { name: "web.port", env: "WEB_PORT", description: "The port of the web panel, closed if not set", parse: port },
   { name: "web.token", env: "WEB_TOKEN", description: "The password of the web panel", secret: true, parse: webToken },

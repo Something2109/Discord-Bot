@@ -1,5 +1,5 @@
 import { defineCommand } from "../../utils/command/Command";
-import { guildScope, suggestGuildWorlds, worlds } from "./_group";
+import { backupText, guildScope, suggestGuildWorlds, worlds } from "./_group";
 
 export default defineCommand<{ world: string; backup: string }>({
   name: "restore",
@@ -21,7 +21,7 @@ export default defineCommand<{ world: string; backup: string }>({
         return worlds
           .backups(world.folder)
           .filter((backup) => backup.id.includes(query.typed))
-          .map((backup) => ({ name: backup.time.toLocaleString(), value: backup.id }));
+          .map((backup) => ({ name: backupText(backup), value: backup.id }));
       },
     },
   ],

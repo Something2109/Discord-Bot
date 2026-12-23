@@ -1,6 +1,6 @@
 import type { MusicInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
-import { duration } from "./song";
+import { SeekBar } from "./SeekBar";
 import { SongArt } from "./SongArt";
 import type { Send } from "./useCommand";
 
@@ -22,7 +22,7 @@ export function NowPlaying({ music, busy, send }: NowPlayingProps) {
         <a href={playing.url} target="_blank" rel="noreferrer">
           {playing.title}
         </a>
-        <div className="muted">{duration(playing.length)}</div>
+        <SeekBar position={music.position} length={playing.length} busy={busy} send={send} />
         <div className="row">
           <button disabled={busy} onClick={() => send(paused ? COMMANDS.music.resume : COMMANDS.music.pause)}>
             {paused ? "▶ Resume" : "⏸ Pause"}

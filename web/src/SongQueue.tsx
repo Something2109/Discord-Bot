@@ -26,9 +26,14 @@ export function SongQueue({ songs, busy, send }: SongQueueProps) {
 
   return (
     <>
-      <h3>
-        Queue <span className="muted">· {songs.length} songs {duration(total) && "· " + duration(total)}</span>
-      </h3>
+      <div className="row">
+        <h3 className="grow">
+          Queue <span className="muted">· {songs.length} songs {duration(total) && "· " + duration(total)}</span>
+        </h3>
+        <button disabled={busy || songs.length < 2} onClick={() => send(COMMANDS.music.shuffle)}>
+          🔀 Shuffle
+        </button>
+      </div>
       <ol className="songs" start={start + 1}>
         {shown.map((song, i) => (
           <li key={start + i}>

@@ -25,8 +25,15 @@ export const COMMANDS = {
     unloop: "music unloop",
     add: "music add",
     remove: "music remove",
+    shuffle: "music shuffle",
+    seek: "music seek",
     join: "music connect",
     leave: "music leave",
+  },
+  playlist: {
+    save: "music playlist save",
+    play: "music playlist play",
+    remove: "music playlist remove",
   },
   word: {
     add: "word-ranking word add",

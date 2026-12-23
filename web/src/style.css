@@ -49,3 +49,4 @@ td { overflow-wrap: anywhere; }
   .songs li { gap: .4rem; }
   .songs .art { width: 44px; }
 }
+input.time { width: 6rem; }

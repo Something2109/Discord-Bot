@@ -39,9 +39,11 @@ class Youtube {
    * The audio in WebM with Opus is taken when the video has it, as Discord
    * plays it as it is: any other format needs FFmpeg to be converted.
    * @param url The url to create.
+   * @param startSeconds Where to start, from the segment holding it. A video
+   * that cannot start there fails on the stream, once it is read.
    * @returns The stream of the audio, and if it is WebM with Opus.
    */
-  public async source(url: string): Promise<{ stream: Readable; opus: boolean }> {
+  public async source(url: string, startSeconds?: number): Promise<{ stream: Readable; opus: boolean }> {
     const yt = client();
     const info = await yt.getInfo(url);
     const opusOnly: FormatCriteria = {
@@ -62,6 +64,7 @@ class Youtube {
       quality: Quality.HighestAudio,
       filter: opus ? opusOnly : { hasAudio: true, hasVideo: false },
       highWaterMark: 20 * 1024 * 1024,
+      startTimeMs: startSeconds === undefined ? undefined : startSeconds * 1000,
     });
     return { stream, opus };
   }

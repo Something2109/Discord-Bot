@@ -82,6 +82,7 @@ class MusicManager {
       connected: session.connection.connected,
       voiceChannelId: session.connection.channelId,
       playing: player.current && song(player.current),
+      position: player.position === undefined ? undefined : Math.floor(player.position),
       paused: player.isPaused,
       looping: player.isLooping,
       queue: player.list.map(song),

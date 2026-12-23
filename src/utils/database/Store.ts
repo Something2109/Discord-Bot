@@ -185,6 +185,29 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 6) {
+      // Version 6: the playlists saved by each guild
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS playlist (
+          id INTEGER PRIMARY KEY,
+          guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          UNIQUE (guild_id, name)
+        );
+        CREATE TABLE IF NOT EXISTS playlist_song (
+          playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL,
+          url TEXT NOT NULL,
+          title TEXT NOT NULL,
+          length INTEGER,
+          PRIMARY KEY (playlist_id, position)
+        );
+        PRAGMA user_version = 6;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

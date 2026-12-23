@@ -32,6 +32,13 @@ describe("music panels", () => {
       ]);
     });
 
+    it("shows how far the song is", () => {
+      const at = (length?: number) =>
+        panel(fakePlayer({ current: { ...song(1), length }, position: 90.4 }), "").fields?.[0].name;
+      assert.equal(at(3723), "Now playing (1:30 / 1:02:03)");
+      assert.equal(at(), "Now playing (1:30)");
+    });
+
     it("turns the buttons into their opposite while paused and looping", () => {
       const reply = panel(
         fakePlayer({ current: song(1), isPaused: true, isLooping: true }),
@@ -66,6 +73,7 @@ describe("music panels", () => {
         [
           ["music list 1", false],
           ["music list 3", false],
+          ["music shuffle", false],
           ["music panel", false],
         ]
       );
@@ -88,6 +96,7 @@ describe("music panels", () => {
       const reply = queuePage(fakePlayer({}));
       assert.equal(reply.description, "The queue is empty");
       assert.deepEqual(reply.select?.choices, []);
+      assert.equal(reply.buttons?.find(({ command }) => command === "music shuffle")?.disabled, true);
     });
   });
 });

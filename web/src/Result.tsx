@@ -1,7 +1,7 @@
 import type { Button, PanelResult } from "../../src/utils/web/types";
 import { Field } from "./Field";
 
-const quote = (value: string) => (/\s/.test(value) ? JSON.stringify(value) : value);
+const quote = (value: string) => (/[\s']/.test(value) ? JSON.stringify(value) : value);
 
 type ResultProps = {
   result?: PanelResult;

@@ -1,10 +1,10 @@
 import { defineCommand } from "../../../utils/command/Command";
 import { noGuildData, wordRules } from "../_group";
-import { LONGEST, readTarget, showTarget, targetOptions } from "./_group";
+import { LONGEST, readTarget, showScope, showTarget, targetOptions } from "./_group";
 
 export default defineCommand<{ seconds: number; word?: string; user?: string }>({
   name: "set",
-  description: "Set the cooldown of the server, or only of a word, a user or both",
+  description: "Set the cooldown of the server, or of a word, a user or both",
   options: [
     { name: "seconds", description: "0 for no cooldown", type: "integer", required: true },
     ...targetOptions,
@@ -23,7 +23,7 @@ export default defineCommand<{ seconds: number; word?: string; user?: string }>(
     rules.setCooldown(seconds, target);
     const who = showTarget(target);
     return seconds > 0
-      ? `The cooldown of ${who} is now ${seconds} seconds, the bot is silent meanwhile.`
+      ? `The cooldown of ${who} is now ${seconds} seconds: after an answer, the bot is silent for ${showScope(target)}.`
       : `Removed the cooldown of ${who}: every time counts.`;
   },
 });

@@ -1,27 +1,36 @@
-/** The seconds a user waits before a word counts again, 0 for none. */
-type SecondsOf = (word: string, userId: string) => number;
+import type { Cooldowns, CooldownTarget } from "../database/WordRules";
+
+/** What a wait holds back: counting a word of a user, or answering in a scope. */
+type Wait = { scope: CooldownTarget; counting: boolean; time: number };
+
+const key = ({ word, userId }: CooldownTarget, counting: boolean) =>
+  `${counting ? "count" : "answer"} ${userId ?? "*"} ${word ?? "*"}`;
 
 /**
- * When each user last had each word counted. Only kept in memory:
- * a restart of the bot ends the waits. A renamed word is a new one here.
+ * When each user last had each word counted, and when the bot last answered in each scope.
+ * Only kept in memory: a restart of the bot ends the waits. A renamed word is a new one here.
  */
 class Cooldown {
-  private readonly counted = new Map<string, { word: string; userId: string; time: number }>();
+  private readonly waits = new Map<string, Wait>();
 
   /**
-   * The words of a user still waiting. The seconds are read at each call,
+   * Drop the waits that are over. The seconds are read at each call,
    * so a change of a cooldown applies to the waits already started.
    */
-  waiting(userId: string, secondsOf: SecondsOf, now: number): Set<string> {
-    for (const [key, item] of this.counted) {
-      if (item.time <= now - secondsOf(item.word, item.userId) * 1000) this.counted.delete(key);
+  prune(cooldowns: Cooldowns, now: number) {
+    for (const [name, { scope, counting, time }] of this.waits) {
+      const seconds = counting ? cooldowns.of(scope.word!, scope.userId!).seconds : cooldowns.seconds(scope);
+      if (time <= now - seconds * 1000) this.waits.delete(name);
     }
-    return new Set([...this.counted.values()].filter((item) => item.userId === userId).map(({ word }) => word));
   }
 
-  start(userId: string, words: string[], now: number) {
-    for (const word of words) this.counted.set(`${userId} ${word}`, { word, userId, time: now });
+  isWaiting(scope: CooldownTarget, counting: boolean): boolean {
+    return this.waits.has(key(scope, counting));
+  }
+
+  start(scope: CooldownTarget, counting: boolean, now: number) {
+    this.waits.set(key(scope, counting), { scope, counting, time: now });
   }
 }
 
-export { Cooldown, SecondsOf };
+export { Cooldown };

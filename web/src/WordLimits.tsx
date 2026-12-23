@@ -30,7 +30,7 @@ export function WordLimits({ cooldown, exempt, exemptable }: WordLimitsProps) {
       <h3>Cooldown</h3>
       <p className="muted">
         {cooldown > 0
-          ? `Each word of a user counts once every ${cooldown} seconds, the bot is silent meanwhile.`
+          ? `After an answer, the bot is silent for ${cooldown} seconds; each word of a user counts once meanwhile.`
           : "Off: every time counts and is answered."}
       </p>
       <form className="row" onSubmit={save}>

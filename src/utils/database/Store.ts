@@ -299,6 +299,23 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 12) {
+      // Version 12: the words answered only some of the times they are said
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS word_reply_chance (
+          guild_id TEXT NOT NULL,
+          word TEXT NOT NULL,
+          percent INTEGER NOT NULL,
+          PRIMARY KEY (guild_id, word),
+          FOREIGN KEY (guild_id, word)
+            REFERENCES banned_word(guild_id, word) ON DELETE CASCADE
+        );
+        PRAGMA user_version = 12;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

@@ -51,16 +51,23 @@ describe("WordRules", () => {
       rules.setCooldown(60);
     });
 
-    it("takes the closest one: word and user, then word, then user, then the default", () => {
+    it("takes the closest one: user and word, then user, then word, then the server", () => {
       rules.setCooldown(10, { userId: "u1" });
       rules.setCooldown(20, { word: "bad" });
       rules.setCooldown(30, { word: "bad", userId: "u1" });
-      const of = rules.cooldownOf();
-      assert.equal(of("bad", "u1"), 30);
-      assert.equal(of("bad", "u2"), 20);
-      assert.equal(of("worse", "u1"), 10);
-      assert.equal(of("worse", "u2"), 60);
-      assert.equal(new WordRules(store, "g2").cooldownOf()("bad", "u1"), 0);
+      let cooldowns = rules.cooldownOf();
+      assert.deepEqual(cooldowns.of("bad", "u1"), { seconds: 30, scope: { word: "bad", userId: "u1" } });
+      assert.deepEqual(cooldowns.of("bad", "u2"), { seconds: 20, scope: { word: "bad" } });
+      assert.deepEqual(cooldowns.of("worse", "u1"), { seconds: 10, scope: { userId: "u1" } });
+      assert.deepEqual(cooldowns.of("worse", "u2"), { seconds: 60, scope: {} });
+      rules.removeCooldown({ word: "bad", userId: "u1" });
+      cooldowns = rules.cooldownOf();
+      assert.deepEqual(cooldowns.of("bad", "u1"), { seconds: 10, scope: { userId: "u1" } });
+      // The seconds of a scope, 0 once removed
+      assert.equal(cooldowns.seconds({}), 60);
+      assert.equal(cooldowns.seconds({ word: "bad" }), 20);
+      assert.equal(cooldowns.seconds({ word: "bad", userId: "u1" }), 0);
+      assert.deepEqual(new WordRules(store, "g2").cooldownOf().of("bad", "u1"), { seconds: 0, scope: {} });
     });
 
     it("lists, changes and removes them, keeping the default", () => {
@@ -73,7 +80,7 @@ describe("WordRules", () => {
       ]);
       assert.equal(rules.removeCooldown({ word: "bad" }), true);
       assert.equal(rules.removeCooldown({ word: "bad" }), false);
-      assert.equal(rules.cooldownOf()("bad", "u2"), 60);
+      assert.equal(rules.cooldownOf().of("bad", "u2").seconds, 60);
       assert.equal(rules.cooldown, 60);
     });
 
@@ -81,10 +88,42 @@ describe("WordRules", () => {
       rules.setCooldown(5, { word: "bad" });
       rules.setCooldown(7, { word: "worse", userId: "u1" });
       words.edit("bad", { word: "awful" });
-      assert.equal(rules.cooldownOf()("awful", "u1"), 5);
+      assert.equal(rules.cooldownOf().of("awful", "u1").seconds, 5);
       words.remove("worse");
       words.add("worse");
       assert.deepEqual(rules.cooldowns(), [{ word: "awful", userId: undefined, seconds: 5 }]);
+    });
+  });
+
+  describe("chance of a reply", () => {
+    let words: WordList;
+    beforeEach(() => {
+      words = new WordList(store, "g1");
+      words.add("bad");
+      words.add("worse");
+    });
+
+    it("answers every time until a chance is set, taking the highest of the said words", () => {
+      assert.equal(rules.chanceOf(["bad"]), 100);
+      rules.setChance("bad", 25);
+      rules.setChance("worse", 40);
+      assert.equal(rules.chanceOf(["bad"]), 25);
+      assert.equal(rules.chanceOf(["bad", "worse"]), 40);
+      assert.deepEqual(rules.chances(), [
+        { word: "bad", percent: 25 },
+        { word: "worse", percent: 40 },
+      ]);
+      assert.equal(new WordRules(store, "g2").chanceOf(["bad"]), 100);
+      rules.setChance("bad", 100);
+      assert.deepEqual(rules.chances(), [{ word: "worse", percent: 40 }]);
+    });
+
+    it("follows the word when it is renamed or removed", () => {
+      rules.setChance("bad", 0);
+      words.edit("bad", { word: "awful" });
+      assert.equal(rules.chanceOf(["awful"]), 0);
+      words.remove("awful");
+      assert.deepEqual(rules.chances(), []);
     });
   });
 });

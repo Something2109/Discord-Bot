@@ -26,17 +26,27 @@ describe("countWords", () => {
     assert.equal(total("bad"), 3);
   });
 
-  it("counts a word once for each user during the cooldown", () => {
+  it("counts a word once for each user, and answers once for the whole server, during its cooldown", () => {
     data.wordRules.setCooldown(60);
     assert.deepEqual(say("bad bad bad"), ["bad"]);
     assert.deepEqual(say("bad", 59), []);
-    assert.deepEqual(say("bad", 59, { user: "u2" }), ["bad"]);
-    // Only the word not waiting is counted and answered
-    assert.deepEqual(say("bad worse", 59), ["worse"]);
-    // The refused ones did not make it longer
-    assert.deepEqual(say("bad", 60), ["bad"]);
+    // Counted for another user, but the bot stays silent for everyone and every word
+    assert.deepEqual(say("bad", 59, { user: "u2" }), []);
+    assert.deepEqual(say("bad worse", 59), []);
+    assert.deepEqual(say("worse", 60, { user: "u2" }), ["worse"]);
+    assert.deepEqual(say("bad", 60), []);
     assert.equal(total("bad"), 3);
-    assert.equal(total("worse"), 1);
+    assert.equal(total("worse"), 2);
+  });
+
+  it("answers every word of a message at once, and waits only for its own words", () => {
+    data.wordRules.setCooldown(60);
+    data.wordRules.setCooldown(30, { word: "worse" });
+    assert.deepEqual(say("bad worse"), ["bad", "worse"]);
+    data.wordRules.setCooldown(0);
+    // The cooldown of a word is shared by everyone, the other words are free
+    assert.deepEqual(say("worse bad", 10, { user: "u2" }), ["bad"]);
+    assert.deepEqual(say("worse", 30, { user: "u3" }), ["worse"]);
   });
 
   it("follows a change of the cooldown at once", () => {
@@ -77,18 +87,23 @@ describe("countWords", () => {
     assert.equal(total("bad"), 1);
   });
 
-  it("waits by the cooldown of each word and user", () => {
+  it("waits by the cooldown of a word for everyone, and of a user for that user", () => {
     data.wordRules.setCooldown(60);
     data.wordRules.setCooldown(0, { word: "worse" });
     data.wordRules.setCooldown(10, { userId: "u2" });
     assert.deepEqual(say("bad worse worse"), ["bad", "worse", "worse"]);
     assert.deepEqual(say("bad worse", 30), ["worse"]);
+    // The cooldown of a user is only theirs, and wins over the one of the word
     assert.deepEqual(say("bad", 0, { user: "u2" }), ["bad"]);
+    assert.deepEqual(say("bad", 9, { user: "u2" }), []);
     assert.deepEqual(say("bad", 10, { user: "u2" }), ["bad"]);
     // A word without a cooldown starts waiting from the first time after one is set
     data.wordRules.setCooldown(120, { word: "worse" });
     assert.deepEqual(say("worse", 31), ["worse"]);
-    assert.deepEqual(say("worse", 150), []);
+    assert.deepEqual(say("worse", 100, { user: "u3" }), []);
+    assert.deepEqual(say("bad", 100, { user: "u3" }), ["bad"]);
+    assert.deepEqual(say("worse", 100, { user: "u2" }), ["worse"]);
     assert.deepEqual(say("worse", 151), ["worse"]);
+    assert.equal(total("worse"), 7);
   });
 });

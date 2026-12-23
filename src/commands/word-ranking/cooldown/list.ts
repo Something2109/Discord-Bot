@@ -19,7 +19,7 @@ export default defineCommand({
     return {
       title: "Cooldowns",
       // The closest one applies
-      description: `${lines.join("\n")}\n\nA word for a user first, then the word, then the user, then the server.`
+      description: `${lines.join("\n")}\n\nA user for a word first, then the user, then the word, then the server.`
         .slice(0, 4000),
     };
   },

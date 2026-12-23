@@ -108,26 +108,35 @@ export function panel(player: Player, description: string): Reply {
 }
 
 /**
- * A page of the queue, with buttons to turn the pages
- * and a menu to remove a song of the page.
+ * The songs of a page as fields, numbered from the start of the list.
  * @param page The page, from 1, kept inside the pages.
  */
-export function queuePage(player: Player, page = 1): Reply {
-  const queue = player.list;
-  const pages = Math.max(1, Math.ceil(queue.length / PAGE_SIZE));
+export function songPage(list: AudioInfo[], page: number) {
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   page = Math.min(Math.max(1, Math.floor(page)), pages);
   const start = (page - 1) * PAGE_SIZE;
-  const shown = queue.slice(start, start + PAGE_SIZE);
+  const fields = list.slice(start, start + PAGE_SIZE).map((info, index) => ({
+    name: `${start + index + 1}. ${info.title}`,
+    value: info.url,
+  }));
+  return { page, pages, start, fields };
+}
+
+/**
+ * A page of the queue, with buttons to turn the pages
+ * and a menu to remove a song of the page.
+ * @param wanted The page, from 1, kept inside the pages.
+ */
+export function queuePage(player: Player, wanted = 1): Reply {
+  const queue = player.list;
+  const { page, pages, start, fields } = songPage(queue, wanted);
 
   return {
     description:
       queue.length > 0
         ? `Queue, page ${page} of ${pages}:`
         : "The queue is empty",
-    fields: shown.map((info, index) => ({
-      name: `${start + index + 1}. ${info.title}`,
-      value: info.url,
-    })),
+    fields,
     buttons: [
       { label: "◀", command: `music list ${page - 1}`, disabled: page <= 1 },
       { label: "▶", command: `music list ${page + 1}`, disabled: page >= pages },
@@ -137,10 +146,7 @@ export function queuePage(player: Player, page = 1): Reply {
     select: {
       placeholder: "Remove a song",
       command: "music remove",
-      choices: shown.map((info, index) => ({
-        name: `${start + index + 1}. ${info.title}`,
-        value: String(start + index + 1),
-      })),
+      choices: fields.map(({ name }, index) => ({ name, value: String(start + index + 1) })),
     },
   };
 }

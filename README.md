@@ -2,7 +2,8 @@
 
 ## Features
 
-- Playing music from a Youtube link, a playlist (the first 100 songs) or keywords with the `/music` commands, with no Youtube API key. `/music panel` shows the song playing with buttons to pause, skip, stop and loop, and `/music list` the queue with pages and a menu to remove a song.
+- Playing music from a Youtube link, a playlist (the first 100 songs) or keywords with the `/music` commands, with no Youtube API key. `/music panel` shows the song playing with buttons to pause, skip, stop and loop, and `/music list` the queue with pages and a menu to remove a song. `/music shuffle` mixes the queue once, and `/music seek 1:30` plays the song from another time (`90`, `1:30` or `1:02:03`), up to about 10 seconds earlier as YouTube cuts the audio in parts.
+- Saving playlists for each server with `/music playlist`: `save <name>` keeps the song playing and the queue, or the songs of a link (the first 100 of a Youtube playlist), `play <name>` adds them to the queue, and `list`, `show` and `remove` manage them. Everyone can save a new one, but replacing (`replace`) and removing need Manage Server. The case counts: `Rock` and `rock` are two playlists. A server has at most 50 playlists of 500 songs.
 - Controlling the minecraft server throught the `/mc-server` commands. `/mc-server status` shows a panel with buttons to start, stop and choose the world, kept up to date as the server starts, stops and players join or leave.
 
 ## Install

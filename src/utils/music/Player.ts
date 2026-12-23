@@ -207,20 +207,31 @@ class Player extends AudioPlayer {
    */
   public async add(str: string): Promise<AudioInfo[]> {
     try {
-      const NewAudio = await this.audioDownloader.get(str);
-      if (NewAudio) {
-        this.queue = this.queue.concat(NewAudio);
-        if (!this.playing) {
-          this.playing = this.queue.shift();
-          this.play();
-        }
-      }
-      this.logger.log(`Added ${NewAudio.length} songs to the player queue`);
-      return NewAudio;
+      const songs = await this.find(str);
+      this.enqueue(songs);
+      return songs;
     } catch (error) {
       this.logger.error(error, `Cannot add ${str} to the player queue`);
       throw error;
     }
+  }
+
+  /**
+   * The songs of a link or keywords, without playing them.
+   * @throws When the songs cannot be fetched.
+   */
+  public find(text: string): Promise<AudioInfo[]> {
+    return this.audioDownloader.get(text);
+  }
+
+  /** Add songs at the end of the queue, and play the first if nothing plays. */
+  public enqueue(songs: AudioInfo[]) {
+    this.queue = this.queue.concat(songs);
+    if (!this.playing) {
+      this.playing = this.queue.shift();
+      this.play();
+    }
+    this.logger.log(`Added ${songs.length} songs to the player queue`);
   }
 
   /**

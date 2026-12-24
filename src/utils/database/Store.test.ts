@@ -33,7 +33,7 @@ describe("SqliteStore", () => {
       assert.deepEqual(new WordList(store, "g1").wordList(), [
         { word: "bad", count: 3, anywhere: false, disguised: false, lookalike: false },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 13);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
     } finally {
       store.db.close();
     }
@@ -55,7 +55,7 @@ describe("SqliteStore", () => {
     try {
       assert.equal(new WordList(store, "g1").find("bad"), "bad");
       assert.equal(new PlaylistList(store, "g1").save("mix", [{ url: "https://youtu.be/a", title: "A" }]), undefined);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 13);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
     } finally {
       store.db.close();
     }
@@ -144,7 +144,7 @@ describe("SqliteStore", () => {
       assert.deepEqual(store.db.prepare("SELECT code, enabled FROM command_rule").all().map((row) => ({ ...row })), [
         { code: "word-ranking.cooldown.*", enabled: 0 },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 13);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
     } finally {
       store.db.close();
     }
@@ -173,7 +173,26 @@ describe("SqliteStore", () => {
         "word-ranking.chance.*",
       ]);
       assert.equal(store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'word_reply_chance'").get(), undefined);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 13);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("adds the last worlds to version 13", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.db.exec("DROP TABLE IF EXISTS last_world; PRAGMA user_version = 13;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      store.db.prepare("INSERT INTO last_world (guild_id, world) VALUES ('', 'w1')").run();
+      assert.deepEqual({ ...store.db.prepare("SELECT guild_id, world FROM last_world").get() }, {
+        guild_id: "",
+        world: "w1",
+      });
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
     } finally {
       store.db.close();
     }

@@ -337,6 +337,20 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 14) {
+      // Version 14: the world last run by the bot ('') and by each guild.
+      // No reference to guild, so a guild the bot left finds its world again when it comes back.
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS last_world (
+          guild_id TEXT PRIMARY KEY,
+          world TEXT NOT NULL
+        );
+        PRAGMA user_version = 14;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {

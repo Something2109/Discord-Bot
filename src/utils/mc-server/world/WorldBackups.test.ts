@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { SqliteWorldRepository } from "../../database/SqliteWorldRepository";
-import { SqliteStore } from "../../database/Store";
 import { SaveError } from "../WorldSave";
 import { WorldService } from "./WorldService";
 
@@ -25,8 +23,7 @@ describe("World backups", () => {
     orphan = undefined;
     fs.mkdirSync(path.join(root, "survival"));
     save("first");
-    const repository = new SqliteWorldRepository(new SqliteStore(":memory:"));
-    worlds = new WorldService(root, repository, () => running, () => orphan);
+    worlds = new WorldService(root, () => running, () => orphan);
   });
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -98,8 +95,7 @@ describe("World backups", () => {
       controller = new AbortController();
       during = () => {};
       running = "survival";
-      const repository = new SqliteWorldRepository(new SqliteStore(":memory:"));
-      worlds = new WorldService(root, repository, () => running, () => orphan, async (work) => {
+      worlds = new WorldService(root, () => running, () => orphan, async (work) => {
         during();
         return work(controller.signal);
       });

@@ -2,27 +2,48 @@ import {
   AutocompleteQuery,
   Choice,
   defineGroup,
+  OptionSpec,
 } from "../../utils/command/Command";
-import { ServerStatus } from "../../utils/mc-server/Server";
-import { server } from "../../utils/mc-server/instance";
+import { Database } from "../../utils/database/Database";
+import { server, worlds } from "../../utils/mc-server/instance";
+import { customJarRefusal } from "../../utils/mc-server/ServerJar";
+import { guildScope, WorldScope } from "../../utils/mc-server/world/guildScope";
+import { targetWorld } from "../../utils/mc-server/world/targetWorld";
+import { World } from "../../utils/mc-server/world/WorldService";
 
 export default defineGroup({
-  description: "See and change the version of the Minecraft server",
+  description: "See and change the version of the Minecraft worlds",
   title: "Minecraft Version",
 });
 
-export { server };
+export { server, worlds };
+
+/** The world option of the commands acting on the version of one world. */
+export const worldOption: OptionSpec = {
+  name: "world",
+  description: "The name or folder of the world, by default the last one started",
+  autocomplete: (query) => worlds.suggest(query.typed, guildScope(query)),
+};
 
 /**
- * The reason the version cannot be changed now, if any.
+ * The world named, else the last one started here, else the only one.
  */
-async function cannotInstall(): Promise<string | undefined> {
-  if ((await server.status()) !== ServerStatus.Offline) {
-    return "Stop the server before changing its version";
-  }
-  if (server.jar.busy) {
-    return `The version ${server.jar.busy} is being downloaded`;
-  }
+export const pickWorld = (context: WorldScope, named?: string) =>
+  targetWorld(worlds, Database.lastWorlds, context, named);
+
+/** The version of the world the server runs, if it runs one. */
+export function runningVersion() {
+  const running = server.runningWorld;
+  return running ? worlds.get(running)?.version : undefined;
+}
+
+/**
+ * The reason the version of the world cannot be changed now, if any.
+ */
+function cannotInstall(world: World): string | undefined {
+  if (world.running) return `Stop the server before changing the version of ${world.name}`;
+  if (server.jar.busy) return `The version ${server.jar.busy} is being downloaded`;
+  return worlds.cannotWrite(world);
 }
 
 /**
@@ -47,33 +68,38 @@ export async function suggestVersions({
 }
 
 /**
- * Install a version and tell how it went.
- * @param id The version to install.
+ * Put a world on a version, downloading it if needed, and tell how it went.
+ * @param id The version.
  * @param allowOlder Allow going back to an older version.
  */
-export async function installVersion(id: string, allowOlder: boolean) {
-  const refusal = await cannotInstall();
-  if (refusal) return refusal;
+export async function installVersion(world: World, id: string, allowOlder: boolean): Promise<string> {
+  const { customJar } = server.jar;
+  if (customJar) return customJarRefusal(customJar);
 
-  const current = server.jar.installed?.version;
+  const current = world.version;
+  // Nothing to change, so nothing to refuse nor download
+  if (current === id) return `${world.name} is already on Minecraft ${id}`;
   let warning = "";
-  if (current && current !== id && (await server.jar.isOlder(id, current))) {
+  if (current && (await server.jar.isOlder(id, current))) {
     if (!allowOlder) {
-      return `${id} is older than the installed ${current}. Minecraft cannot load a world saved by a newer version, so going back is only allowed from the bot console`;
+      return (
+        `${id} is older than ${current}, the version of ${world.name}. Minecraft cannot load a world saved by a ` +
+        "newer version, so going back is only allowed from the bot console"
+      );
     }
-    warning = `\nWorlds saved with ${current} may not load in ${id}, keep a backup`;
+    warning = `\n${world.name} was saved with ${current} and may not load in ${id}, keep a backup`;
   }
 
+  // Checked after asking Mojang, since the world may have started meanwhile
+  const refusal = cannotInstall(worlds.get(world.id) ?? world);
+  if (refusal) return refusal;
+
   try {
-    const { version, from } = await server.jar.install(id);
-    switch (from) {
-      case "current":
-        return `Minecraft ${version} is already installed`;
-      case "store":
-        return `Switched to Minecraft ${version}, already downloaded${warning}`;
-      case "download":
-        return `Downloaded and installed Minecraft ${version}${warning}`;
-    }
+    const { from } = await server.jar.ensure(id);
+    worlds.setVersion(world.id, id);
+    return from === "download"
+      ? `Downloaded Minecraft ${id}, ${world.name} runs it from its next start${warning}`
+      : `${world.name} runs Minecraft ${id} from its next start, already downloaded${warning}`;
   } catch (error) {
     return `Cannot install ${id}: ${(error as Error).message}`;
   }

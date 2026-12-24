@@ -45,7 +45,7 @@ function startWebPanel(client: Client) {
       images: images.list(),
       words: guildId ? wordState(discord, client, guildId) : undefined,
       server: await serverState(),
-      whitelist: whitelist.info(),
+      whitelist: guildId ? whitelist.info(guildId) : undefined,
       worlds: worldState(),
     }),
   });
@@ -59,7 +59,6 @@ function startWebPanel(client: Client) {
 async function serverState() {
   return {
     running: (await server.status()) !== ServerStatus.Offline,
-    version: server.jar.installed?.version,
     custom: server.jar.isCustom,
     busy: server.jar.busy,
     settings: config.list(),
@@ -70,7 +69,8 @@ function worldState() {
   return worlds.list().map((world) => ({
     ...world,
     modified: world.modified?.toISOString(),
-    backups: worlds.backups(world.folder).map(({ time, ...backup }) => ({ ...backup, time: time.toISOString() })),
+    fileError: worlds.fileError(world.id),
+    backups: worlds.backups(world.id).map(({ time, ...backup }) => ({ ...backup, time: time.toISOString() })),
   }));
 }
 

@@ -1,13 +1,10 @@
-import { Client, PermissionFlagsBits } from "discord.js";
-import {
-  AutocompleteQuery,
-  Context,
-  defineGroup,
-} from "../../utils/command/Command";
+import { Client } from "discord.js";
+import { AutocompleteQuery, Choice, defineGroup } from "../../utils/command/Command";
 import { worlds } from "../../utils/mc-server/instance";
 import { Backup } from "../../utils/mc-server/world/WorldBackups";
 import { World } from "../../utils/mc-server/world/WorldService";
 import { guildScope } from "../../utils/mc-server/world/guildScope";
+import { isGuildId } from "../../utils/mc-server/world/worldId";
 
 export default defineGroup({
   description: "Manage the Minecraft worlds",
@@ -17,24 +14,43 @@ export default defineGroup({
 export { guildScope, worlds };
 
 /**
- * True if the user can manage the worlds: on the console and web panel always,
- * on Discord with the Manage Server permission.
- */
-export function isManager(context: Context) {
-  return (
-    context.source !== "discord" ||
-    !!context.interaction?.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
-  );
-}
-
-/**
  * Suggest the worlds of the guild on Discord, all of them on the console.
  */
 export const suggestGuildWorlds = (query: AutocompleteQuery) =>
   worlds.suggest(query.typed, guildScope(query));
 
+/** The guilds of the bot matching what the user typed, valued by their id. */
+export function suggestGuilds({ client, typed }: AutocompleteQuery): Choice[] {
+  const lower = typed.toLowerCase();
+  return [...(client?.guilds.cache.values() ?? [])]
+    .filter((guild) => guild.name.toLowerCase().includes(lower) || guild.id.startsWith(typed))
+    .map((guild) => ({ name: guild.name, value: guild.id }));
+}
+
+/**
+ * The id of a guild given by its id or its name.
+ * @returns The guild, or why there is none.
+ */
+export function findGuild(client: Client, given: string): { id: string } | string {
+  // An id is taken as it is: the bot may have left the guild, its folder stays
+  if (isGuildId(given)) return { id: given };
+
+  const lower = given.toLowerCase();
+  const matches = [...client.guilds.cache.values()].filter((guild) => guild.name.toLowerCase() === lower);
+  if (matches.length === 1) return { id: matches[0].id };
+  if (matches.length > 1) {
+    return `More than one server is named "${given}": ${matches.map((guild) => guild.id).join(", ")}`;
+  }
+  return `No server is named "${given}"`;
+}
+
 export function guildName(client: Client, guildId: string) {
   return client.guilds.cache.get(guildId)?.name ?? guildId;
+}
+
+/** The guild of a world, for those who see the worlds of every guild. */
+export function serverText(client: Client, world: World) {
+  return world.guild ? guildName(client, world.guild) : "not in a server, see world move";
 }
 
 export function statusText(world: World) {
@@ -43,9 +59,11 @@ export function statusText(world: World) {
       return `last saved ${world.modified?.toLocaleString() ?? "unknown"}`;
     case "new":
       return "new, generated on the first start";
-    case "missing":
-      return "folder missing";
   }
+}
+
+export function versionText(world: World) {
+  return world.version ?? "set at its first start";
 }
 
 export function backupText({ time, auto }: Backup) {

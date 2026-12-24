@@ -21,8 +21,10 @@ export default defineCommand<{ world: string; description: string }>({
   run(context) {
     const world = worlds.find(context.options.world, guildScope(context));
     if (typeof world === "string") return world;
+    const broken = worlds.cannotWrite(world);
+    if (broken) return broken;
 
-    worlds.describe(world.folder, context.options.description);
+    worlds.describe(world.id, context.options.description);
     return `Changed the description of ${world.name}`;
   },
 });

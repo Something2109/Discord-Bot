@@ -7,7 +7,8 @@ import { Logger } from "../Logger";
 import { GuildData } from "./GuildData";
 import { importJson } from "./JsonImport";
 import { SqliteStore } from "./Store";
-import { SqliteWorldRepository } from "./SqliteWorldRepository";
+import { SqliteLastWorlds } from "./LastWorlds";
+import { LegacyWorlds } from "./LegacyWorlds";
 
 /**
  * The database class.
@@ -35,10 +36,17 @@ class Database {
   }
 
   /**
-   * The information of the Minecraft worlds, shared by the guilds.
+   * The Minecraft worlds of the old tables, read once to move them to the guild folders.
    */
-  static get worlds() {
-    return new SqliteWorldRepository(this.store);
+  static get legacyWorlds() {
+    return new LegacyWorlds(this.store);
+  }
+
+  /**
+   * The world last run by the bot and by each guild.
+   */
+  static get lastWorlds() {
+    return new SqliteLastWorlds(this.store);
   }
 
   /**

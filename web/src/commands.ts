@@ -17,10 +17,9 @@ export const COMMANDS = {
   world: {
     rename: "world rename",
     describe: "world describe",
-    allow: "world allow",
-    deny: "world deny",
     backup: "world backup",
     restore: "world restore",
+    move: "world move",
   },
   music: {
     pause: "music pause",

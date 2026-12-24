@@ -5,7 +5,7 @@ import path from "node:path";
 import { importJson } from "./JsonImport";
 import { SentenceList, WordList } from "./Lists";
 import { SqliteStore } from "./Store";
-import { SqliteWorldRepository } from "./SqliteWorldRepository";
+import { LegacyWorlds } from "./LegacyWorlds";
 
 describe("importJson", () => {
   let root: string;
@@ -40,7 +40,7 @@ describe("importJson", () => {
       { id: "u1", count: 3 },
     ]);
     assert.equal(new SentenceList(store, "111").get()?.sentence, "Watch it");
-    assert.deepEqual(new SqliteWorldRepository(store).get("w1"), {
+    assert.deepEqual(new LegacyWorlds(store).all()[0], {
       folder: "w1",
       name: "Survival",
       description: "",

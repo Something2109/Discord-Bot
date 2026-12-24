@@ -9,6 +9,7 @@ import { CustomClient } from "./utils/Client";
 import { config } from "./utils/Config";
 import { ConsoleClient } from "./utils/ConsoleClient";
 import { Logger } from "./utils/Logger";
+import { moveOldWorldsOnce } from "./utils/mc-server/instance";
 import { startWebPanel } from "./utils/web";
 
 const processLogger = new Logger("PRC");
@@ -37,6 +38,7 @@ if (settings.errors.length > 0) {
 settings.warnings.forEach((warning) => processLogger.warn(warning));
 config.store = Database.settings;
 CommandRules.store = Database.commandRules;
+moveOldWorldsOnce();
 
 CommandRegistry.use(path.join(__dirname, "commands"));
 

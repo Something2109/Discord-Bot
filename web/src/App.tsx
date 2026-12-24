@@ -127,8 +127,8 @@ export function App() {
           <Minecraft state={state.minecraft} />
           <ServerConsole running={state.server.running} />
           <Whitelist whitelist={state.whitelist} running={state.server.running} />
-          <Worlds worlds={state.worlds} guilds={state.guilds} guild={guild} serverRunning={state.server.running} />
-          <ServerVersion server={state.server} />
+          <Worlds worlds={state.worlds} guilds={state.guilds} serverRunning={state.server.running} />
+          <ServerVersion server={state.server} worlds={state.worlds} />
           <Settings settings={state.server.settings} />
           <Music
             music={state.music}

@@ -152,16 +152,20 @@ export type WordsInfo = {
 /**
  * ready: a world folder with a level.dat.
  * new: an empty folder, the server generates the world on its first start.
- * missing: saved information whose folder is gone.
  */
-export type WorldStatus = "ready" | "new" | "missing";
+export type WorldStatus = "ready" | "new";
 
 export type WorldInfo = {
+  /** The guild id and the folder, or the folder alone for a world not in a guild. */
+  id: string;
+  /** The guild the world is in, empty for none. */
+  guild: string;
   folder: string;
   name: string;
   description: string;
-  /** The guilds allowed to start the world. */
-  guilds: string[];
+  version?: string;
+  /** What is wrong in its bot-world.json, if anything. */
+  fileError?: string;
   status: WorldStatus;
   /** When the server last saved it, as text once sent to the panel. */
   modified?: string;
@@ -191,7 +195,6 @@ export type SettingInfo = {
 export type ServerInfo = {
   /** True unless the server is stopped. */
   running: boolean;
-  version?: string;
   /** True if the jar is the one of the owner, never changed by the bot. */
   custom: boolean;
   /** The version being downloaded. */
@@ -226,6 +229,7 @@ export type PanelState = {
   images: string[];
   words?: WordsInfo;
   server: ServerInfo;
-  whitelist: WhitelistInfo;
+  /** The whitelist of the chosen server. */
+  whitelist?: WhitelistInfo;
   worlds: WorldInfo[];
 };

@@ -4,12 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { Updater } from "../Updater";
 import { Logger } from "../Logger";
-import { javaVersion } from "./Java";
+import { checkJava } from "./Java";
 import { LogBuffer } from "./LogBuffer";
 import { ServerEvent, parseLine } from "./LogParser";
 import { readLines } from "./readLines";
 import { ServerConfig } from "./ServerConfig";
 import { ServerAnswers } from "./ServerAnswers";
+import { isGuildId, parseWorldId } from "./world/worldId";
+import { WorldVersions, worldJar } from "./worldJar";
 import { SaveError, SaveWorld, WorldSave } from "./WorldSave";
 
 /**
@@ -45,11 +47,7 @@ const MAX_CHAT = 256;
 /** The commands making the server write its world. */
 const SAVES = /^(?:minecraft:)?(?:stop|save-\w+)\b/;
 
-type Spawner = (
-  command: string,
-  args: string[],
-  options: { cwd: string }
-) => ChildProcess;
+type Spawner = (command: string, args: string[], options: { cwd: string }) => ChildProcess;
 
 /**
  * The Minecraft server, run by the bot as a child process.
@@ -72,6 +70,13 @@ class Server extends EventEmitter<ServerEvents> {
   public blocked?: (world: string) => string | undefined;
   private readonly answers = new ServerAnswers((command) => this.command(command));
   private resolveExit?: () => void;
+  private worldId = "";
+  /** The jar the next process runs. */
+  private jarFile = "";
+  /** How the version of each world is read and written, unused with the jar of the owner. */
+  public worldVersion?: WorldVersions;
+  /** Called with the world once its process is spawned. */
+  public remember?: (id: string) => void;
 
   constructor(
     config = new ServerConfig(),
@@ -79,9 +84,7 @@ class Server extends EventEmitter<ServerEvents> {
   ) {
     super();
     this.Config = config;
-    this.logger.log(
-      `Server in ${this.Config.Directory}, worlds in ${this.Config.WorldPath}, last world ${this.Config.world}`
-    );
+    this.logger.log(`Server in ${this.Config.Directory}, worlds in ${this.Config.WorldPath}`);
     const left = this.leftRunning();
     if (left) this.logger.warn(`The server of the last run is still running (pid ${left})`);
   }
@@ -93,7 +96,10 @@ class Server extends EventEmitter<ServerEvents> {
   async start(): Promise<ServerStatus> {
     const { state } = this;
     if (state !== ServerStatus.Offline) return state;
-    const blocked = this.blocked?.(this.Config.world);
+    const guildId = this.guildId;
+    const blocked = guildId
+      ? this.blocked?.(this.worldId)
+      : `the world ${this.worldId || "(none)"} is not in a server, move it to a server first with world move`;
     if (blocked) {
       this.notify(`Cannot start the server: ${blocked}`);
       return state;
@@ -108,9 +114,13 @@ class Server extends EventEmitter<ServerEvents> {
           `the server of the last run is still running (pid ${left}), stop it first, or delete ${this.pidFile} if it is not java`
         );
       }
+      this.Config.prepare(guildId);
       // May download the jar, which takes a while
-      await this.Config.prepare();
-      await this.checkJava();
+      const jar = await worldJar(this.Config.Jar, this.worldId, this.worldVersion);
+      if (jar.version) await checkJava(this.Config.Java, jar.version, this.Config.Jar.info(jar.version)?.java);
+      // Only once the version is downloaded and runs, so a failed start leaves the world as it was
+      if (jar.toWrite) this.worldVersion?.set(this.worldId, jar.toWrite);
+      this.jarFile = jar.file;
     } catch (error) {
       this.logger.error(error, "Cannot prepare the server");
       this.setState(ServerStatus.Offline, `Cannot start the server: ${(error as Error).message}`);
@@ -128,35 +138,11 @@ class Server extends EventEmitter<ServerEvents> {
   }
 
   /**
-   * Refuse a java older than the one the installed version needs,
-   * the server would crash on start.
-   */
-  private async checkJava() {
-    const needed = this.Config.Jar.installed?.java;
-    if (!needed) return;
-
-    const java = await javaVersion(this.Config.Java);
-    if (java === undefined) {
-      throw new Error(`cannot run "${this.Config.Java}", is Java installed?`);
-    }
-    if (java < needed) {
-      throw new Error(
-        `Minecraft ${this.Config.Jar.installed?.version} needs Java ${needed}, "${this.Config.Java}" is Java ${java}. Install it and set mc.java`
-      );
-    }
-  }
-
-  /**
    * Ask the server to stop, and kill it if it takes too long.
    * @returns Stopping if it stops, else the status it was in.
    */
   async stop(): Promise<ServerStatus> {
-    if (
-      this.state === ServerStatus.Offline ||
-      this.state === ServerStatus.Stopping
-    ) {
-      return this.state;
-    }
+    if (this.state === ServerStatus.Offline || this.state === ServerStatus.Stopping) return this.state;
 
     this.setState(ServerStatus.Stopping);
     this.clearIdleTimer();
@@ -256,19 +242,19 @@ class Server extends EventEmitter<ServerEvents> {
   }
 
   /**
-   * The folder of the world the server loads.
+   * The id of the world the server loads.
    */
   get world(): string {
-    return this.Config.world;
+    return this.worldId;
   }
 
   /**
    * Change the world, only while the server is offline.
    */
-  set world(name: string) {
-    if (this.state === ServerStatus.Offline && this.Config.world !== name) {
-      this.Config.world = name;
-      this.logger.log(`Set the server's world to ${name}`);
+  set world(id: string) {
+    if (this.state === ServerStatus.Offline && this.worldId !== id) {
+      this.worldId = id;
+      this.logger.log(`Set the server's world to ${id}`);
     }
   }
 
@@ -276,14 +262,20 @@ class Server extends EventEmitter<ServerEvents> {
     this.updateSender = updater;
   }
 
-  /** The folder of the server, with its own files. */
-  get directory() {
-    return this.Config.Directory;
+  /** The folder the server runs in for a guild, with its own files. */
+  directoryOf(guildId: string) {
+    return this.Config.serverDir(guildId);
   }
 
-  /** A value of server.properties, undefined if it is not set. */
-  property(key: string) {
-    return this.Config.readProperty(key);
+  /** The guild of the world, empty for a world not in a guild. */
+  private get guildId() {
+    const { guildId } = parseWorldId(this.worldId);
+    return isGuildId(guildId) ? guildId : "";
+  }
+
+  /** A value of the server.properties of a guild, undefined if it is not set. */
+  property(key: string, guildId: string) {
+    return this.Config.readProperty(key, guildId);
   }
 
   /**
@@ -297,7 +289,7 @@ class Server extends EventEmitter<ServerEvents> {
    * The folder of the world the server runs or is starting, if any.
    */
   get runningWorld(): string | undefined {
-    return this.state === ServerStatus.Offline ? undefined : this.Config.world;
+    return this.state === ServerStatus.Offline ? undefined : this.worldId;
   }
 
   /**
@@ -338,12 +330,18 @@ class Server extends EventEmitter<ServerEvents> {
   }
 
   private spawnServer() {
-    const child = this.spawner(this.Config.Java, this.Config.arguments(), {
-      cwd: this.Config.Directory,
+    const world = parseWorldId(this.worldId);
+    const child = this.spawner(this.Config.Java, this.Config.arguments(world, this.jarFile), {
+      cwd: this.Config.serverDir(world.guildId),
     });
     this.process = child;
     // Kept while it runs, to find it if the bot is killed
     if (child.pid) fs.writeFileSync(this.pidFile, String(child.pid));
+    try {
+      this.remember?.(this.worldId);
+    } catch (error) {
+      this.logger.error(error, `Cannot remember ${this.worldId} as the last world`);
+    }
     this.exited = new Promise((resolve) => (this.resolveExit = resolve));
 
     // Read whole lines: a chunk of output may end in the middle of one
@@ -407,11 +405,7 @@ class Server extends EventEmitter<ServerEvents> {
     }
   }
 
-  private onClose(
-    child: ChildProcess,
-    code: number | null,
-    signal: NodeJS.Signals | null
-  ) {
+  private onClose(child: ChildProcess, code: number | null, signal: NodeJS.Signals | null) {
     if (this.process !== child) return;
     fs.rmSync(this.pidFile, { force: true });
     this.reset();
@@ -425,7 +419,7 @@ class Server extends EventEmitter<ServerEvents> {
       this.notify(`Server stops unexpectedly (${reason})`);
     }
     // A crash may leave a damaged world, which must not replace a good backup
-    if (code === 0) this.emit("stopped", this.Config.world);
+    if (code === 0) this.emit("stopped", this.worldId);
   }
 
   private onError(child: ChildProcess, error: Error) {

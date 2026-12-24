@@ -2,12 +2,17 @@ import { Client } from "discord.js";
 import { config } from "../Config";
 import { Database } from "../database/Database";
 import ConsoleLineInterface from "../logging/Console";
+import { Logger } from "../Logger";
 import { Updater } from "../Updater";
 import { ChatBridge } from "./ChatBridge";
 import { Server } from "./Server";
 import { ServerBackups } from "./ServerBackups";
+import { ServerConfig } from "./ServerConfig";
 import { ServerPanel } from "./ServerPanel";
 import { Whitelist } from "./Whitelist";
+import { prepareGuildFolder } from "./world/guildFolder";
+import { moveOldWorlds } from "./world/moveOldWorlds";
+import { parseWorldId } from "./world/worldId";
 import { WorldService } from "./world/WorldService";
 
 /** The title of the updates and panels of the server. */
@@ -16,7 +21,8 @@ const PANEL_TITLE = "Minecraft Server";
 /**
  * The Minecraft server, shared by all the guilds.
  */
-const server = new Server();
+const serverConfig = new ServerConfig();
+const server = new Server(serverConfig);
 
 /** Who may join the server, shared by all the guilds too. */
 const whitelist = new Whitelist(server);
@@ -26,16 +32,65 @@ const whitelist = new Whitelist(server);
  */
 const serverUpdater = new Updater(PANEL_TITLE);
 server.updater = serverUpdater;
+const moveLogger = new Logger("MCW");
+
 /**
- * The worlds of the server, with their information saved in the database.
+ * Puts the worlds of the old layout into the folders of their guild, then picks the world to start.
+ * Called by the bot once its settings are checked, never on import: tests load this module too.
+ */
+function moveOldWorldsOnce(): void {
+  let lastWorld: string | undefined;
+  try {
+    // A server left running may still write in the old worlds
+    if (server.leftRunning()) {
+      moveLogger.warn(
+        "A server of the last run is still running: the old worlds move at the next start of the bot once it is stopped"
+      );
+    } else {
+      ({ lastWorld } = moveOldWorlds(
+        server.worldPath,
+        {
+          worlds: Database.legacyWorlds.all(),
+          version: server.jar.legacyVersion(),
+          lastFolder: serverConfig.oldProperty("level-name"),
+          serverDir: serverConfig.Directory,
+          customJar: server.jar.isCustom,
+        },
+        moveLogger
+      ));
+    }
+  } catch (error) {
+    // The bot still runs the worlds already in the folders of their guild
+    moveLogger.error(error, "Cannot move the old worlds into the folders of their guild, they stay where they are");
+  }
+  server.world = Database.lastWorlds.get("") ?? lastWorld ?? "";
+}
+
+server.remember = (id) => {
+  Database.lastWorlds.set("", id);
+  const { guildId } = parseWorldId(id);
+  if (guildId) Database.lastWorlds.set(guildId, id);
+};
+
+/**
+ * The worlds of the server, in the folders of the guilds.
  */
 const worlds = new WorldService(
   server.worldPath,
-  Database.worlds,
   () => server.runningWorld,
   () => server.leftRunning(),
-  server.whileSaved
+  server.whileSaved,
+  (guildId) =>
+    prepareGuildFolder(server.worldPath, guildId, {
+      serverDir: serverConfig.Directory,
+      customJar: server.jar.isCustom,
+      copyLists: false,
+    })
 );
+server.worldVersion = {
+  get: (id) => ({ version: worlds.get(id)?.version, error: worlds.fileError(id) }),
+  set: (id, version) => worlds.setVersion(id, version),
+};
 server.blocked = (world) => (worlds.isBusy(world) ? `the world ${world} is being copied` : undefined);
 
 /** The panels of the server on Discord, kept up to date. */
@@ -76,4 +131,14 @@ ConsoleLineInterface.onExit(async () => {
   await worlds.settled();
 });
 
-export { PANEL_TITLE, chatBridge, connectChat, server, serverPanel, serverUpdater, whitelist, worlds };
+export {
+  PANEL_TITLE,
+  chatBridge,
+  connectChat,
+  moveOldWorldsOnce,
+  server,
+  serverPanel,
+  serverUpdater,
+  whitelist,
+  worlds,
+};

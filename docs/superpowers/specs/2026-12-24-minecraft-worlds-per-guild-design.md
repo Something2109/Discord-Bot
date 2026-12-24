@@ -1,6 +1,6 @@
 # Minecraft worlds per guild
 
-Draft of 2026-12-24, waiting for approval.
+Approved on 2026-12-24.
 
 ## Why
 

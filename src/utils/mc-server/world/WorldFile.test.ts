@@ -32,7 +32,8 @@ describe("World file", () => {
   });
 
   it("drops a name or description that is too long", () => {
-    fs.writeFileSync(path.join(dir, WORLD_FILE), JSON.stringify({ name: "n".repeat(101), description: "d".repeat(1001) }));
+    const long = { name: "n".repeat(101), description: "d".repeat(1001) };
+    fs.writeFileSync(path.join(dir, WORLD_FILE), JSON.stringify(long));
     const { meta, error } = readWorldFile(dir);
     assert.deepEqual(meta, {});
     assert.match(String(error), /name/);

@@ -5,7 +5,8 @@ describe("World id", () => {
   it("joins and splits the id of a world", () => {
     assert.equal(worldId("123456789012345678", "survival"), "123456789012345678/survival");
     assert.equal(worldId("", "old"), "old");
-    assert.deepEqual(parseWorldId("123456789012345678/survival"), { guildId: "123456789012345678", folder: "survival" });
+    const ref = { guildId: "123456789012345678", folder: "survival" };
+    assert.deepEqual(parseWorldId("123456789012345678/survival"), ref);
     assert.deepEqual(parseWorldId("old"), { guildId: "", folder: "old" });
   });
 

@@ -96,7 +96,7 @@ class ServerPanel {
       worlds: worlds
         .list(guildScope(scope))
         .filter((item) => item.status !== "missing")
-        .map((item) => ({ name: item.name, value: item.folder })),
+        .map((item) => ({ name: item.name, value: item.id })),
     });
     return { ...panel, onSent: (message) => this.sent.set(message.channelId, { message, scope }) };
   }

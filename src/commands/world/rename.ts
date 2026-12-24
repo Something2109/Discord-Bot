@@ -18,7 +18,7 @@ export default defineCommand<{ world: string; name: string }>({
     const world = worlds.find(context.options.world, guildScope(context));
     if (typeof world === "string") return world;
 
-    worlds.rename(world.folder, context.options.name);
+    worlds.rename(world.id, context.options.name);
     return `Renamed ${world.name} to ${context.options.name}`;
   },
 });

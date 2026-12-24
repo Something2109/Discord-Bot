@@ -70,7 +70,7 @@ function worldState() {
   return worlds.list().map((world) => ({
     ...world,
     modified: world.modified?.toISOString(),
-    backups: worlds.backups(world.folder).map(({ time, ...backup }) => ({ ...backup, time: time.toISOString() })),
+    backups: worlds.backups(world.id).map(({ time, ...backup }) => ({ ...backup, time: time.toISOString() })),
   }));
 }
 

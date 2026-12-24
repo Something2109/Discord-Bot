@@ -157,11 +157,14 @@ export type WordsInfo = {
 export type WorldStatus = "ready" | "new" | "missing";
 
 export type WorldInfo = {
+  /** The guild id and the folder, or the folder alone for a world not in a guild. */
+  id: string;
+  /** The guild the world is in, empty for none. */
+  guild: string;
   folder: string;
   name: string;
   description: string;
-  /** The guilds allowed to start the world. */
-  guilds: string[];
+  version?: string;
   status: WorldStatus;
   /** When the server last saved it, as text once sent to the panel. */
   modified?: string;

@@ -2,167 +2,271 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { SqliteStore } from "../../database/Store";
-import { SqliteWorldRepository } from "../../database/SqliteWorldRepository";
+import { readWorldFile, writeWorldFile } from "./WorldFile";
 import { WorldService } from "./WorldService";
 
+const G1 = "111111111111111111";
+const G2 = "222222222222222222";
+
 describe("WorldService", () => {
+  // The worlds are one level down, so a test can put a world just outside them
+  let base: string;
   let root: string;
   let running: string | undefined;
+  let prepared: string[];
   let worlds: WorldService;
-  let repository: SqliteWorldRepository;
 
-  function makeWorld(folder: string) {
-    fs.mkdirSync(path.join(root, folder), { recursive: true });
-    fs.writeFileSync(path.join(root, folder, "level.dat"), "");
+  function makeWorld(id: string) {
+    fs.mkdirSync(path.join(root, id), { recursive: true });
+    fs.writeFileSync(path.join(root, id, "level.dat"), "");
   }
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), "worlds-"));
+    base = fs.mkdtempSync(path.join(os.tmpdir(), "worlds-"));
+    root = path.join(base, "worlds");
+    fs.mkdirSync(root);
     running = undefined;
-    const store = new SqliteStore(":memory:");
-    store.addGuild("g1");
-    store.addGuild("g2");
-    repository = new SqliteWorldRepository(store);
-    worlds = new WorldService(root, repository, () => running);
+    prepared = [];
+    worlds = new WorldService(root, () => running, undefined, undefined, (guildId) => prepared.push(guildId));
   });
 
-  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+  afterEach(() => fs.rmSync(base, { recursive: true, force: true }));
 
-  it("tells how to get a world to start when there is none", () => {
-    assert.match(String(worlds.choose("world")), /world new/);
-    assert.match(String(worlds.choose("world", "g1")), /bot owner/);
-
-    makeWorld("survival");
-    assert.match(String(worlds.choose("world", "g1")), /world allow/);
+  it("finds the worlds in the guild folders and the old ones at the root", () => {
+    makeWorld(`${G1}/survival`);
+    makeWorld(`${G2}/survival`);
+    makeWorld("old");
+    assert.deepEqual(
+      worlds.list().map((w) => [w.id, w.guild]).sort(),
+      [[`${G1}/survival`, G1], [`${G2}/survival`, G2], ["old", ""]]
+    );
   });
 
-  it("starts the last world if allowed, else the first one available", () => {
-    makeWorld("creative");
-    makeWorld("survival");
-    worlds.allow("g1", "survival");
-
-    const chosen = (last: string, guildId?: string) => (worlds.choose(last, guildId) as { folder: string }).folder;
-    assert.equal(chosen("survival"), "survival");
-    assert.equal(chosen("gone"), "creative");
-    assert.equal(chosen("creative", "g1"), "survival");
+  it("takes a root folder with level.dat as a world even if its name is digits", () => {
+    makeWorld("333333333333333333");
+    assert.equal(worlds.get("333333333333333333")?.guild, "");
   });
 
-  it("lists the world folders of the disk with their status", () => {
+  it("skips hidden folders and the other files of a guild folder", () => {
+    makeWorld(`${G1}/a`);
+    makeWorld(`${G1}/.trash/old`);
+    makeWorld(".trash/x");
+    fs.writeFileSync(path.join(root, G1, "whitelist.json"), "[]");
+    fs.mkdirSync(path.join(root, G1, "logs"));
+    fs.writeFileSync(path.join(root, G1, "logs", "latest.log"), "x");
+    assert.deepEqual(worlds.list().map((w) => w.id), [`${G1}/a`]);
+  });
+
+  it("lists the worlds with their status", () => {
     makeWorld("survival");
     fs.mkdirSync(path.join(root, "fresh"));
     fs.mkdirSync(path.join(root, "junk"));
     fs.writeFileSync(path.join(root, "junk", "notes.txt"), "not a world");
-    fs.mkdirSync(path.join(root, ".trash"));
-    repository.save({ folder: "gone", name: "Gone", description: "" });
 
     const list = worlds.list();
-    assert.deepEqual(
-      list.map((world) => [world.folder, world.status]),
-      [
-        ["fresh", "new"],
-        ["gone", "missing"],
-        ["survival", "ready"],
-      ]
-    );
-    assert.ok(list.find((world) => world.folder === "survival")?.modified);
+    assert.deepEqual(list.map((w) => [w.id, w.status]), [["fresh", "new"], ["survival", "ready"]]);
+    assert.ok(list.find((w) => w.id === "survival")?.modified);
   });
 
-  it("a world without information is named after its folder", () => {
-    makeWorld("survival");
-    const world = worlds.get("survival");
-    assert.equal(world?.name, "survival");
-    assert.deepEqual(world?.guilds, []);
-  });
-
-  it("only lists the worlds of a guild when asked, none for an empty guild", () => {
-    makeWorld("a");
-    makeWorld("b");
-    worlds.allow("g1", "a");
-
-    assert.deepEqual(worlds.list("g1").map((w) => w.folder), ["a"]);
-    assert.deepEqual(worlds.list("g2"), []);
+  it("shows a guild only its worlds and a direct message none", () => {
+    makeWorld(`${G1}/a`);
+    makeWorld(`${G2}/b`);
+    makeWorld("old");
+    assert.deepEqual(worlds.list(G1).map((w) => w.folder), ["a"]);
     assert.deepEqual(worlds.list(""), []);
-    assert.equal(worlds.list().length, 2);
+    assert.equal(worlds.canUse("", "old"), false);
+    assert.equal(worlds.canUse(undefined, "old"), false);
+    assert.equal(worlds.canUse(G1, `${G1}/a`), true);
+    assert.equal(worlds.canUse(G2, `${G1}/a`), false);
   });
 
-  it("finds a world by folder, name or a unique part", () => {
-    makeWorld("w1");
-    makeWorld("w2");
-    worlds.rename("w1", "Survival Season 2");
-    worlds.rename("w2", "Creative");
+  it("reads the name, description and version from the world file", () => {
+    makeWorld(`${G1}/a`);
+    assert.equal(worlds.get(`${G1}/a`)?.name, "a");
+    writeWorldFile(path.join(root, G1, "a"), { name: "Alpha", description: "First", version: "1.21.4" });
 
-    assert.equal((worlds.find("w2") as any).folder, "w2");
-    assert.equal((worlds.find("creative") as any).folder, "w2");
-    assert.equal((worlds.find("season") as any).folder, "w1");
-    assert.match(worlds.find("w") as string, /More than one world/);
-    assert.match(worlds.find("zzz") as string, /No world matches/);
-    // Restricted to the worlds of a guild
-    assert.match(worlds.find("creative", "g1") as string, /No world matches/);
+    const world = worlds.get(`${G1}/a`);
+    assert.deepEqual([world?.name, world?.description, world?.version], ["Alpha", "First", "1.21.4"]);
+    assert.equal(worlds.fileError(`${G1}/a`), undefined);
+
+    fs.writeFileSync(path.join(root, G1, "a", "bot-world.json"), "{");
+    assert.match(worlds.fileError(`${G1}/a`)!, /not valid JSON/);
+    assert.equal(worlds.get(`${G1}/a`)?.name, "a");
   });
 
-  it("rename, describe and allow keep the other information", () => {
-    makeWorld("w1");
-    worlds.rename("w1", "One");
-    worlds.describe("w1", "The first world");
-    worlds.allow("g1", "w1");
-
-    const world = worlds.get("w1");
-    assert.equal(world?.name, "One");
-    assert.equal(world?.description, "The first world");
-    assert.deepEqual(world?.guilds, ["g1"]);
-    assert.equal(worlds.canUse("g1", "w1"), true);
-    assert.equal(worlds.canUse("g2", "w1"), false);
-    assert.equal(worlds.canUse(undefined, "w1"), false);
-
-    assert.equal(worlds.deny("g1", "w1"), true);
-    assert.equal(worlds.canUse("g1", "w1"), false);
-  });
-
-  it("suggests the matching worlds that have a folder", () => {
-    makeWorld("w1");
-    makeWorld("w2");
-    worlds.rename("w1", "Survival");
-    repository.save({ folder: "gone", name: "Survival old", description: "" });
-
-    assert.deepEqual(worlds.suggest("surv"), [
-      { name: "Survival (w1)", value: "w1" },
-    ]);
-    assert.deepEqual(worlds.suggest("w2"), [{ name: "w2", value: "w2" }]);
-  });
-
-  it("creates an empty world folder and refuses bad or used names", () => {
-    const world = worlds.create("skyblock", "Sky Block");
+  it("creates a world in the folder of its guild, preparing the guild folder", () => {
+    const world = worlds.create(G1, "main", "Main");
     assert.equal(typeof world, "object");
-    assert.equal(worlds.get("skyblock")?.status, "new");
-    assert.equal(worlds.get("skyblock")?.name, "Sky Block");
-
-    assert.match(worlds.create("skyblock") as string, /already exists/);
-    assert.match(worlds.create("../escape") as string, /can only have/);
-    assert.match(worlds.create(".hidden") as string, /can only have/);
+    assert.deepEqual(prepared, [G1]);
+    assert.deepEqual(readWorldFile(path.join(root, G1, "main")).meta, { name: "Main" });
+    assert.equal(worlds.get(`${G1}/main`)?.status, "new");
+    assert.equal(worlds.get(`${G1}/main`)?.name, "Main");
   });
 
-  it("moves a world to the trash and refuses the running one", () => {
-    makeWorld("w1");
-    worlds.allow("g1", "w1");
+  it("refuses to create a world with a bad guild or folder, or a used one", () => {
+    worlds.create(G1, "main");
+    assert.match(String(worlds.create(G1, "main")), /already exists/);
+    assert.match(String(worlds.create(G1, "../escape")), /can only have/);
+    assert.match(String(worlds.create(G1, ".hidden")), /can only have/);
+    assert.match(String(worlds.create("../x", "a")), /not a server/);
+    assert.match(String(worlds.create("123", "a")), /not a server/);
+    assert.match(String(worlds.create("", "333333333333333333")), /named like a server id/);
+    assert.deepEqual(prepared, [G1]);
+    assert.equal(worlds.create("", "loose") instanceof Object, true);
+    assert.deepEqual(prepared, [G1]);
+  });
 
-    running = "w1";
-    assert.match(worlds.trash("w1") as string, /Stop the server/);
-    assert.equal(worlds.get("w1")?.running, true);
+  it("never reaches the disk with an id that leaves its folder", async () => {
+    makeWorld("old");
+    const outside = path.join(base, "x");
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, "level.dat"), "");
+    for (const id of ["../x", `${G1}/../../x`, `${G1}/..`, "a/b", "12/x"]) {
+      assert.equal(worlds.get(id), undefined, id);
+      assert.match(String(worlds.trash(id)), /No world/, id);
+      assert.match(String(await worlds.backup(id, 1)), /No world/, id);
+      assert.match(String(await worlds.restore(id, "x")), /No world/, id);
+      assert.match(String(worlds.move(id, G2)), /No world/, id);
+      assert.deepEqual(worlds.backups(id), [], id);
+      assert.equal(worlds.size(id), 0, id);
+      assert.equal(worlds.fileError(id), undefined, id);
+      assert.throws(() => worlds.rename(id, "n"), /No world/, id);
+      assert.throws(() => worlds.describe(id, "d"), /No world/, id);
+      assert.throws(() => worlds.setVersion(id, "1.21"), /No world/, id);
+    }
+    assert.deepEqual(fs.readdirSync(outside), ["level.dat"]);
+    assert.deepEqual(fs.readdirSync(base).sort(), ["worlds", "x"]);
+  });
+
+  it("moves a world and its backups to another guild", async () => {
+    makeWorld(`${G1}/a`);
+    assert.equal(await worlds.backup(`${G1}/a`, 5), undefined);
+    assert.equal(worlds.backups(`${G1}/a`).length, 1);
+
+    const moved = worlds.move(`${G1}/a`, G2);
+    assert.equal(typeof moved, "object");
+    assert.equal((moved as { id: string }).id, `${G2}/a`);
+    assert.deepEqual(prepared, [G2]);
+    assert.equal(worlds.get(`${G1}/a`), undefined);
+    assert.equal(worlds.backups(`${G2}/a`).length, 1);
+    assert.equal(worlds.backups(`${G1}/a`).length, 0);
+  });
+
+  it("refuses to move a running world, or onto a folder the guild already has", () => {
+    makeWorld(`${G1}/a`);
+    makeWorld(`${G1}/b`);
+    makeWorld(`${G2}/b`);
+    running = `${G1}/a`;
+    assert.match(String(worlds.move(`${G1}/a`, G2)), /Stop the server/);
+    assert.match(String(worlds.move(`${G1}/b`, G2)), /already has/);
+    assert.match(String(worlds.move(`${G1}/b`, G1)), /already in/);
+    assert.match(String(worlds.move(`${G1}/b`, "nope")), /not a server/);
+    assert.ok(worlds.get(`${G1}/a`) && worlds.get(`${G1}/b`));
+  });
+
+  it("refuses to move a world while a server the bot does not control runs", () => {
+    makeWorld(`${G1}/a`);
+    worlds = new WorldService(root, () => undefined, () => 42);
+    assert.match(String(worlds.move(`${G1}/a`, G2)), /pid 42/);
+  });
+
+  it("tells how to get a world to start when there is none", () => {
+    assert.match(String(worlds.choose("world")), /world new <guild> <folder>/);
+    assert.match(String(worlds.choose("world", G1)), /no world for this server yet.*bot owner/);
+
+    makeWorld(`${G2}/survival`);
+    assert.match(String(worlds.choose("world", G1)), /bot owner/);
+  });
+
+  it("starts the last world of the guild, else its first one", () => {
+    makeWorld(`${G1}/creative`);
+    makeWorld(`${G1}/survival`);
+    makeWorld(`${G2}/other`);
+
+    const chosen = (last: string, guildId?: string) => (worlds.choose(last, guildId) as { id: string }).id;
+    assert.equal(chosen(`${G1}/survival`, G1), `${G1}/survival`);
+    assert.equal(chosen("gone", G1), `${G1}/creative`);
+    assert.equal(chosen(`${G2}/other`, G1), `${G1}/creative`);
+    assert.equal(chosen(`${G2}/other`), `${G2}/other`);
+  });
+
+  it("never chooses a world not in a guild", () => {
+    makeWorld("old");
+    assert.equal(typeof worlds.choose("old"), "string");
+    assert.equal(typeof worlds.choose("old", G1), "string");
+  });
+
+  it("finds a world by id, folder, name or a unique part", () => {
+    makeWorld(`${G1}/w1`);
+    makeWorld(`${G1}/w2`);
+    makeWorld(`${G2}/w1`);
+    worlds.rename(`${G1}/w1`, "Survival Season 2");
+    worlds.rename(`${G1}/w2`, "Creative");
+
+    assert.equal((worlds.find(`${G2}/w1`) as any).id, `${G2}/w1`);
+    assert.equal((worlds.find("w2") as any).id, `${G1}/w2`);
+    assert.equal((worlds.find("creative") as any).id, `${G1}/w2`);
+    assert.equal((worlds.find("season") as any).id, `${G1}/w1`);
+    assert.equal((worlds.find("w1", G2) as any).id, `${G2}/w1`);
+    assert.match(worlds.find("w1") as string, /More than one world/);
+    assert.match(worlds.find("zzz") as string, /No world matches/);
+    assert.match(worlds.find("creative", G2) as string, /No world matches/);
+  });
+
+  it("rename, describe and setVersion keep the other information in the file", () => {
+    makeWorld(`${G1}/w1`);
+    worlds.rename(`${G1}/w1`, "One");
+    worlds.describe(`${G1}/w1`, "The first world");
+    worlds.setVersion(`${G1}/w1`, "1.21.4");
+
+    const world = worlds.get(`${G1}/w1`);
+    assert.deepEqual([world?.name, world?.description, world?.version], ["One", "The first world", "1.21.4"]);
+    assert.deepEqual(readWorldFile(path.join(root, G1, "w1")).meta, {
+      name: "One",
+      description: "The first world",
+      version: "1.21.4",
+    });
+  });
+
+  it("suggests the matching worlds by id", () => {
+    makeWorld(`${G1}/w1`);
+    makeWorld(`${G1}/w2`);
+    worlds.rename(`${G1}/w1`, "Survival");
+
+    assert.deepEqual(worlds.suggest("surv"), [{ name: "Survival (w1)", value: `${G1}/w1` }]);
+    assert.deepEqual(worlds.suggest("w2", G1), [{ name: "w2", value: `${G1}/w2` }]);
+    assert.deepEqual(worlds.suggest("w2", G2), []);
+  });
+
+  it("moves a world to the trash of its guild and refuses the running one", () => {
+    makeWorld(`${G1}/w1`);
+
+    running = `${G1}/w1`;
+    assert.match(String(worlds.trash(`${G1}/w1`)), /Stop the server/);
+    assert.equal(worlds.get(`${G1}/w1`)?.running, true);
 
     running = undefined;
-    const result = worlds.trash("w1") as { movedTo?: string };
-    assert.ok(result.movedTo && fs.existsSync(result.movedTo));
-    assert.equal(worlds.get("w1"), undefined);
-    assert.equal(repository.get("w1"), undefined);
-    // The trash is not listed as a world
+    const result = worlds.trash(`${G1}/w1`) as { movedTo?: string };
+    assert.ok(result.movedTo?.startsWith(path.join(root, G1, ".trash")) && fs.existsSync(result.movedTo));
+    assert.equal(worlds.get(`${G1}/w1`), undefined);
     assert.deepEqual(worlds.list(), []);
+    assert.match(String(worlds.trash(`${G1}/w1`)), /No world/);
   });
 
   it("measures the size of a world", () => {
-    makeWorld("w1");
-    fs.mkdirSync(path.join(root, "w1", "region"));
-    fs.writeFileSync(path.join(root, "w1", "region", "r.0.0.mca"), "x".repeat(100));
-    assert.equal(worlds.size("w1"), 100);
+    makeWorld(`${G1}/w1`);
+    fs.mkdirSync(path.join(root, G1, "w1", "region"));
+    fs.writeFileSync(path.join(root, G1, "w1", "region", "r.0.0.mca"), "x".repeat(100));
+    assert.equal(worlds.size(`${G1}/w1`), 100);
+  });
+
+  it("backs up and restores a world inside its guild folder", async () => {
+    makeWorld(`${G1}/w1`);
+    assert.equal(await worlds.backup(`${G1}/w1`, 5), undefined);
+    assert.ok(fs.existsSync(path.join(root, G1, ".backups", "w1")));
+    const [{ id }] = worlds.backups(`${G1}/w1`);
+    const result = await worlds.restore(`${G1}/w1`, id);
+    assert.ok(typeof result !== "string" && result.movedTo?.startsWith(path.join(root, G1, ".trash")));
+    assert.ok(fs.existsSync(path.join(root, G1, "w1", "level.dat")));
   });
 });

@@ -16,7 +16,7 @@ export default defineCommand<{ world: string }>({
     const world = worlds.find(context.options.world, guildScope(context));
     if (typeof world === "string") return world;
 
-    const list = worlds.backups(world.folder);
+    const list = worlds.backups(world.id);
     if (list.length === 0) return `${world.name} has no backup`;
 
     return {

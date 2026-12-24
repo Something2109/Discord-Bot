@@ -34,7 +34,7 @@ export default defineCommand<Options>({
       if (world.status === "missing")
         return reply(`The folder of the world ${world.name} is missing`);
 
-      server.world = world.folder;
+      server.world = world.id;
       status = await server.start();
     }
 

@@ -27,11 +27,10 @@ const whitelist = new Whitelist(server);
 const serverUpdater = new Updater(PANEL_TITLE);
 server.updater = serverUpdater;
 /**
- * The worlds of the server, with their information saved in the database.
+ * The worlds of the server, in the folders of the guilds.
  */
 const worlds = new WorldService(
   server.worldPath,
-  Database.worlds,
   () => server.runningWorld,
   () => server.leftRunning(),
   server.whileSaved

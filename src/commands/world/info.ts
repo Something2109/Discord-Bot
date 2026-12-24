@@ -24,15 +24,14 @@ export default defineCommand<{ world: string }>({
     const world = worlds.find(context.options.world, scope);
     if (typeof world === "string") return world;
 
-    const allowed = world.guilds.map((id) => guildName(context.client, id));
     return {
       description: world.description || "No description",
       title: `${world.name}${world.running ? " (running)" : ""}`,
       fields: [
         { name: "Folder", value: world.folder },
         { name: "Status", value: statusText(world) },
-        { name: "Size", value: sizeText(worlds.size(world.folder)) },
-        { name: "Allowed in", value: allowed.join(", ") || "No server" },
+        { name: "Size", value: sizeText(worlds.size(world.id)) },
+        { name: "Server", value: world.guild ? guildName(context.client, world.guild) : "Not in a server" },
       ],
     };
   },

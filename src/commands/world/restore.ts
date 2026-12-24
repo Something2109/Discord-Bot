@@ -19,7 +19,7 @@ export default defineCommand<{ world: string; backup: string }>({
         const world = worlds.find(query.given.world ?? "", guildScope(query));
         if (typeof world === "string") return [];
         return worlds
-          .backups(world.folder)
+          .backups(world.id)
           .filter((backup) => backup.id.includes(query.typed))
           .map((backup) => ({ name: backupText(backup), value: backup.id }));
       },
@@ -30,7 +30,7 @@ export default defineCommand<{ world: string; backup: string }>({
     const world = worlds.find(context.options.world, guildScope(context));
     if (typeof world === "string") return world;
 
-    const result = await worlds.restore(world.folder, context.options.backup);
+    const result = await worlds.restore(world.id, context.options.backup);
     if (typeof result === "string") return result;
 
     return result.movedTo

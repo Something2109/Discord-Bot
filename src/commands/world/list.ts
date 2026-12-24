@@ -6,32 +6,23 @@ export default defineCommand({
   description: "List the Minecraft worlds",
   run(context) {
     const { guildId, client } = context;
-    // Managers see every world to choose which to allow
+    // Managers see every world
     const all = isManager(context);
     const list = worlds.list(all ? undefined : guildId ?? "");
 
     if (list.length === 0) {
       return all
         ? "There is no world, create one with world new in the console"
-        : "This server has no world yet, ask an admin to add one with /world allow";
+        : "This server has no world yet, ask the bot owner to create one";
     }
 
     return {
       description: `${list.length} world${list.length > 1 ? "s" : ""}:`,
       fields: list.map((world) => {
-        const access =
-          context.source !== "discord"
-            ? world.guilds.length
-              ? `allowed in ${world.guilds
-                  .map((id) => guildName(client, id))
-                  .join(", ")}`
-              : "not allowed in any server"
-            : world.guilds.includes(guildId ?? "")
-            ? "allowed here"
-            : "not allowed here";
+        const server = world.guild ? guildName(client, world.guild) : "not in a server";
         return {
           name: `${world.name}${world.running ? " (running)" : ""}`,
-          value: `${world.folder} · ${statusText(world)} · ${access}`,
+          value: `${world.folder} · ${statusText(world)} · ${server}`,
         };
       }),
     };

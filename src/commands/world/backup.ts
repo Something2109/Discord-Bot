@@ -18,7 +18,7 @@ export default defineCommand<{ world: string }>({
     const world = worlds.find(context.options.world, guildScope(context));
     if (typeof world === "string") return world;
 
-    const refused = await worlds.backup(world.folder, Number(config.get("mc.backups")));
+    const refused = await worlds.backup(world.id, Number(config.get("mc.backups")));
     return refused ?? `Backed up ${world.name}`;
   },
 });

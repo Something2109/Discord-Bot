@@ -22,7 +22,7 @@ export default defineCommand<{ world: string; description: string }>({
     const world = worlds.find(context.options.world, guildScope(context));
     if (typeof world === "string") return world;
 
-    worlds.describe(world.folder, context.options.description);
+    worlds.describe(world.id, context.options.description);
     return `Changed the description of ${world.name}`;
   },
 });

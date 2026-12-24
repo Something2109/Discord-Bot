@@ -1,15 +1,13 @@
-import {
-  WorldRecord,
-  WorldRepository,
-} from "../mc-server/world/WorldRepository";
 import { SqliteStore } from "./Store";
+
+type WorldRecord = { folder: string; name: string; description: string; guilds: string[] };
 
 type InfoRow = { folder: string; name: string; description: string };
 
 /**
  * Saves the world information in the world_info and world_access tables.
  */
-class SqliteWorldRepository implements WorldRepository {
+class SqliteWorldRepository {
   constructor(private readonly store: SqliteStore) {}
 
   private get db() {

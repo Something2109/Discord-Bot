@@ -80,9 +80,9 @@ describe("ServerPanel", () => {
     get: () => undefined,
     list: (guildId?: string) =>
       [
-        { name: "Survival", folder: "survival", status: "ready", guild: "g1" },
-        { name: "Creative", folder: "creative", status: "ready", guild: "g2" },
-        { name: "Gone", folder: "gone", status: "missing", guild: "g1" },
+        { name: "Survival", id: "survival", status: "ready", guild: "g1" },
+        { name: "Creative", id: "creative", status: "ready", guild: "g2" },
+        { name: "Gone", id: "gone", status: "missing", guild: "g1" },
       ].filter((world) => guildId === undefined || world.guild === guildId),
   };
 

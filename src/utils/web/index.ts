@@ -59,7 +59,6 @@ function startWebPanel(client: Client) {
 async function serverState() {
   return {
     running: (await server.status()) !== ServerStatus.Offline,
-    version: worlds.get(server.world)?.version,
     custom: server.jar.isCustom,
     busy: server.jar.busy,
     settings: config.list(),
@@ -70,6 +69,7 @@ function worldState() {
   return worlds.list().map((world) => ({
     ...world,
     modified: world.modified?.toISOString(),
+    fileError: worlds.fileError(world.id),
     backups: worlds.backups(world.id).map(({ time, ...backup }) => ({ ...backup, time: time.toISOString() })),
   }));
 }

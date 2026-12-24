@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import type { GuildInfo, WorldInfo, WorldStatus } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
 import type { Send } from "./useCommand";
+import { WorldMove } from "./WorldMove";
 
 const STATUS_TEXT: Record<WorldStatus, string> = {
   ready: "Saved",
@@ -49,8 +50,14 @@ export function WorldRow({ world, guilds, serverRunning, busy, send }: WorldRowP
       </strong>
       <div className="muted">
         {world.folder} · {STATUS_TEXT[world.status]}
-        {saved} · {world.guild ? serverName : "Not in a server"}
+        {saved} · {world.guild ? serverName : "Not in a server"} ·{" "}
+        {world.version ? "Minecraft " + world.version : "Version set at its first start"}
       </div>
+      {world.fileError && (
+        <p className="error" role="alert">
+          Broken bot-world.json: {world.fileError}
+        </p>
+      )}
       <form className="row" onSubmit={save}>
         <input
           aria-label={"Name of " + world.id}
@@ -103,6 +110,7 @@ export function WorldRow({ world, guilds, serverRunning, busy, send }: WorldRowP
           </button>
         </div>
       )}
+      <WorldMove world={world} guilds={guilds} busy={busy} send={send} />
     </li>
   );
 }

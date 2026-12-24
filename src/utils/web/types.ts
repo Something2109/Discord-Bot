@@ -164,6 +164,8 @@ export type WorldInfo = {
   name: string;
   description: string;
   version?: string;
+  /** What is wrong in its bot-world.json, if anything. */
+  fileError?: string;
   status: WorldStatus;
   /** When the server last saved it, as text once sent to the panel. */
   modified?: string;
@@ -193,8 +195,6 @@ export type SettingInfo = {
 export type ServerInfo = {
   /** True unless the server is stopped. */
   running: boolean;
-  /** The version of the world the server runs, or last ran. */
-  version?: string;
   /** True if the jar is the one of the owner, never changed by the bot. */
   custom: boolean;
   /** The version being downloaded. */

@@ -1,37 +1,62 @@
 import { FormEvent, useState } from "react";
-import type { ServerInfo } from "../../src/utils/web/types";
+import type { ServerInfo, WorldInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
 import { Field } from "./Field";
 import { Result } from "./Result";
 import { useCommand } from "./useCommand";
 
-type ServerVersionProps = { server: ServerInfo };
+type ServerVersionProps = { server: ServerInfo; worlds: WorldInfo[] };
 
-export function ServerVersion({ server }: ServerVersionProps) {
+export function ServerVersion({ server, worlds }: ServerVersionProps) {
   const { result, busy, send } = useCommand();
   const [version, setVersion] = useState("");
-  const locked = busy || server.running || !!server.busy;
+  const [chosen, setChosen] = useState("");
+  // The running world, else the first, until another is chosen or once the chosen one is gone
+  const world =
+    worlds.find((item) => item.id === chosen) ?? worlds.find((item) => item.running) ?? worlds[0];
+  const locked = busy || !world || world.running || !!server.busy;
+  const named = world ? [world.id] : [];
 
   const install = (event: FormEvent) => {
     event.preventDefault();
     const id = version.trim();
-    if (id && confirm(`Install Minecraft ${id}?`)) send(COMMANDS.version.install, id);
+    if (id && world && confirm(`Put ${world.name} on Minecraft ${id}?`)) send(COMMANDS.version.install, id, world.id);
   };
 
   const update = () => {
-    if (confirm("Update to the latest release?")) send(COMMANDS.version.update);
+    if (world && confirm(`Put ${world.name} on the latest release?`)) send(COMMANDS.version.update, world.id);
   };
 
-  const installed = server.custom ? "Your own jar" : server.version ?? "None, downloaded on the first start";
+  const installed = server.custom
+    ? "Your own jar, for every world"
+    : world?.version ?? "Not set, the latest release at its first start";
 
   return (
     <section>
-      <h2>Server version</h2>
+      <h2>World version</h2>
+      {worlds.length === 0 && <p className="muted">No world, create one from the bot console.</p>}
+      {world && (
+        <div className="row">
+          <select
+            className="grow"
+            aria-label="World to change the version of"
+            value={world.id}
+            disabled={busy}
+            onChange={(e) => setChosen(e.target.value)}
+          >
+            {worlds.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} ({item.id}) {item.running && "(running)"}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <dl className="fields">
-        <Field name="Installed" value={installed} />
+        {world && <Field name="Version" value={installed} />}
         {server.busy && <Field name="Downloading" value={server.busy} />}
       </dl>
-      {server.running && <p className="muted">Stop the server to change its version.</p>}
+      {world?.running && <p className="muted">Stop the server to change the version of this world.</p>}
       <form className="row" onSubmit={install}>
         <input
           aria-label="Version to install"
@@ -44,7 +69,7 @@ export function ServerVersion({ server }: ServerVersionProps) {
         <button type="button" disabled={locked} onClick={update}>
           Update to latest
         </button>
-        <button type="button" disabled={busy} onClick={() => send(COMMANDS.version.current)}>
+        <button type="button" disabled={busy} onClick={() => send(COMMANDS.version.current, ...named)}>
           Check latest
         </button>
         <button type="button" disabled={busy} onClick={() => send(COMMANDS.version.list)}>

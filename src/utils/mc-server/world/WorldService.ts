@@ -6,7 +6,7 @@ import { WorldBackups } from "./WorldBackups";
 import { readWorldFile, WORLD_FILE, writeWorldFile } from "./WorldFile";
 import { GUILD_FOLDER, isGuildId, parseWorldId, worldId } from "./worldId";
 
-type World = Omit<WorldInfo, "modified" | "backups"> & {
+type World = Omit<WorldInfo, "modified" | "backups" | "fileError"> & {
   /** When the world was last saved by the server. */
   modified?: Date;
 };

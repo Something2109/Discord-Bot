@@ -63,7 +63,14 @@ function moveOldWorldsOnce(): void {
     // The bot still runs the worlds already in the folders of their guild
     moveLogger.error(error, "Cannot move the old worlds into the folders of their guild, they stay where they are");
   }
-  server.world = Database.lastWorlds.get("") ?? lastWorld ?? "";
+  let remembered: string | undefined;
+  try {
+    remembered = Database.lastWorlds.get("");
+  } catch (error) {
+    // Starting with the world of the move, or none, beats not starting the bot
+    moveLogger.error(error, "Cannot read the last world of the bot");
+  }
+  server.world = remembered ?? lastWorld ?? "";
 }
 
 server.remember = (id) => {

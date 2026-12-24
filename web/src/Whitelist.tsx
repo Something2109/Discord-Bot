@@ -4,11 +4,19 @@ import { COMMANDS } from "./commands";
 import { Result } from "./Result";
 import { useCommand } from "./useCommand";
 
-type WhitelistProps = { whitelist: WhitelistInfo; running: boolean };
+type WhitelistProps = { whitelist?: WhitelistInfo; running: boolean };
 
 export function Whitelist({ whitelist, running }: WhitelistProps) {
   const { result, busy, send } = useCommand();
   const [name, setName] = useState("");
+  if (!whitelist) {
+    return (
+      <section>
+        <h2>Whitelist</h2>
+        <p className="muted">Choose a server to see its whitelist.</p>
+      </section>
+    );
+  }
   const { enabled, players, error } = whitelist;
   const locked = busy || !running;
 

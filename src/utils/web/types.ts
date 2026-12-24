@@ -229,6 +229,7 @@ export type PanelState = {
   images: string[];
   words?: WordsInfo;
   server: ServerInfo;
-  whitelist: WhitelistInfo;
+  /** The whitelist of the chosen server. */
+  whitelist?: WhitelistInfo;
   worlds: WorldInfo[];
 };

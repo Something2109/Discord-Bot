@@ -45,7 +45,7 @@ function startWebPanel(client: Client) {
       images: images.list(),
       words: guildId ? wordState(discord, client, guildId) : undefined,
       server: await serverState(),
-      whitelist: whitelist.info(),
+      whitelist: guildId ? whitelist.info(guildId) : undefined,
       worlds: worldState(),
     }),
   });

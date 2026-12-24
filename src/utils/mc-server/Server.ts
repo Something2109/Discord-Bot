@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Updater } from "../Updater";
 import { Logger } from "../Logger";
-import { checkJava } from "./Java";
+import { checkJava, realJava } from "./Java";
 import { LogBuffer } from "./LogBuffer";
 import { ServerEvent, parseLine } from "./LogParser";
 import { readLines } from "./readLines";
@@ -71,8 +71,9 @@ class Server extends EventEmitter<ServerEvents> {
   private readonly answers = new ServerAnswers((command) => this.command(command));
   private resolveExit?: () => void;
   private worldId = "";
-  /** The jar the next process runs. */
+  /** The jar the next process runs, and the java running it. */
   private jarFile = "";
+  private javaFile = "";
   /** How the version of each world is read and written, unused with the jar of the owner. */
   public worldVersion?: WorldVersions;
   /** Called with the world once its process is spawned. */
@@ -80,7 +81,8 @@ class Server extends EventEmitter<ServerEvents> {
 
   constructor(
     config = new ServerConfig(),
-    private readonly spawner: Spawner = spawn
+    private readonly spawner: Spawner = spawn,
+    private readonly findJava = realJava
   ) {
     super();
     this.Config = config;
@@ -121,6 +123,7 @@ class Server extends EventEmitter<ServerEvents> {
       // Only once the version is downloaded and runs, so a failed start leaves the world as it was
       if (jar.toWrite) this.worldVersion?.set(this.worldId, jar.toWrite);
       this.jarFile = jar.file;
+      this.javaFile = await this.findJava(this.Config.Java);
     } catch (error) {
       this.logger.error(error, "Cannot prepare the server");
       this.setState(ServerStatus.Offline, `Cannot start the server: ${(error as Error).message}`);
@@ -331,7 +334,7 @@ class Server extends EventEmitter<ServerEvents> {
 
   private spawnServer() {
     const world = parseWorldId(this.worldId);
-    const child = this.spawner(this.Config.Java, this.Config.arguments(world, this.jarFile), {
+    const child = this.spawner(this.javaFile, this.Config.arguments(world, this.jarFile), {
       cwd: this.Config.serverDir(world.guildId),
     });
     this.process = child;

@@ -71,6 +71,8 @@ export function serverHarness() {
     child: undefined as unknown as FakeProcess,
     updates: [] as string[],
     servers: [] as Server[],
+    /** What the launcher of java leads to, java itself by default. */
+    realJava: undefined as string | undefined,
 
     makeServer(env: Record<string, string> = {}) {
       const config = new ServerConfig(new Config({
@@ -81,7 +83,7 @@ export function serverHarness() {
       fs.mkdirSync(config.Directory, { recursive: true });
       storeVersionIn(config.Directory, "1.30");
 
-      const server = new Server(config, spawner);
+      const server = new Server(config, spawner, async (java) => h.realJava ?? java);
       h.servers.push(server);
       server.world = SURVIVAL;
       server.worldVersion = {
@@ -116,6 +118,7 @@ export function serverHarness() {
     h.versions = new Map([[SURVIVAL, { version: "1.30" }]]);
     h.written = [];
     h.remembered = [];
+    h.realJava = undefined;
   });
 
   afterEach(async () => {

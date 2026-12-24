@@ -32,22 +32,40 @@ const whitelist = new Whitelist(server);
  */
 const serverUpdater = new Updater(PANEL_TITLE);
 server.updater = serverUpdater;
-// A server left running may still write in the old worlds, so they are moved at a later start
-let lastWorld: string | undefined;
-if (!server.leftRunning()) {
-  ({ lastWorld } = moveOldWorlds(
-    server.worldPath,
-    {
-      worlds: Database.legacyWorlds.all(),
-      version: server.jar.legacyVersion(),
-      lastFolder: serverConfig.oldProperty("level-name"),
-      serverDir: serverConfig.Directory,
-      customJar: server.jar.isCustom,
-    },
-    new Logger("MCW")
-  ));
+const moveLogger = new Logger("MCW");
+
+/**
+ * Puts the worlds of the old layout into the folders of their guild, then picks the world to start.
+ * Called by the bot once its settings are checked, never on import: tests load this module too.
+ */
+function moveOldWorldsOnce(): void {
+  let lastWorld: string | undefined;
+  try {
+    // A server left running may still write in the old worlds
+    if (server.leftRunning()) {
+      moveLogger.warn(
+        "A server of the last run is still running: the old worlds move at the next start of the bot once it is stopped"
+      );
+    } else {
+      ({ lastWorld } = moveOldWorlds(
+        server.worldPath,
+        {
+          worlds: Database.legacyWorlds.all(),
+          version: server.jar.legacyVersion(),
+          lastFolder: serverConfig.oldProperty("level-name"),
+          serverDir: serverConfig.Directory,
+          customJar: server.jar.isCustom,
+        },
+        moveLogger
+      ));
+    }
+  } catch (error) {
+    // The bot still runs the worlds already in the folders of their guild
+    moveLogger.error(error, "Cannot move the old worlds into the folders of their guild, they stay where they are");
+  }
+  server.world = Database.lastWorlds.get("") ?? lastWorld ?? "";
 }
-server.world = Database.lastWorlds.get("") ?? lastWorld ?? "";
+
 server.remember = (id) => {
   Database.lastWorlds.set("", id);
   const { guildId } = parseWorldId(id);
@@ -113,4 +131,14 @@ ConsoleLineInterface.onExit(async () => {
   await worlds.settled();
 });
 
-export { PANEL_TITLE, chatBridge, connectChat, server, serverPanel, serverUpdater, whitelist, worlds };
+export {
+  PANEL_TITLE,
+  chatBridge,
+  connectChat,
+  moveOldWorldsOnce,
+  server,
+  serverPanel,
+  serverUpdater,
+  whitelist,
+  worlds,
+};

@@ -64,4 +64,17 @@ describe("mc-server instance", function () {
     assert.match(output, /broken table/);
     assert.match(output, /still running/);
   });
+
+  it("keeps the bot running when the last world cannot be read, and picks the one of the move", () => {
+    const { status, output } = run(`
+      const instance = require(process.env.INSTANCE);
+      const { Database } = require(process.env.DATABASE);
+      Object.defineProperty(Database, "lastWorlds", { get: () => { throw new Error("broken last world"); } });
+      instance.moveOldWorldsOnce();
+      console.log("world=" + instance.server.world);
+    `);
+    assert.equal(status, 0, output);
+    assert.match(output, /broken last world/);
+    assert.match(output, /world=old\b/);
+  });
 });

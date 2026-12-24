@@ -231,7 +231,8 @@ class WorldService {
   create(guildId: string, folder: string, name?: string): World | string {
     if (guildId && !isGuildId(guildId)) return `${guildId} is not a server id`;
     if (!FOLDER.test(folder)) {
-      return "A world folder has only letters, digits, spaces, '.', '_' and '-', and cannot end with a space or '.'";
+      return "A world folder can only have letters, digits, spaces, '.', '_' and '-', " +
+        "and cannot end with a space or '.'";
     }
     // Until the server saves it, the empty folder would be taken for a guild folder
     if (!guildId && isGuildId(folder)) return "A world not in a server cannot be named like a server id";

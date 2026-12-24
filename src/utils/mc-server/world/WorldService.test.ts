@@ -244,6 +244,14 @@ describe("WorldService", () => {
     });
   });
 
+  it("refuses to write the file of a world while it is broken", () => {
+    makeWorld(`${G1}/w1`);
+    const world = { id: `${G1}/w1`, name: "One" };
+    assert.equal(worlds.cannotWrite(world), undefined);
+    fs.writeFileSync(path.join(root, G1, "w1", "bot-world.json"), "{");
+    assert.match(String(worlds.cannotWrite(world)), /file of One is broken \(bot-world.json is not valid JSON\)/);
+  });
+
   it("suggests the matching worlds by id", () => {
     makeWorld(`${G1}/w1`);
     makeWorld(`${G1}/w2`);

@@ -66,15 +66,6 @@ export function versionText(world: World) {
   return world.version ?? "set at its first start";
 }
 
-/**
- * Why the file of a world cannot be written now, if it cannot.
- */
-export function brokenFile(world: World) {
-  // Writing over a broken file would drop what is in it
-  const error = worlds.fileError(world.id);
-  return error ? `The file of ${world.name} is broken (${error}), fix it first` : undefined;
-}
-
 export function backupText({ time, auto }: Backup) {
   return time.toLocaleString() + (auto ? " (automatic)" : "");
 }

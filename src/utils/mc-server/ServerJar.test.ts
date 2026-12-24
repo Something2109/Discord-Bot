@@ -284,9 +284,12 @@ describe("ServerJar", () => {
   it("refuses to store two versions at the same time", async () => {
     const jar = store();
     const first = jar.ensure("1.30");
+    assert.equal(jar.busy, "1.30");
     await assert.rejects(jar.ensure("1.29"), /1.30 is being downloaded/);
-    await first;
+    assert.deepEqual(await first, { version: "1.30", from: "download" });
     assert.equal(jar.busy, undefined);
+    assert.equal(jar.info("1.29"), undefined);
+    assert.deepEqual(jarDownloads(), ["https://jar/1.30.jar"]);
   });
 
   it("gives the latest release of Mojang as the newest", async () => {

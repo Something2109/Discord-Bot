@@ -16,6 +16,9 @@ const logger = new Logger("JAR");
  */
 const isVersionName = (id: unknown): boolean => typeof id === "string" && /^\w[\w.-]{0,63}$/.test(id);
 
+/** Why a jar the owner gave in MC_DIR is not changed. */
+const customJarRefusal = (jar: string) => `MC_DIR points to the jar ${jar}, which the bot does not change`;
+
 type Fetch = typeof fetch;
 
 /**
@@ -221,11 +224,7 @@ class ServerJar {
    */
   async ensure(id: string): Promise<EnsureResult> {
     this.fileOf(id);
-    if (this.customJar) {
-      throw new Error(
-        `MC_DIR points to the jar ${this.customJar}, which the bot does not change`
-      );
-    }
+    if (this.customJar) throw new Error(customJarRefusal(this.customJar));
     if (this.installing) {
       throw new Error(`The version ${this.installing} is being downloaded`);
     }
@@ -391,4 +390,4 @@ class ServerJar {
   }
 }
 
-export { ServerJar, Fetch, isVersionName };
+export { ServerJar, Fetch, customJarRefusal, isVersionName };

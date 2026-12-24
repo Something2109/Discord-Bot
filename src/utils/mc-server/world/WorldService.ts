@@ -208,6 +208,15 @@ class WorldService {
   }
 
   /**
+   * Why the file of a world must not be written now, if it must not.
+   */
+  cannotWrite(world: Pick<World, "id" | "name">): string | undefined {
+    // Writing over a broken file would drop what is in it
+    const error = this.fileError(world.id);
+    return error ? `The file of ${world.name} is broken (${error}), fix it first` : undefined;
+  }
+
+  /**
    * Create an empty world folder: the server generates the world
    * when it is started with it.
    * @param guildId The guild of the world, empty for none.

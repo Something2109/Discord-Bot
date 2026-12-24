@@ -6,6 +6,7 @@ import {
 } from "../../utils/command/Command";
 import { Database } from "../../utils/database/Database";
 import { server, worlds } from "../../utils/mc-server/instance";
+import { customJarRefusal } from "../../utils/mc-server/ServerJar";
 import { guildScope, WorldScope } from "../../utils/mc-server/world/guildScope";
 import { targetWorld } from "../../utils/mc-server/world/targetWorld";
 import { World } from "../../utils/mc-server/world/WorldService";
@@ -42,9 +43,7 @@ export function runningVersion() {
 function cannotInstall(world: World): string | undefined {
   if (world.running) return `Stop the server before changing the version of ${world.name}`;
   if (server.jar.busy) return `The version ${server.jar.busy} is being downloaded`;
-  // Writing the version over a broken file would drop what is in it
-  const broken = worlds.fileError(world.id);
-  if (broken) return `The file of ${world.name} is broken (${broken}), fix it first`;
+  return worlds.cannotWrite(world);
 }
 
 /**
@@ -74,13 +73,14 @@ export async function suggestVersions({
  * @param allowOlder Allow going back to an older version.
  */
 export async function installVersion(world: World, id: string, allowOlder: boolean): Promise<string> {
-  if (server.jar.isCustom) {
-    return `MC_DIR points to the jar ${server.jar.customJar}, which the bot does not change`;
-  }
+  const { customJar } = server.jar;
+  if (customJar) return customJarRefusal(customJar);
 
   const current = world.version;
+  // Nothing to change, so nothing to refuse nor download
+  if (current === id) return `${world.name} is already on Minecraft ${id}`;
   let warning = "";
-  if (current && current !== id && (await server.jar.isOlder(id, current))) {
+  if (current && (await server.jar.isOlder(id, current))) {
     if (!allowOlder) {
       return (
         `${id} is older than ${current}, the version of ${world.name}. Minecraft cannot load a world saved by a ` +
@@ -96,7 +96,6 @@ export async function installVersion(world: World, id: string, allowOlder: boole
 
   try {
     const { from } = await server.jar.ensure(id);
-    if (current === id) return `${world.name} is already on Minecraft ${id}`;
     worlds.setVersion(world.id, id);
     return from === "download"
       ? `Downloaded Minecraft ${id}, ${world.name} runs it from its next start${warning}`

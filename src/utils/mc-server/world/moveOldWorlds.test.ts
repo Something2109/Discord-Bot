@@ -149,7 +149,23 @@ describe("Moving the old worlds", () => {
     assert.ok(fs.existsSync(path.join(root, G1, "survival", "level.dat")));
     assert.deepEqual(logger.calls.log, []);
     assert.deepEqual(logger.calls.error, []);
-    assert.equal(lastWorld, "survival");
+    assert.equal(lastWorld, `${G1}/survival`);
+  });
+
+  it("moves the backups left behind when the world was moved before", () => {
+    makeWorld(G1, "survival");
+    makeWorld(".backups", "survival", "20240101");
+    const { lastWorld } = moveOldWorlds(root, {
+      worlds: [world("survival", [G1])],
+      lastFolder: "survival",
+      serverDir,
+      customJar: false,
+    }, logger);
+    assert.ok(fs.existsSync(path.join(root, G1, ".backups", "survival", "20240101", "level.dat")));
+    assert.ok(!fs.existsSync(path.join(root, ".backups", "survival")));
+    assert.ok(!fs.existsSync(path.join(root, G1, "survival", WORLD_FILE)));
+    assert.deepEqual(logger.calls.error, []);
+    assert.equal(lastWorld, `${G1}/survival`);
   });
 
   it("stops at a failed move and leaves the rest where it was", () => {

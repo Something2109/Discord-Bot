@@ -21,6 +21,14 @@ type Entry = Pick<LegacyWorld, "folder" | "guilds"> & Partial<Pick<LegacyWorld, 
 
 const isDirectory = (target: string): boolean => fs.statSync(target, { throwIfNoEntry: false })?.isDirectory() ?? false;
 
+const guildOf = (world: Pick<LegacyWorld, "guilds">): string | undefined =>
+  world.guilds.length === 1 && isGuildId(world.guilds[0]) ? world.guilds[0] : undefined;
+
+const moveBackups = (from: string, to: string): void => {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.renameSync(from, to);
+};
+
 /** The folders at the root holding a world that the old tables do not know. */
 const unknownWorlds = (root: string, known: Set<string>): Entry[] => {
   if (!isDirectory(root)) return [];
@@ -36,10 +44,14 @@ const unknownWorlds = (root: string, known: Set<string>): Entry[] => {
  * It never deletes or replaces anything, so running it again, or after a crash, only finishes what is left.
  */
 export function moveOldWorlds(root: string, old: OldWorlds, logger: MoveLogger): { lastWorld?: string } {
-  const movedTo = new Map<string, string>();
-  const result = () => {
-    const lastWorld = old.lastFolder === undefined ? undefined : movedTo.get(old.lastFolder) ?? old.lastFolder;
-    return lastWorld === undefined ? {} : { lastWorld };
+  // Read from the disk, so a run after a crash or a second run still gives the place the world has now
+  const result = (): { lastWorld?: string } => {
+    const folder = old.lastFolder;
+    if (folder === undefined) return {};
+    const record = old.worlds.find((world) => world.folder === folder);
+    const guildId = record && guildOf(record);
+    const moved = guildId !== undefined && isDirectory(path.join(root, guildId, folder));
+    return { lastWorld: moved ? worldId(guildId, folder) : folder };
   };
 
   const known = new Set(old.worlds.map((world) => world.folder));
@@ -47,17 +59,33 @@ export function moveOldWorlds(root: string, old: OldWorlds, logger: MoveLogger):
 
   for (const entry of entries) {
     const { folder } = entry;
+    // A name with a separator would reach outside the root
+    if (path.basename(folder) !== folder || [".", "..", BACKUPS].includes(folder)) continue;
     const source = path.join(root, folder);
-    // A name with a separator would reach outside the root; a folder already gone was moved before
-    if (path.basename(folder) !== folder || [".", "..", BACKUPS].includes(folder) || !isDirectory(source)) continue;
+    const guildId = guildOf(entry);
+    const target = guildId === undefined ? undefined : path.join(root, guildId, folder);
+    const backups = path.join(root, BACKUPS, folder);
+    const backupsTarget = guildId === undefined ? undefined : path.join(root, guildId, BACKUPS, folder);
+
+    if (!isDirectory(source)) {
+      // Gone from the root means moved before; a crash between the two renames left only its backups behind
+      if (!target || !backupsTarget || !isDirectory(target)) continue;
+      if (!fs.existsSync(backups) || fs.existsSync(backupsTarget)) continue;
+      try {
+        moveBackups(backups, backupsTarget);
+        logger.log(`Moved the backups of the world "${folder}" into the folder of the guild ${guildId}`);
+      } catch (error) {
+        logger.error(error, `Cannot move the backups of the world "${folder}"; they and the worlds after it stay `
+          + "where they are");
+        return result();
+      }
+      continue;
+    }
     // A guild folder is never a world, even if an old record has its name
     if (isGuildId(folder) && !fs.existsSync(path.join(source, "level.dat"))) continue;
 
+    let worldMoved = false;
     try {
-      const guildId = entry.guilds.length === 1 && isGuildId(entry.guilds[0]) ? entry.guilds[0] : undefined;
-      const target = guildId === undefined ? undefined : path.join(root, guildId, folder);
-      const backups = path.join(root, BACKUPS, folder);
-      const backupsTarget = guildId === undefined ? undefined : path.join(root, guildId, BACKUPS, folder);
       const hasBackups = fs.existsSync(backups);
       // Checked before anything changes, so a world is never left half moved
       if (target && fs.existsSync(target)) throw new Error(`${target} already exists`);
@@ -80,14 +108,14 @@ export function moveOldWorlds(root: string, old: OldWorlds, logger: MoveLogger):
 
       prepareGuildFolder(root, guildId, { serverDir: old.serverDir, customJar: old.customJar, copyLists: true });
       fs.renameSync(source, target);
-      movedTo.set(folder, worldId(guildId, folder));
-      if (hasBackups) {
-        fs.mkdirSync(path.dirname(backupsTarget), { recursive: true });
-        fs.renameSync(backups, backupsTarget);
-      }
+      worldMoved = true;
+      if (hasBackups) moveBackups(backups, backupsTarget);
       logger.log(`Moved the world "${folder}" into the folder of the guild ${guildId}`);
     } catch (error) {
-      logger.error(error, `Cannot move the world "${folder}"; it and the worlds after it stay where they are`);
+      const stayed = worldMoved
+        ? "the world moved, but its backups and the worlds after it stay where they are"
+        : "it and the worlds after it stay where they are";
+      logger.error(error, `Cannot move the world "${folder}"; ${stayed}`);
       return result();
     }
   }

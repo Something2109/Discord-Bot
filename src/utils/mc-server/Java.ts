@@ -23,4 +23,22 @@ function javaVersion(java: string): Promise<number | undefined> {
   });
 }
 
-export { javaVersion, parseJavaVersion };
+/**
+ * Refuse a java older than the one a version needs, the server would crash on start.
+ * @param needed The major Java version the version needs, undefined if unknown.
+ */
+async function checkJava(java: string, version: string, needed: number | undefined) {
+  if (!needed) return;
+
+  const found = await javaVersion(java);
+  if (found === undefined) {
+    throw new Error(`cannot run "${java}", is Java installed?`);
+  }
+  if (found < needed) {
+    throw new Error(
+      `Minecraft ${version} needs Java ${needed}, "${java}" is Java ${found}. Install it and set mc.java`
+    );
+  }
+}
+
+export { checkJava, javaVersion, parseJavaVersion };

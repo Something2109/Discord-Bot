@@ -45,8 +45,14 @@ class FakeProcess extends EventEmitter {
   }
 }
 
+const G1 = "111111111111111111";
+const SURVIVAL = `${G1}/survival`;
+
 describe("Server", () => {
   let root: string;
+  let versions: Map<string, { version?: string; error?: string }>;
+  let written: [string, string][];
+  let remembered: string[];
   let started: { command: string; args: string[]; cwd: string }[];
   let child: FakeProcess;
   let updates: string[];
@@ -71,16 +77,29 @@ describe("Server", () => {
     fs.writeFileSync(path.join(folder, "server.jar"), "jar");
     const sha1 = crypto.createHash("sha1").update("jar").digest("hex");
     fs.writeFileSync(path.join(folder, "version.json"), JSON.stringify({ version: "1.30", sha1 }));
-    fs.writeFileSync(path.join(config.Directory, "current-version"), "1.30");
 
     const server = new Server(config, spawner);
     servers.push(server);
+    server.world = SURVIVAL;
+    server.worldVersion = {
+      get: (id) => versions.get(id) ?? {},
+      set: (id, version) => void written.push([id, version]),
+    };
+    server.remember = (id) => remembered.push(id);
     server.updater = {
       send: async (reply: { description: string }) => {
         updates.push(reply.description);
       },
     } as unknown as Updater;
     return server;
+  }
+
+  function storeVersion(version: string) {
+    const folder = path.join(root, "server", "versions", version);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "server.jar"), "jar");
+    const sha1 = crypto.createHash("sha1").update("jar").digest("hex");
+    fs.writeFileSync(path.join(folder, "version.json"), JSON.stringify({ version, sha1 }));
   }
 
   // Let the streams and events run
@@ -91,6 +110,9 @@ describe("Server", () => {
     started = [];
     updates = [];
     servers = [];
+    versions = new Map([[SURVIVAL, { version: "1.30" }]]);
+    written = [];
+    remembered = [];
   });
 
   afterEach(async () => {
@@ -107,14 +129,13 @@ describe("Server", () => {
     const server = makeServer();
     const stopped: string[] = [];
     server.on("stopped", (world) => stopped.push(world));
-    server.world = "survival";
 
     await server.start();
     child.close(1);
     await server.start();
     child.close(0);
 
-    assert.deepEqual(stopped, ["survival"]);
+    assert.deepEqual(stopped, [SURVIVAL]);
   });
 
   it("tells each change of status once it is the new one", async () => {
@@ -296,27 +317,106 @@ describe("Server", () => {
   it("does not start a world that is blocked", async () => {
     const server = makeServer();
     server.blocked = (world) => `${world} is being copied`;
-    server.world = "survival";
 
     assert.equal(await server.start(), ServerStatus.Offline);
     assert.equal(started.length, 0);
-    assert.ok(updates.includes("Cannot start the server: survival is being copied"));
+    assert.ok(updates.includes(`Cannot start the server: ${SURVIVAL} is being copied`));
   });
 
-  it("starts java with the world and is online once done", async () => {
+  it("starts in the folder of the guild with the jar of the version of the world", async () => {
     const server = makeServer();
-    server.world = "survival";
+    versions.set(SURVIVAL, { version: "1.21.4" });
+    storeVersion("1.21.4");
+
+    assert.equal(await server.start(), ServerStatus.Starting);
+    const [spawned] = started;
+    assert.equal(spawned.command, "java");
+    assert.equal(spawned.cwd, path.join(root, "worlds", G1));
+    assert.deepEqual(spawned.args.slice(-4), ["--universe", path.join(root, "worlds", G1), "--world", "survival"]);
+    assert.ok(spawned.args.includes(`-DbundlerRepoDir=${path.join(root, "server")}`));
+    assert.equal(spawned.args[spawned.args.indexOf("-jar") + 1], server.jar.fileOf("1.21.4"));
+    assert.deepEqual(written, [], "the version was already in the file");
+    assert.deepEqual(remembered, [SURVIVAL]);
+  });
+
+  it("writes the newest release in a world without a version, once downloaded", async () => {
+    const server = makeServer();
+    versions.set(SURVIVAL, {});
+    server.jar.newestRelease = async () => "1.30";
+
+    assert.equal(await server.start(), ServerStatus.Starting);
+    assert.deepEqual(written, [[SURVIVAL, "1.30"]]);
+    assert.equal(started[0].args[started[0].args.indexOf("-jar") + 1], server.jar.fileOf("1.30"));
+  });
+
+  it("does not write a version when none can be found", async () => {
+    const server = makeServer();
+    versions.set(SURVIVAL, {});
+    // Mojang cannot be reached, and the stored 1.30 has no release time to be taken as the newest
+    server.jar.latest = async () => {
+      throw new Error("fetch failed");
+    };
+
+    assert.equal(await server.start(), ServerStatus.Offline);
+    assert.match(updates[updates.length - 1], /no version is downloaded/);
+    assert.deepEqual(written, []);
+    assert.equal(started.length, 0);
+  });
+
+  it("refuses a world not in a guild", async () => {
+    const server = makeServer();
+    server.world = "old";
+
+    assert.equal(await server.start(), ServerStatus.Offline);
+    assert.match(updates[updates.length - 1], /world move/);
+    assert.equal(started.length, 0);
+  });
+
+  it("refuses a world whose file is broken, without writing it", async () => {
+    const server = makeServer();
+    versions.set(SURVIVAL, { error: "bot-world.json is not valid JSON" });
+
+    assert.equal(await server.start(), ServerStatus.Offline);
+    assert.match(updates[updates.length - 1], /bot-world\.json is not valid JSON/);
+    assert.deepEqual(written, []);
+    assert.equal(started.length, 0);
+  });
+
+  it("refuses a world without a version while the jar of the owner is left", async () => {
+    const server = makeServer();
+    versions.set(SURVIVAL, {});
+    fs.writeFileSync(path.join(root, "server", "server.jar"), "own jar");
+
+    assert.equal(await server.start(), ServerStatus.Offline);
+    assert.match(updates[updates.length - 1], /no longer runs a server\.jar it did not download/);
+    assert.deepEqual(written, []);
+  });
+
+  it("runs the jar of the owner without reading or writing a version", async () => {
+    const own = path.join(root, "server", "paper.jar");
+    const server = makeServer({ MC_DIR: own });
+    fs.writeFileSync(own, "jar");
+    server.worldVersion = {
+      get: () => assert.fail("no version is read"),
+      set: () => assert.fail("no version is written"),
+    };
+
+    assert.equal(await server.start(), ServerStatus.Starting);
+    assert.equal(started[0].args[started[0].args.indexOf("-jar") + 1], own);
+  });
+
+  it("writes eula.txt in the guild folder", async () => {
+    const server = makeServer();
+    await server.start();
+    assert.equal(fs.readFileSync(path.join(root, "worlds", G1, "eula.txt"), "utf8"), "eula=true\n");
+  });
+
+  it("is online once done", async () => {
+    const server = makeServer();
 
     assert.equal(await server.start(), ServerStatus.Starting);
     assert.equal(started.length, 1);
-    assert.equal(started[0].command, "java");
-    assert.deepEqual(started[0].args.slice(-4), [
-      "--universe",
-      path.join(root, "worlds"),
-      "--world",
-      "survival",
-    ]);
-    assert.equal(server.runningWorld, "survival");
+    assert.equal(server.runningWorld, SURVIVAL);
 
     // A line split in two chunks is still read whole
     child.stdout.write('[12:00:00] [Server thread/INFO]: Done (3.1s)! For');
@@ -333,10 +433,9 @@ describe("Server", () => {
 
   it("does not change the world while running", async () => {
     const server = makeServer();
-    server.world = "a";
     await server.start();
-    server.world = "b";
-    assert.equal(server.world, "a");
+    server.world = `${G1}/b`;
+    assert.equal(server.world, SURVIVAL);
   });
 
   it("keeps the list of players without duplicates", async () => {
@@ -489,7 +588,6 @@ describe("Server", () => {
         java: 25,
       })
     );
-    fs.writeFileSync(path.join(root, "server", "current-version"), "1.30");
 
     assert.equal(await server.start(), ServerStatus.Offline);
     assert.equal(started.length, 0);

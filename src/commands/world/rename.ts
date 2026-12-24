@@ -1,5 +1,5 @@
 import { defineCommand } from "../../utils/command/Command";
-import { guildScope, suggestGuildWorlds, worlds } from "./_group";
+import { brokenFile, guildScope, suggestGuildWorlds, worlds } from "./_group";
 
 export default defineCommand<{ world: string; name: string }>({
   name: "rename",
@@ -17,6 +17,8 @@ export default defineCommand<{ world: string; name: string }>({
   run(context) {
     const world = worlds.find(context.options.world, guildScope(context));
     if (typeof world === "string") return world;
+    const broken = brokenFile(world);
+    if (broken) return broken;
 
     worlds.rename(world.id, context.options.name);
     return `Renamed ${world.name} to ${context.options.name}`;

@@ -179,10 +179,12 @@ class WorldService {
     const lower = typed.toLowerCase();
     return this.list(guildId)
       .filter((world) => world.folder.toLowerCase().includes(lower) || world.name.toLowerCase().includes(lower))
-      .map((world) => ({
-        name: world.name === world.folder ? world.name : `${world.name} (${world.folder})`,
-        value: world.id,
-      }));
+      .map((world) => {
+        const name = world.name === world.folder ? world.name : `${world.name} (${world.folder})`;
+        // Among the worlds of every guild, two may have the same name
+        const guild = guildId === undefined ? ` · ${world.guild || "not in a server"}` : "";
+        return { name: name + guild, value: world.id };
+      });
   }
 
   rename(id: string, name: string) {
@@ -257,8 +259,14 @@ class WorldService {
 
     const copies = path.join(from.parent, BACKUPS, from.folder);
     if (fs.existsSync(copies)) {
-      fs.mkdirSync(path.join(to.parent, BACKUPS), { recursive: true });
-      fs.renameSync(copies, path.join(to.parent, BACKUPS, from.folder));
+      try {
+        fs.mkdirSync(path.join(to.parent, BACKUPS), { recursive: true });
+        fs.renameSync(copies, path.join(to.parent, BACKUPS, from.folder));
+      } catch (error) {
+        // The world already moved: say where each part is, to finish by hand
+        const reason = (error as Error).message;
+        throw new Error(`the world moved to ${to.dir}, but its backups stayed in ${copies}: ${reason}`);
+      }
     }
     return this.get(targetId)!;
   }

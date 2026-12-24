@@ -31,8 +31,8 @@ export default defineCommand<Options>({
         ? worlds.find(context.options.world, scope)
         : worlds.choose(server.world, scope);
       if (typeof world === "string") return reply(world);
-      if (world.status === "missing")
-        return reply(`The folder of the world ${world.name} is missing`);
+      // Refused here too, so the reason is the answer and not only an update
+      if (!world.guild) return reply(`${world.name} is not in a server, move it to one first with world move`);
 
       server.world = world.id;
       status = await server.start();

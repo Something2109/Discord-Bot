@@ -1,5 +1,5 @@
 import { defineCommand } from "../../utils/command/Command";
-import { server } from "./_group";
+import { runningVersion, server } from "./_group";
 
 export default defineCommand<{ version: string }>({
   name: "remove",
@@ -10,9 +10,9 @@ export default defineCommand<{ version: string }>({
       description: "The downloaded version",
       required: true,
       autocomplete: ({ typed }) => {
-        const current = server.jar.installed?.version;
+        const running = runningVersion();
         return server.jar.cached
-          .filter((jar) => jar.version !== current && jar.version.includes(typed.trim()))
+          .filter((jar) => jar.version !== running && jar.version.includes(typed.trim()))
           .map((jar) => ({ name: jar.version, value: jar.version }));
       },
     },
@@ -20,11 +20,12 @@ export default defineCommand<{ version: string }>({
   // Deletes files on the bot computer
   surfaces: ["cli"],
   run({ options }) {
+    const version = options.version.trim();
     try {
-      server.jar.remove(options.version.trim());
-      return `Deleted Minecraft ${options.version}, it is downloaded again if installed`;
+      server.jar.remove(version, runningVersion());
+      return `Deleted Minecraft ${version}, a world on it downloads it again at its next start`;
     } catch (error) {
-      return `Cannot delete ${options.version}: ${(error as Error).message}`;
+      return `Cannot delete ${version}: ${(error as Error).message}`;
     }
   },
 });

@@ -152,6 +152,22 @@ describe("WorldService", () => {
     assert.equal(worlds.backups(`${G1}/a`).length, 0);
   });
 
+  it("tells where the backups stayed when only the world could move", async () => {
+    makeWorld(`${G1}/a`);
+    await worlds.backup(`${G1}/a`, 5);
+    // A file where the backups folder of the other guild goes
+    fs.mkdirSync(path.join(root, G2));
+    fs.writeFileSync(path.join(root, G2, ".backups"), "");
+
+    assert.throws(
+      () => worlds.move(`${G1}/a`, G2),
+      (error: Error) =>
+        error.message.includes(path.join(root, G2, "a")) && error.message.includes(path.join(root, G1, ".backups", "a"))
+    );
+    assert.ok(worlds.get(`${G2}/a`));
+    assert.equal(worlds.backups(`${G1}/a`).length, 1);
+  });
+
   it("refuses to move a running world, or onto a folder the guild already has", () => {
     makeWorld(`${G1}/a`);
     makeWorld(`${G1}/b`);
@@ -233,9 +249,21 @@ describe("WorldService", () => {
     makeWorld(`${G1}/w2`);
     worlds.rename(`${G1}/w1`, "Survival");
 
-    assert.deepEqual(worlds.suggest("surv"), [{ name: "Survival (w1)", value: `${G1}/w1` }]);
+    assert.deepEqual(worlds.suggest("surv", G1), [{ name: "Survival (w1)", value: `${G1}/w1` }]);
     assert.deepEqual(worlds.suggest("w2", G1), [{ name: "w2", value: `${G1}/w2` }]);
     assert.deepEqual(worlds.suggest("w2", G2), []);
+  });
+
+  it("tells the guild of each world when suggesting the worlds of every guild", () => {
+    makeWorld(`${G1}/survival`);
+    makeWorld(`${G2}/survival`);
+    makeWorld("old");
+
+    assert.deepEqual(worlds.suggest("").map((choice) => choice.name).sort(), [
+      "old · not in a server",
+      `survival · ${G1}`,
+      `survival · ${G2}`,
+    ]);
   });
 
   it("moves a world to the trash of its guild and refuses the running one", () => {

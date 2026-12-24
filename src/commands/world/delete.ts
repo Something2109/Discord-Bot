@@ -21,8 +21,6 @@ export default defineCommand<{ world: string }>({
     const result = worlds.trash(world.id);
     if (typeof result === "string") return result;
 
-    return result.movedTo
-      ? `Moved ${world.name} to ${result.movedTo}`
-      : `Forgot ${world.name}, its folder was already gone`;
+    return `Moved ${world.name} to ${result.movedTo}`;
   },
 });

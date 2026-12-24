@@ -95,7 +95,8 @@ class ServerPanel {
       players: server.playerList,
       worlds: worlds
         .list(guildScope(scope))
-        .filter((item) => item.status !== "missing")
+        // A world not in a guild cannot be started
+        .filter((item) => item.guild)
         .map((item) => ({ name: item.name, value: item.id })),
     });
     return { ...panel, onSent: (message) => this.sent.set(message.channelId, { message, scope }) };

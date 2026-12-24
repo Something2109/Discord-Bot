@@ -1,19 +1,21 @@
 import { defineCommand } from "../../utils/command/Command";
-import { checkGuild } from "../../utils/mc-server/checkGuild";
-import { installVersion, server } from "./_group";
+import { installVersion, pickWorld, server, worldOption } from "./_group";
 
-export default defineCommand({
+export default defineCommand<{ world?: string }>({
   name: "update",
-  description: "Update the Minecraft server to the latest release",
+  description: "Put a Minecraft world on the latest release",
+  options: [worldOption],
   permission: "ManageGuild",
-  before: checkGuild,
-  async run() {
+  async run(context) {
+    const world = pickWorld(context, context.options.world);
+    if (typeof world === "string") return world;
+
     let release: string;
     try {
       release = (await server.jar.latest()).release;
     } catch (error) {
       return `Cannot ask Mojang for the latest release: ${(error as Error).message}`;
     }
-    return installVersion(release, false);
+    return installVersion(world, release, false);
   },
 });

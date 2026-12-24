@@ -57,22 +57,13 @@ type EnsureResult = {
 };
 
 /**
- * How a version was installed: it was already the current one,
- * it was in the store, or it was downloaded.
- */
-type InstallResult = {
-  version: string;
-  from: "current" | EnsureResult["from"];
-};
-
-/**
  * The server jars, one per version, each downloaded from Mojang once:
  *
  *   <directory>/versions/<version>/server.jar
  *   <directory>/versions/<version>/version.json
  *
  * Each world picks its version. A jar given in MC_DIR is used as it is instead.
- * The current-version file of an older bot is still read.
+ * The current-version file of an older bot is only read to move the old worlds.
  */
 class ServerJar {
   private manifest?: { data: Manifest; time: number };
@@ -115,19 +106,6 @@ class ServerJar {
     return path.join(this.storePath, version, "version.json");
   }
 
-  // Kept until the commands move to versions per world
-  get file(): string | undefined {
-    if (this.customJar) return this.customJar;
-    const current = this.installed;
-    return current ? this.fileOf(current.version) : undefined;
-  }
-
-  // Kept until the commands move to versions per world
-  get exists() {
-    const file = this.file;
-    return !!file && fs.existsSync(file);
-  }
-
   /**
    * True if the jar is the owner's, not one of the store.
    */
@@ -140,13 +118,6 @@ class ServerJar {
    */
   get legacyJarLeft(): string | undefined {
     return !this.customJar && fs.existsSync(this.legacyJar) ? this.legacyJar : undefined;
-  }
-
-  // Kept until the commands move to versions per world
-  get installed(): InstalledJar | undefined {
-    if (this.customJar) return undefined;
-    const version = this.legacyVersion();
-    return version ? this.info(version) : undefined;
   }
 
   /**
@@ -244,11 +215,6 @@ class ServerJar {
     }
   }
 
-  // Kept until the commands move to versions per world
-  async update() {
-    return this.install((await this.latest()).release);
-  }
-
   /**
    * Make sure a version is in the store, downloading it if missing.
    * A stored jar is checked first, a damaged one is downloaded again.
@@ -274,49 +240,17 @@ class ServerJar {
     }
   }
 
-  // Kept until the commands move to versions per world
-  async install(id: string): Promise<InstallResult> {
-    const wasCurrent = this.installed?.version === id;
-    const result = await this.ensure(id);
-    this.select(id);
-    return wasCurrent && result.from === "store" ? { version: id, from: "current" } : result;
-  }
-
   /**
-   * Remove a version from the store.
+   * Remove a version from the store. A world still on it downloads it again at its next start.
+   * @param running The version of the world the server runs, if any.
    */
-  remove(id: string) {
+  remove(id: string, running?: string) {
     if (!this.info(id)) throw new Error(`${id} is not in the store`);
-    // Until the commands move to versions per world, the current one still runs
-    if (this.installed?.version === id) {
-      throw new Error(`${id} is the current version, install another first`);
-    }
+    if (running === id) throw new Error(`${id} cannot be deleted while the server runs it`);
     if (this.installing === id) {
       throw new Error(`${id} is being downloaded`);
     }
     fs.rmSync(path.join(this.storePath, id), { recursive: true, force: true });
-  }
-
-  // Kept until the commands move to versions per world
-  async ensureCurrent() {
-    if (this.customJar) {
-      if (!fs.existsSync(this.customJar)) {
-        throw new Error(`The jar ${this.customJar} set in MC_DIR does not exist`);
-      }
-      return;
-    }
-
-    const current = this.installed;
-    // Downloaded again if damaged
-    if (current) return void (await this.install(current.version));
-    // Replacing the jar of the owner by another version could break their world
-    const left = this.legacyJarLeft;
-    if (left) {
-      throw new Error(
-        `The bot no longer runs a server.jar it did not download: set MC_DIR to ${left} to keep using it`
-      );
-    }
-    await this.update();
   }
 
   /**
@@ -340,16 +274,11 @@ class ServerJar {
         fs.rmSync(this.legacyJar);
       }
       fs.rmSync(oldInfo);
-      if (!this.installed) this.select(info.version);
+      // The mover gives this version to the old worlds, so they do not jump to a newer one
+      if (!this.legacyVersion()) fs.writeFileSync(this.currentFile, info.version);
     } catch (error) {
       unmovable((error as Error).message);
     }
-  }
-
-  // Kept until the commands move to versions per world
-  private select(id: string) {
-    fs.mkdirSync(this.directory, { recursive: true });
-    fs.writeFileSync(this.currentFile, id);
   }
 
   /**

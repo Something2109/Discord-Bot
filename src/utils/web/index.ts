@@ -59,7 +59,7 @@ function startWebPanel(client: Client) {
 async function serverState() {
   return {
     running: (await server.status()) !== ServerStatus.Offline,
-    version: server.jar.installed?.version,
+    version: worlds.get(server.world)?.version,
     custom: server.jar.isCustom,
     busy: server.jar.busy,
     settings: config.list(),

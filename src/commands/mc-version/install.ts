@@ -1,10 +1,9 @@
 import { defineCommand } from "../../utils/command/Command";
-import { checkGuild } from "../../utils/mc-server/checkGuild";
-import { installVersion, suggestVersions } from "./_group";
+import { installVersion, pickWorld, suggestVersions, worldOption } from "./_group";
 
-export default defineCommand<{ version: string }>({
+export default defineCommand<{ version: string; world?: string }>({
   name: "install",
-  description: "Install a version of the Minecraft server",
+  description: "Put a Minecraft world on a version",
   options: [
     {
       name: "version",
@@ -12,9 +11,13 @@ export default defineCommand<{ version: string }>({
       required: true,
       autocomplete: suggestVersions,
     },
+    worldOption,
   ],
   permission: "ManageGuild",
-  before: checkGuild,
-  run: ({ options, source }) =>
-    installVersion(options.version.trim(), source === "cli"),
+  async run(context) {
+    const world = pickWorld(context, context.options.world);
+    if (typeof world === "string") return world;
+
+    return installVersion(world, context.options.version.trim(), context.source === "cli");
+  },
 });

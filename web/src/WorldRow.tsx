@@ -6,7 +6,6 @@ import type { Send } from "./useCommand";
 const STATUS_TEXT: Record<WorldStatus, string> = {
   ready: "Saved",
   new: "New, generated on the first start",
-  missing: "Folder missing",
 };
 
 type WorldRowProps = {
@@ -21,7 +20,6 @@ export function WorldRow({ world, guilds, serverRunning, busy, send }: WorldRowP
   const [name, setName] = useState(world.name);
   const [description, setDescription] = useState(world.description);
   const [chosen, setChosen] = useState("");
-  const missing = world.status === "missing";
   const serverName = guilds.find((item) => item.id === world.guild)?.name ?? world.guild;
   // The newest until another is chosen, or once the chosen one is pruned
   const backup = world.backups.find((item) => item.id === chosen) ?? world.backups[0];
@@ -73,7 +71,7 @@ export function WorldRow({ world, guilds, serverRunning, busy, send }: WorldRowP
       <div className="row">
         <button
           className="success"
-          disabled={busy || missing || serverRunning}
+          disabled={busy || serverRunning}
           onClick={() => send(COMMANDS.server.start, world.id)}
         >
           Start

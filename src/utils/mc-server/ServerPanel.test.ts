@@ -82,7 +82,6 @@ describe("ServerPanel", () => {
       [
         { name: "Survival", id: "survival", status: "ready", guild: "g1" },
         { name: "Creative", id: "creative", status: "ready", guild: "g2" },
-        { name: "Gone", id: "gone", status: "missing", guild: "g1" },
       ].filter((world) => guildId === undefined || world.guild === guildId),
   };
 
@@ -118,7 +117,6 @@ describe("ServerPanel", () => {
       assert.equal(edits[channel][0].embeds[0].fields[0].value, "⚫ Offline");
       const text = JSON.stringify(edits[channel][0].components);
       assert.ok(text.includes(world), channel);
-      assert.ok(!text.includes("gone"), channel);
     }
   });
 

@@ -152,9 +152,8 @@ export type WordsInfo = {
 /**
  * ready: a world folder with a level.dat.
  * new: an empty folder, the server generates the world on its first start.
- * missing: saved information whose folder is gone.
  */
-export type WorldStatus = "ready" | "new" | "missing";
+export type WorldStatus = "ready" | "new";
 
 export type WorldInfo = {
   /** The guild id and the folder, or the folder alone for a world not in a guild. */
@@ -194,6 +193,7 @@ export type SettingInfo = {
 export type ServerInfo = {
   /** True unless the server is stopped. */
   running: boolean;
+  /** The version of the world the server runs, or last ran. */
   version?: string;
   /** True if the jar is the one of the owner, never changed by the bot. */
   custom: boolean;

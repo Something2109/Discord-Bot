@@ -273,14 +273,9 @@ class Server extends EventEmitter<ServerEvents> {
     return isGuildId(guildId) ? guildId : "";
   }
 
-  /** The folder of the guild of the world, or the shared one for a world not in a guild. */
-  get directory() {
-    return this.guildId ? this.directoryOf(this.guildId) : this.Config.Directory;
-  }
-
-  /** A value of server.properties, undefined if it is not set. */
-  property(key: string, guildId = this.guildId) {
-    return guildId ? this.Config.readProperty(key, guildId) : this.Config.oldProperty(key);
+  /** A value of the server.properties of a guild, undefined if it is not set. */
+  property(key: string, guildId: string) {
+    return this.Config.readProperty(key, guildId);
   }
 
   /**

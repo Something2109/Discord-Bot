@@ -24,7 +24,8 @@ export async function checkGuild(context: Context): Promise<Result | void> {
  * the server only changes the list of the folder it runs in. The console changes that one.
  */
 export async function checkWhitelistGuild(context: Context): Promise<Result | void> {
-  if (context.source === "cli" || (context.source === "web" && !context.guildId)) return;
+  if (context.source === "cli") return;
+  if (context.source === "web" && !context.guildId) return "Choose a server first";
 
   if ((await server.status()) === ServerStatus.Offline) return "Server is not running";
   if (parseWorldId(server.world).guildId !== context.guildId) return "The server runs a world of another server";

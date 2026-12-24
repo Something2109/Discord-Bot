@@ -33,6 +33,14 @@ describe("Server start", () => {
     assert.deepEqual(h.remembered, [SURVIVAL]);
   });
 
+  it("runs java itself, not the launcher in front of it, so its pid is the one of the server", async () => {
+    const server = h.makeServer();
+    h.realJava = path.join(h.root, "jdk", "bin", "java.exe");
+
+    assert.equal(await server.start(), ServerStatus.Starting);
+    assert.equal(h.started[0].command, h.realJava);
+  });
+
   it("writes the newest release in a world without a version, once downloaded", async () => {
     const server = h.makeServer();
     h.versions.set(SURVIVAL, {});

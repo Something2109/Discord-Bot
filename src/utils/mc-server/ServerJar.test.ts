@@ -193,16 +193,21 @@ describe("ServerJar", () => {
     assert.deepEqual(fs.readdirSync(dir).sort(), ["current-version", "versions"]);
   });
 
-  it("no longer runs a server.jar put there by hand", async () => {
+  it("refuses to replace a server.jar put there by hand", async () => {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "server.jar"), "my own jar");
 
     const jar = store();
     assert.equal(jar.file, undefined);
     assert.equal(jar.isCustom, false);
+    assert.equal(jar.legacyJarLeft, path.join(dir, "server.jar"));
+    await assert.rejects(jar.ensureCurrent(), /no longer runs a server.jar it did not download.*set MC_DIR/);
+    assert.deepEqual(requests, []);
+    assert.equal(fs.readFileSync(path.join(dir, "server.jar"), "utf8"), "my own jar");
+
+    await jar.install("1.30");
     await jar.ensureCurrent();
     assert.equal(jar.file, stored("1.30"));
-    assert.equal(fs.readFileSync(path.join(dir, "server.jar"), "utf8"), "my own jar");
   });
 
   it("never changes a jar given in MC_DIR", async () => {
@@ -314,6 +319,43 @@ describe("ServerJar", () => {
     await store().ensure("1.29");
 
     assert.equal(await new ServerJar(dir, offline).newestRelease(), "1.30");
+  });
+
+  it("never gives a stored snapshot as the newest release", async () => {
+    await store().ensure("1.29");
+    await store().ensure("26w51a");
+    assert.equal(store().info("26w51a")?.type, "snapshot");
+
+    assert.equal(await new ServerJar(dir, offline).newestRelease(), "1.29");
+  });
+
+  it("takes a stored version without a type as a release", async () => {
+    await store().ensure("1.30");
+    const file = path.join(dir, "versions", "1.30", "version.json");
+    const { type, ...older } = JSON.parse(fs.readFileSync(file, "utf8"));
+    assert.equal(type, "release");
+    fs.writeFileSync(file, JSON.stringify(older));
+
+    assert.equal(await new ServerJar(dir, offline).newestRelease(), "1.30");
+  });
+
+  it("refuses a version name that could leave the store", async () => {
+    const jar = store();
+    for (const id of ["../x", "..", "a/b", "a\\b", "", ".hidden", "x".repeat(65)]) {
+      assert.equal(jar.info(id), undefined);
+      assert.throws(() => jar.fileOf(id), /not a version name/);
+      await assert.rejects(jar.ensure(id), /not a version name/);
+      assert.throws(() => jar.remove(id), /not in the store/);
+    }
+    assert.deepEqual(requests, []);
+  });
+
+  it("ignores a current-version file that could leave the store", async () => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "current-version"), "../../x");
+    const jar = store();
+    assert.equal(jar.legacyVersion(), undefined);
+    assert.equal(jar.installed, undefined);
   });
 
   it("explains that there is no version without Mojang nor download", async () => {

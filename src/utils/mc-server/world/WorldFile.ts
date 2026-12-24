@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isVersionName } from "../ServerJar";
 
 export const WORLD_FILE = "bot-world.json";
 
 export type WorldMeta = { version?: string; name?: string; description?: string };
 
-const VERSION = /^\w[\w.-]{0,63}$/;
 const LIMITS = { name: 100, description: 1000 } as const;
 
 /** A broken or odd file never throws: what is usable is returned, and `error` says what was dropped. */
@@ -32,7 +32,7 @@ export const readWorldFile = (worldDir: string): { meta: WorldMeta; error?: stri
   const meta: WorldMeta = {};
   const dropped: string[] = [];
   if (fields.version !== undefined) {
-    if (typeof fields.version === "string" && VERSION.test(fields.version)) meta.version = fields.version;
+    if (typeof fields.version === "string" && isVersionName(fields.version)) meta.version = fields.version;
     else dropped.push("version");
   }
   for (const key of ["name", "description"] as const) {

@@ -11,6 +11,11 @@ const MANIFEST_URL =
 const MANIFEST_CACHE_MS = 10 * 60 * 1000;
 const logger = new Logger("JAR");
 
+/**
+ * True for a name a version can have. A version names a folder, so this keeps it inside the store.
+ */
+const isVersionName = (id: unknown): boolean => typeof id === "string" && /^\w[\w.-]{0,63}$/.test(id);
+
 type Fetch = typeof fetch;
 
 /**
@@ -32,6 +37,8 @@ type InstalledJar = {
   sha1: string;
   /** The major Java version the server needs, like 21. */
   java?: number;
+  /** Missing for the versions stored by an older bot. */
+  type?: VersionEntry["type"];
   releaseTime?: string;
   downloaded?: string;
 };
@@ -100,6 +107,7 @@ class ServerJar {
    * The jar of a version of the store, stored or not.
    */
   fileOf(version: string) {
+    if (!isVersionName(version)) throw new Error(`"${version}" is not a version name`);
     return path.join(this.storePath, version, "server.jar");
   }
 
@@ -127,6 +135,13 @@ class ServerJar {
     return !!this.customJar;
   }
 
+  /**
+   * The server.jar of the owner that migrate() could not move, which the bot no longer runs.
+   */
+  get legacyJarLeft(): string | undefined {
+    return !this.customJar && fs.existsSync(this.legacyJar) ? this.legacyJar : undefined;
+  }
+
   // Kept until the commands move to versions per world
   get installed(): InstalledJar | undefined {
     if (this.customJar) return undefined;
@@ -139,7 +154,11 @@ class ServerJar {
    */
   legacyVersion(): string | undefined {
     try {
-      return fs.readFileSync(this.currentFile, "utf8").trim() || undefined;
+      const version = fs.readFileSync(this.currentFile, "utf8").trim();
+      if (!version) return undefined;
+      if (isVersionName(version)) return version;
+      logger.warn(`Ignoring ${this.currentFile}: "${version.slice(0, 80)}" is not a version name`);
+      return undefined;
     } catch (error) {
       // No file means no version was chosen yet
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
@@ -216,7 +235,8 @@ class ServerJar {
       return (await this.latest()).release;
     } catch (error) {
       const newest = this.cached
-        .filter((info) => info.releaseTime)
+        // The type of a version stored by an older bot is unknown: taken as a release, it can still be used
+        .filter((info) => info.releaseTime && (info.type ?? "release") === "release")
         .sort((a, b) => b.releaseTime!.localeCompare(a.releaseTime!))[0];
       if (!newest) throw new Error("cannot reach Mojang and no version is downloaded yet");
       logger.warn(`Using ${newest.version}, the newest downloaded version: ${(error as Error).message}`);
@@ -234,6 +254,7 @@ class ServerJar {
    * A stored jar is checked first, a damaged one is downloaded again.
    */
   async ensure(id: string): Promise<EnsureResult> {
+    this.fileOf(id);
     if (this.customJar) {
       throw new Error(
         `MC_DIR points to the jar ${this.customJar}, which the bot does not change`
@@ -287,8 +308,15 @@ class ServerJar {
 
     const current = this.installed;
     // Downloaded again if damaged
-    if (current) await this.install(current.version);
-    else await this.update();
+    if (current) return void (await this.install(current.version));
+    // Replacing the jar of the owner by another version could break their world
+    const left = this.legacyJarLeft;
+    if (left) {
+      throw new Error(
+        `The bot no longer runs a server.jar it did not download: set MC_DIR to ${left} to keep using it`
+      );
+    }
+    await this.update();
   }
 
   /**
@@ -328,7 +356,7 @@ class ServerJar {
    * The information of a stored version, undefined if it is not stored.
    */
   info(id: string): InstalledJar | undefined {
-    if (!id || !fs.existsSync(this.fileOf(id))) return undefined;
+    if (!isVersionName(id) || !fs.existsSync(this.fileOf(id))) return undefined;
     try {
       const info: InstalledJar = JSON.parse(fs.readFileSync(this.infoOf(id), "utf8"));
       return info.version === id && info.sha1 ? info : undefined;
@@ -418,6 +446,7 @@ class ServerJar {
         version: id,
         sha1: server.sha1,
         java: details.javaVersion?.majorVersion,
+        type: entry.type,
         releaseTime: entry.releaseTime,
         downloaded: new Date().toISOString(),
       };
@@ -433,4 +462,4 @@ class ServerJar {
   }
 }
 
-export { ServerJar, Fetch };
+export { ServerJar, Fetch, isVersionName };

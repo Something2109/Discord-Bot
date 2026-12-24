@@ -2,8 +2,27 @@ import fs from "node:fs";
 import path from "node:path";
 import { isGuildId } from "./worldId";
 
-const LIST_FILES = ["whitelist.json", "ops.json", "banned-players.json", "banned-ips.json", "usercache.json"];
-const JAR_FOLDERS = ["plugins", "mods", "config"];
+const LIST_FILES = ["whitelist.json", "ops.json", "banned-players.json", "banned-ips.json", "usercache.json"] as const;
+const JAR_FOLDERS = ["plugins", "mods", "config"] as const;
+
+/** What the server and the bot keep in a guild folder beside its worlds. */
+export const SERVER_FILES = [
+  "server.properties",
+  "eula.txt",
+  ...LIST_FILES,
+  ...JAR_FOLDERS,
+  "logs",
+  "crash-reports",
+  "libraries",
+  "versions",
+  "cache",
+  ".backups",
+  ".trash",
+] as const;
+
+/** True for a name a world folder in a guild folder must not have, whatever its case, as on Windows. */
+export const isServerFile = (name: string): boolean =>
+  SERVER_FILES.some((file) => file.toLowerCase() === name.toLowerCase());
 
 export type GuildFolderSource = { serverDir: string; customJar: boolean; copyLists: boolean };
 

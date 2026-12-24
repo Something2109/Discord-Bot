@@ -141,11 +141,11 @@ describe("Moving the old worlds", () => {
     const moved = path.join(root, G1, "survival", WORLD_FILE);
     const stayed = path.join(root, "lonely", WORLD_FILE);
     fs.writeFileSync(moved, "{\"version\":\"1.19\"}");
-    fs.writeFileSync(stayed, "{\"version\":\"1.18\"}");
+    fs.writeFileSync(stayed, "{\"version\":\"1.18\",\"name\":\"L\",\"description\":\"d\"}");
     logger = fakeLogger();
     const { lastWorld } = moveOldWorlds(root, old, logger);
     assert.equal(fs.readFileSync(moved, "utf8"), "{\"version\":\"1.19\"}");
-    assert.equal(fs.readFileSync(stayed, "utf8"), "{\"version\":\"1.18\"}");
+    assert.equal(fs.readFileSync(stayed, "utf8"), "{\"version\":\"1.18\",\"name\":\"L\",\"description\":\"d\"}");
     assert.ok(fs.existsSync(path.join(root, G1, "survival", "level.dat")));
     assert.deepEqual(logger.calls.log, []);
     assert.deepEqual(logger.calls.error, []);
@@ -197,5 +197,70 @@ describe("Moving the old worlds", () => {
     assert.ok(fs.existsSync(path.join(root, ".backups", "survival", "old", "level.dat")));
     assert.ok(fs.existsSync(path.join(root, G1, ".backups", "survival", "new", "level.dat")));
     assert.ok(fs.existsSync(path.join(root, "survival", "level.dat")));
+  });
+
+  it("fills only the fields missing from a file the world already has", () => {
+    makeWorld("survival");
+    fs.writeFileSync(path.join(root, "survival", WORLD_FILE), "{\"name\":\"Mine\"}");
+    moveOldWorlds(root, { worlds: [world("survival", [G1])], version: "1.21.4", serverDir, customJar: false }, logger);
+    assert.deepEqual(readWorldFile(path.join(root, G1, "survival")).meta,
+      { name: "Mine", description: "about survival", version: "1.21.4" });
+  });
+
+  it("leaves a broken file as it is, with a warning", () => {
+    makeWorld("survival");
+    fs.writeFileSync(path.join(root, "survival", WORLD_FILE), "{broken");
+    moveOldWorlds(root, { worlds: [world("survival", [G1])], version: "1.21.4", serverDir, customJar: false }, logger);
+    assert.equal(fs.readFileSync(path.join(root, G1, "survival", WORLD_FILE), "utf8"), "{broken");
+    assert.ok(logger.calls.warn.some((message) => message.includes("survival")));
+  });
+
+  it("leaves a world named like a file of the server at the root, with a warning", () => {
+    makeWorld("mods");
+    makeWorld("Config");
+    moveOldWorlds(root, {
+      worlds: [world("mods", [G1]), world("Config", [G1])],
+      serverDir,
+      customJar: false,
+    }, logger);
+    for (const folder of ["mods", "Config"]) {
+      assert.ok(fs.existsSync(path.join(root, folder, "level.dat")));
+      assert.ok(!fs.existsSync(path.join(root, G1, folder)));
+      assert.ok(logger.calls.warn.some((message) => message.includes(folder)));
+    }
+    assert.deepEqual(logger.calls.error, []);
+  });
+
+  it("refuses a world named like the id of its guild, and never puts the guild folder in it", () => {
+    makeWorld(G2);
+    makeWorld("other");
+    moveOldWorlds(root, { worlds: [world("other", [G2]), world(G2, [G2])], serverDir, customJar: false }, logger);
+    assert.ok(fs.existsSync(path.join(root, G2, "level.dat")));
+    assert.ok(!fs.existsSync(path.join(root, G2, G2)));
+    assert.ok(!fs.existsSync(path.join(root, G2, "other")));
+    assert.ok(!fs.existsSync(path.join(root, G2, "server.properties")));
+    assert.ok(fs.existsSync(path.join(root, "other", "level.dat")));
+    assert.equal(logger.calls.error.length, 2);
+    assert.ok(logger.calls.error.some((message) => message.includes(`"${G2}"`)));
+    assert.ok(logger.calls.error.some((message) => message.includes("other")));
+  });
+
+  it("moves a world named like a guild id out of the way before the worlds of that guild", () => {
+    makeWorld(G2);
+    makeWorld("other");
+    moveOldWorlds(root, { worlds: [world("other", [G2]), world(G2, [G1])], serverDir, customJar: false }, logger);
+    assert.ok(fs.existsSync(path.join(root, G1, G2, "level.dat")));
+    assert.ok(fs.existsSync(path.join(root, G2, "other", "level.dat")));
+    assert.ok(!fs.existsSync(path.join(root, G2, "level.dat")));
+    assert.deepEqual(logger.calls.error, []);
+  });
+
+  it("warns when the backups of a moved world are at both places", () => {
+    makeWorld(G1, "survival");
+    makeWorld(".backups", "survival", "old");
+    makeWorld(G1, ".backups", "survival", "new");
+    moveOldWorlds(root, { worlds: [world("survival", [G1])], serverDir, customJar: false }, logger);
+    assert.ok(fs.existsSync(path.join(root, ".backups", "survival", "old", "level.dat")));
+    assert.ok(logger.calls.warn.some((message) => message.includes("survival")));
   });
 });

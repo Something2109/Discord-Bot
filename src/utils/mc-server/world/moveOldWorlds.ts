@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import type { LegacyWorld } from "../../database/LegacyWorlds";
 import type { Logger } from "../../Logger";
-import { prepareGuildFolder } from "./guildFolder";
-import { WORLD_FILE, WorldMeta, writeWorldFile } from "./WorldFile";
+import { isServerFile, prepareGuildFolder } from "./guildFolder";
+import { readWorldFile, WORLD_FILE, WorldMeta, writeWorldFile } from "./WorldFile";
 import { isGuildId, worldId } from "./worldId";
 
 const BACKUPS = ".backups";
@@ -55,7 +55,9 @@ export function moveOldWorlds(root: string, old: OldWorlds, logger: MoveLogger):
   };
 
   const known = new Set(old.worlds.map((world) => world.folder));
-  const entries: Entry[] = [...old.worlds, ...unknownWorlds(root, known)];
+  // A world named like a guild id leaves the place of that guild folder before the worlds of the guild come in
+  const entries: Entry[] = [...old.worlds, ...unknownWorlds(root, known)]
+    .sort((a, b) => Number(isGuildId(b.folder)) - Number(isGuildId(a.folder)));
 
   for (const entry of entries) {
     const { folder } = entry;
@@ -70,7 +72,12 @@ export function moveOldWorlds(root: string, old: OldWorlds, logger: MoveLogger):
     if (!isDirectory(source)) {
       // Gone from the root means moved before; a crash between the two renames left only its backups behind
       if (!target || !backupsTarget || !isDirectory(target)) continue;
-      if (!fs.existsSync(backups) || fs.existsSync(backupsTarget)) continue;
+      if (!fs.existsSync(backups)) continue;
+      if (fs.existsSync(backupsTarget)) {
+        logger.warn(`The backups of the world "${folder}" are both in ${backups} and in ${backupsTarget}: `
+          + "merge them by hand");
+        continue;
+      }
       try {
         moveBackups(backups, backupsTarget);
         logger.log(`Moved the backups of the world "${folder}" into the folder of the guild ${guildId}`);
@@ -93,16 +100,36 @@ export function moveOldWorlds(root: string, old: OldWorlds, logger: MoveLogger):
         throw new Error(`${backupsTarget} already exists`);
       }
 
-      if (!fs.existsSync(path.join(source, WORLD_FILE))) {
-        const meta: WorldMeta = {};
-        if (entry.name !== undefined) meta.name = entry.name;
-        if (entry.description !== undefined) meta.description = entry.description;
-        if (!old.customJar && old.version) meta.version = old.version;
-        writeWorldFile(source, meta);
+      // Only what the file lacks: it may hold changes made since, or have been written without the old tables
+      const file = readWorldFile(source);
+      if (file.error) {
+        logger.warn(`The world "${folder}" keeps its ${WORLD_FILE} as it is: ${file.error}`);
+      } else {
+        const missing: WorldMeta = {};
+        if (file.meta.name === undefined && entry.name !== undefined) missing.name = entry.name;
+        if (file.meta.description === undefined && entry.description !== undefined) {
+          missing.description = entry.description;
+        }
+        if (file.meta.version === undefined && !old.customJar && old.version) missing.version = old.version;
+        if (Object.keys(missing).length || !fs.existsSync(path.join(source, WORLD_FILE))) {
+          writeWorldFile(source, missing);
+        }
       }
 
       if (!guildId || !target || !backupsTarget) {
         logger.warn(`The world "${folder}" is not in a guild: use world move to give it one`);
+        continue;
+      }
+      if (isServerFile(folder)) {
+        logger.warn(`The world "${folder}" is named like a file of the server, so it stays out of the folder of `
+          + `the guild ${guildId}: rename its folder, then use world move`);
+        continue;
+      }
+      // The guild folder would be made inside the world
+      const guildFolder = path.join(root, guildId);
+      if (guildId === folder || fs.existsSync(path.join(guildFolder, "level.dat"))) {
+        logger.error(new Error(`${guildFolder} is a world`), `Cannot move the world "${folder}" into the folder `
+          + `of the guild ${guildId}, which is a world named like the guild: rename the folder of that world`);
         continue;
       }
 

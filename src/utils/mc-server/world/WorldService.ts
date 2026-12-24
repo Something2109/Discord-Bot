@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { WorldInfo } from "../../web/types";
 import { SaveError, SaveWorld } from "../WorldSave";
+import { isServerFile } from "./guildFolder";
 import { WorldBackups } from "./WorldBackups";
 import { readWorldFile, WORLD_FILE, writeWorldFile } from "./WorldFile";
 import { GUILD_FOLDER, isGuildId, parseWorldId, worldId } from "./worldId";
@@ -53,6 +54,8 @@ class WorldService {
     const { guildId, folder } = parseWorldId(id);
     if (guildId && !isGuildId(guildId)) return undefined;
     if (!FOLDER.test(folder)) return undefined;
+    // The folders and files of the server beside the worlds of a guild
+    if (guildId && isServerFile(folder)) return undefined;
 
     const parent = path.join(this.root, guildId);
     return { guild: guildId, folder, dir: path.join(parent, folder), parent };
@@ -68,6 +71,8 @@ class WorldService {
   private scanFolder(parent: string, guild: string, found: World[]) {
     for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      // An empty plugins or mods folder would look like a new world
+      if (guild && isServerFile(entry.name)) continue;
 
       const dir = path.join(parent, entry.name);
       const levelFile = path.join(dir, "level.dat");
@@ -229,10 +234,12 @@ class WorldService {
     }
     // Until the server saves it, the empty folder would be taken for a guild folder
     if (!guildId && isGuildId(folder)) return "A world not in a server cannot be named like a server id";
+    if (guildId && isServerFile(folder)) return `The name ${folder} is used by the server, choose another one`;
 
     const place = this.mustPlace(worldId(guildId, folder));
     if (fs.existsSync(place.dir)) return `The folder ${folder} already exists`;
 
+    // What it copies has the names of the server files, which no world has
     if (guildId) this.prepareGuild?.(guildId);
     fs.mkdirSync(place.dir, { recursive: true });
     if (name) writeWorldFile(place.dir, { name });
@@ -255,6 +262,9 @@ class WorldService {
     if (this.isBusy(id)) return `The world ${id} is being copied, try again in a moment`;
     if (from.guild === guildId) return `The world ${id} is already in this server`;
     if (!guildId && isGuildId(from.folder)) return "A world not in a server cannot be named like a server id";
+    if (guildId && isServerFile(from.folder)) {
+      return `The name ${from.folder} is used by the server, rename the folder of the world first`;
+    }
 
     const targetId = worldId(guildId, from.folder);
     const to = this.mustPlace(targetId);
@@ -262,6 +272,7 @@ class WorldService {
       return `${guildId ? `The server ${guildId}` : "The root"} already has a world in the folder ${from.folder}`;
     }
 
+    // What it copies has the names of the server files, which no world has
     if (guildId) this.prepareGuild?.(guildId);
     fs.mkdirSync(to.parent, { recursive: true });
     fs.renameSync(from.dir, to.dir);

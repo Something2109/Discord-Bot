@@ -305,4 +305,27 @@ describe("WorldService", () => {
     assert.ok(typeof result !== "string" && result.movedTo?.startsWith(path.join(root, G1, ".trash")));
     assert.ok(fs.existsSync(path.join(root, G1, "w1", "level.dat")));
   });
+
+  it("does not take the folders the server makes in a guild folder for worlds", () => {
+    makeWorld(`${G1}/a`);
+    for (const name of ["mods", "Plugins", "config"]) fs.mkdirSync(path.join(root, G1, name));
+    assert.deepEqual(worlds.list().map((w) => w.id), [`${G1}/a`]);
+    assert.match(String(worlds.trash(`${G1}/mods`)), /No world/);
+    assert.ok(fs.existsSync(path.join(root, G1, "mods")));
+  });
+
+  it("refuses to create or move a world named like a file of the server", () => {
+    // Like a custom jar, whose folders are copied into the guild folder
+    worlds = new WorldService(root, undefined, undefined, undefined, (guildId) => {
+      fs.mkdirSync(path.join(root, guildId, "config"), { recursive: true });
+      fs.writeFileSync(path.join(root, guildId, "server.properties"), "");
+    });
+    for (const folder of ["config", "server.properties", "MODS"]) {
+      assert.match(String(worlds.create(G1, folder)), /used by the server/, folder);
+    }
+    assert.deepEqual(worlds.list(G1), []);
+    makeWorld("plugins");
+    assert.match(String(worlds.move("plugins", G1)), /used by the server/);
+    assert.ok(fs.existsSync(path.join(root, "plugins", "level.dat")));
+  });
 });

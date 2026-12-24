@@ -328,4 +328,13 @@ describe("WorldService", () => {
     assert.match(String(worlds.move("plugins", G1)), /used by the server/);
     assert.ok(fs.existsSync(path.join(root, "plugins", "level.dat")));
   });
+
+  it("refuses a world folder ending with a dot or a space, which Windows would drop", () => {
+    for (const folder of ["mods.", "config ", "survival.", "a. "]) {
+      assert.match(String(worlds.create(G1, folder)), /cannot end with/, JSON.stringify(folder));
+    }
+    assert.deepEqual(worlds.list(G1), []);
+    assert.ok(!fs.existsSync(path.join(root, G1, "mods")));
+    assert.ok(typeof worlds.create(G1, "v1.2 test") !== "string", "a dot or a space inside the name is fine");
+  });
 });

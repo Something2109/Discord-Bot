@@ -42,12 +42,20 @@ type Manifest = {
 };
 
 /**
+ * Where a version was found: in the store, or downloaded.
+ */
+type EnsureResult = {
+  version: string;
+  from: "store" | "download";
+};
+
+/**
  * How a version was installed: it was already the current one,
  * it was in the store, or it was downloaded.
  */
 type InstallResult = {
   version: string;
-  from: "current" | "store" | "download";
+  from: "current" | EnsureResult["from"];
 };
 
 /**
@@ -55,10 +63,9 @@ type InstallResult = {
  *
  *   <directory>/versions/<version>/server.jar
  *   <directory>/versions/<version>/version.json
- *   <directory>/current-version
  *
- * A jar given in MC_DIR is used as it is instead, and an old server.jar
- * in the directory is used until a version is installed.
+ * Each world picks its version. A jar given in MC_DIR is used as it is instead.
+ * The current-version file of an older bot is still read.
  */
 class ServerJar {
   private manifest?: { data: Manifest; time: number };
@@ -89,7 +96,10 @@ class ServerJar {
     return path.join(this.directory, "server.jar");
   }
 
-  private jarOf(version: string) {
+  /**
+   * The jar of a version of the store, stored or not.
+   */
+  fileOf(version: string) {
     return path.join(this.storePath, version, "server.jar");
   }
 
@@ -97,16 +107,14 @@ class ServerJar {
     return path.join(this.storePath, version, "version.json");
   }
 
-  /**
-   * The jar the server runs, undefined if there is none yet.
-   */
+  // Kept until the commands move to versions per world
   get file(): string | undefined {
     if (this.customJar) return this.customJar;
     const current = this.installed;
-    if (current) return this.jarOf(current.version);
-    return fs.existsSync(this.legacyJar) ? this.legacyJar : undefined;
+    return current ? this.fileOf(current.version) : undefined;
   }
 
+  // Kept until the commands move to versions per world
   get exists() {
     const file = this.file;
     return !!file && fs.existsSync(file);
@@ -116,17 +124,22 @@ class ServerJar {
    * True if the jar is the owner's, not one of the store.
    */
   get isCustom() {
-    return !!this.customJar || (!this.installed && this.exists);
+    return !!this.customJar;
+  }
+
+  // Kept until the commands move to versions per world
+  get installed(): InstalledJar | undefined {
+    if (this.customJar) return undefined;
+    const version = this.legacyVersion();
+    return version ? this.info(version) : undefined;
   }
 
   /**
-   * The current version of the store, undefined without one.
+   * The version an older bot chose for every world, read only to move the worlds.
    */
-  get installed(): InstalledJar | undefined {
-    if (this.customJar) return undefined;
+  legacyVersion(): string | undefined {
     try {
-      const version = fs.readFileSync(this.currentFile, "utf8").trim();
-      return this.cachedInfo(version);
+      return fs.readFileSync(this.currentFile, "utf8").trim() || undefined;
     } catch (error) {
       // No file means no version was chosen yet
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
@@ -143,11 +156,11 @@ class ServerJar {
     if (!fs.existsSync(this.storePath)) return [];
     return fs
       .readdirSync(this.storePath)
-      .map((version) => this.cachedInfo(version))
+      .map((version) => this.info(version))
       .filter((info): info is InstalledJar => info !== undefined)
       .map((info) => ({
         ...info,
-        size: fs.statSync(this.jarOf(info.version)).size,
+        size: fs.statSync(this.fileOf(info.version)).size,
       }))
       .sort((a, b) => (b.downloaded ?? "").localeCompare(a.downloaded ?? ""));
   }
@@ -190,23 +203,37 @@ class ServerJar {
    */
   async isOlder(first: string, second: string) {
     const time = async (id: string) =>
-      this.cachedInfo(id)?.releaseTime ?? (await this.find(id))?.releaseTime;
+      this.info(id)?.releaseTime ?? (await this.find(id))?.releaseTime;
     const [a, b] = await Promise.all([time(first), time(second)]);
     return !!a && !!b && a < b;
   }
 
   /**
-   * Install the latest release.
+   * The latest release of Mojang, or without Mojang the stored version that came out last.
    */
+  async newestRelease(): Promise<string> {
+    try {
+      return (await this.latest()).release;
+    } catch (error) {
+      const newest = this.cached
+        .filter((info) => info.releaseTime)
+        .sort((a, b) => b.releaseTime!.localeCompare(a.releaseTime!))[0];
+      if (!newest) throw new Error("cannot reach Mojang and no version is downloaded yet");
+      logger.warn(`Using ${newest.version}, the newest downloaded version: ${(error as Error).message}`);
+      return newest.version;
+    }
+  }
+
+  // Kept until the commands move to versions per world
   async update() {
     return this.install((await this.latest()).release);
   }
 
   /**
-   * Make a version the current one, downloading it if not in the store.
+   * Make sure a version is in the store, downloading it if missing.
    * A stored jar is checked first, a damaged one is downloaded again.
    */
-  async install(id: string): Promise<InstallResult> {
+  async ensure(id: string): Promise<EnsureResult> {
     if (this.customJar) {
       throw new Error(
         `MC_DIR points to the jar ${this.customJar}, which the bot does not change`
@@ -218,25 +245,28 @@ class ServerJar {
 
     this.installing = id;
     try {
-      const wasCurrent = this.installed?.version === id;
-      if (await this.verify(id)) {
-        this.select(id);
-        return { version: id, from: wasCurrent ? "current" : "store" };
-      }
-
+      if (await this.verify(id)) return { version: id, from: "store" };
       await this.download(id);
-      this.select(id);
       return { version: id, from: "download" };
     } finally {
       this.installing = undefined;
     }
   }
 
+  // Kept until the commands move to versions per world
+  async install(id: string): Promise<InstallResult> {
+    const wasCurrent = this.installed?.version === id;
+    const result = await this.ensure(id);
+    this.select(id);
+    return wasCurrent && result.from === "store" ? { version: id, from: "current" } : result;
+  }
+
   /**
-   * Remove a version from the store, but not the current one.
+   * Remove a version from the store.
    */
   remove(id: string) {
-    if (!this.cachedInfo(id)) throw new Error(`${id} is not in the store`);
+    if (!this.info(id)) throw new Error(`${id} is not in the store`);
+    // Until the commands move to versions per world, the current one still runs
     if (this.installed?.version === id) {
       throw new Error(`${id} is the current version, install another first`);
     }
@@ -246,11 +276,8 @@ class ServerJar {
     fs.rmSync(path.join(this.storePath, id), { recursive: true, force: true });
   }
 
-  /**
-   * Make sure there is a jar to run: check the current version,
-   * or download the latest release if there is no jar at all.
-   */
-  async ensure() {
+  // Kept until the commands move to versions per world
+  async ensureCurrent() {
     if (this.customJar) {
       if (!fs.existsSync(this.customJar)) {
         throw new Error(`The jar ${this.customJar} set in MC_DIR does not exist`);
@@ -259,26 +286,27 @@ class ServerJar {
     }
 
     const current = this.installed;
-    if (current) {
-      // Downloaded again if damaged
-      await this.install(current.version);
-    } else if (!fs.existsSync(this.legacyJar)) {
-      await this.update();
-    }
+    // Downloaded again if damaged
+    if (current) await this.install(current.version);
+    else await this.update();
   }
 
   /**
    * Move the server.jar installed by an older bot into the store.
    */
   private migrate() {
+    if (!fs.existsSync(this.legacyJar)) return;
     const oldInfo = `${this.legacyJar}.version.json`;
-    if (!fs.existsSync(this.legacyJar) || !fs.existsSync(oldInfo)) return;
+    // The bot cannot tell which version a jar without its file is, so it no longer runs it
+    const unmovable = (reason: string) =>
+      logger.warn(`${this.legacyJar} is no longer run (${reason}): set MC_DIR to it to keep running it`);
+    if (!fs.existsSync(oldInfo)) return unmovable("its version is unknown");
 
     try {
       const info: InstalledJar = JSON.parse(fs.readFileSync(oldInfo, "utf8"));
-      if (!this.cachedInfo(info.version)) {
-        fs.mkdirSync(path.dirname(this.jarOf(info.version)), { recursive: true });
-        fs.renameSync(this.legacyJar, this.jarOf(info.version));
+      if (!this.info(info.version)) {
+        fs.mkdirSync(path.dirname(this.fileOf(info.version)), { recursive: true });
+        fs.renameSync(this.legacyJar, this.fileOf(info.version));
         fs.writeFileSync(this.infoOf(info.version), JSON.stringify(info));
       } else {
         fs.rmSync(this.legacyJar);
@@ -286,10 +314,11 @@ class ServerJar {
       fs.rmSync(oldInfo);
       if (!this.installed) this.select(info.version);
     } catch (error) {
-      logger.warn(`Left ${this.legacyJar} as a jar of the owner: ${(error as Error).message}`);
+      unmovable((error as Error).message);
     }
   }
 
+  // Kept until the commands move to versions per world
   private select(id: string) {
     fs.mkdirSync(this.directory, { recursive: true });
     fs.writeFileSync(this.currentFile, id);
@@ -298,8 +327,8 @@ class ServerJar {
   /**
    * The information of a stored version, undefined if it is not stored.
    */
-  private cachedInfo(id: string): InstalledJar | undefined {
-    if (!id || !fs.existsSync(this.jarOf(id))) return undefined;
+  info(id: string): InstalledJar | undefined {
+    if (!id || !fs.existsSync(this.fileOf(id))) return undefined;
     try {
       const info: InstalledJar = JSON.parse(fs.readFileSync(this.infoOf(id), "utf8"));
       return info.version === id && info.sha1 ? info : undefined;
@@ -313,10 +342,10 @@ class ServerJar {
    * True if the version is stored and its jar has the expected hash.
    */
   private async verify(id: string) {
-    const info = this.cachedInfo(id);
+    const info = this.info(id);
     if (!info) return false;
     const hash = crypto.createHash("sha1");
-    await pipeline(fs.createReadStream(this.jarOf(id)), hash);
+    await pipeline(fs.createReadStream(this.fileOf(id)), hash);
     return hash.digest("hex") === info.sha1;
   }
 
@@ -363,7 +392,7 @@ class ServerJar {
       throw new Error(`The version ${id} has no server download`);
     }
 
-    const jar = this.jarOf(id);
+    const jar = this.fileOf(id);
     const temporary = `${jar}.download`;
     fs.mkdirSync(path.dirname(jar), { recursive: true });
 

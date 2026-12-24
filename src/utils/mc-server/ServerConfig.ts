@@ -103,7 +103,7 @@ class ServerConfig {
       fs.writeFileSync(eula, "eula=true\n");
     }
 
-    await this.Jar.ensure();
+    await this.Jar.ensureCurrent();
   }
 
   /**

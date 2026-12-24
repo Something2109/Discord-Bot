@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -6,6 +7,18 @@ import { Config } from "../Config";
 import { ServerConfig } from "./ServerConfig";
 
 const configFrom = (env: NodeJS.ProcessEnv) => new ServerConfig(new Config(env));
+
+/**
+ * Store a version in the folder of a server, so nothing is downloaded.
+ */
+function storeVersion(directory: string) {
+  const folder = path.join(directory, "versions", "1.30");
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "server.jar"), "jar");
+  const sha1 = crypto.createHash("sha1").update("jar").digest("hex");
+  fs.writeFileSync(path.join(folder, "version.json"), JSON.stringify({ version: "1.30", sha1 }));
+  fs.writeFileSync(path.join(directory, "current-version"), "1.30");
+}
 
 describe("ServerConfig", () => {
   let root: string;
@@ -51,7 +64,7 @@ describe("ServerConfig", () => {
   });
 
   it("reads the settings and falls back on bad values", () => {
-    fs.writeFileSync(path.join(root, "server.jar"), "jar");
+    storeVersion(root);
     const config = configFrom({
       MC_DIR: root,
       MC_GUI: "true",
@@ -94,7 +107,7 @@ describe("ServerConfig", () => {
       MC_WORLD_DIR: path.join(root, "worlds"),
     });
     fs.mkdirSync(config.Directory);
-    fs.writeFileSync(path.join(config.Directory, "server.jar"), "jar");
+    storeVersion(config.Directory);
 
     await config.prepare();
     assert.ok(fs.existsSync(config.WorldPath));

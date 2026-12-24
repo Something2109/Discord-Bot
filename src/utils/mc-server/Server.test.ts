@@ -65,8 +65,13 @@ describe("Server", () => {
       ...env,
     }));
     fs.mkdirSync(config.Directory, { recursive: true });
-    // A jar put there by hand, so nothing is downloaded
-    fs.writeFileSync(path.join(config.Directory, "server.jar"), "jar");
+    // A version already stored, so nothing is downloaded
+    const folder = path.join(config.Directory, "versions", "1.30");
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "server.jar"), "jar");
+    const sha1 = crypto.createHash("sha1").update("jar").digest("hex");
+    fs.writeFileSync(path.join(folder, "version.json"), JSON.stringify({ version: "1.30", sha1 }));
+    fs.writeFileSync(path.join(config.Directory, "current-version"), "1.30");
 
     const server = new Server(config, spawner);
     servers.push(server);

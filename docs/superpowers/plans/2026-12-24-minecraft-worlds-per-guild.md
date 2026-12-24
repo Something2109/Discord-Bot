@@ -27,6 +27,8 @@ mover puts the old worlds in place, reading the old database tables, which stay.
   not in a guild.
 - Nothing of the old data is deleted: old tables, `MC_DIR/current-version` and the old shared files in `MC_DIR` stay.
 - Help pages are in Vietnamese and English, like the other `_helpTexts.ts`.
+- Every task leaves `npm test` passing: update the callers it breaks in the same task, in the smallest way; later
+  tasks finish them.
 - Run tests: `npm test` (compiles, then mocha on `dist/**/*.test.js`). One file:
   `npm run compile && npx mocha dist/<path>.test.js`.
 
@@ -161,8 +163,9 @@ it("never chooses a world not in a guild", () => { /* only "old" exists: choose(
   "missing" world any more without a record: drop that status from `list`, keep it in the type for the web panel.
   `create` validates the guild id and the folder (today's regex). `move` refuses an orphan server, a running or busy
   world, the same guild, and an existing target folder.
-- [ ] **Step 4: Run the tests to see them pass** (the rest of the project does not compile yet; run only this file once
-  Tasks 3 to 8 compile, or keep the old callers compiling with temporary casts removed in Task 8).
+- [ ] **Step 4: Update the callers** (`world/*` commands, `mc-server start`, `ServerPanel`, `checkGuild`, `instance.ts`,
+  `web/index.ts`, `WorldRow.tsx`) to pass ids, and delete `src/commands/world/allow.ts` and `deny.ts` (their saved
+  permission rules are removed and logged by `removeExcept` in `app.ts`). Run `npm test` and expect PASS.
 - [ ] **Step 5: Commit** — `find the worlds in the folders of the guilds, with their file`
 
 ### Task 3: Guild folder and the last worlds
@@ -375,8 +378,6 @@ it("writes eula.txt in the guild folder", async () => { /* exists in worldDir/G1
   `src/commands/mc-server/start.ts`, `src/commands/mc-version/{_group,install,update,current,list,cached,remove,
   _helpTexts}.ts`, `src/utils/mc-server/ServerPanel.ts`, `src/utils/mc-server/ChatBridge.ts` (only if types need it)
 - Create: `src/commands/world/move.ts`, `src/utils/mc-server/world/targetWorld.ts`
-- Delete: `src/commands/world/allow.ts`, `src/commands/world/deny.ts` (their saved permission rules are removed and
-  logged by `removeExcept` in `app.ts`, nothing to add)
 - Test: `src/utils/mc-server/world/targetWorld.test.ts`
 
 **Interfaces:**

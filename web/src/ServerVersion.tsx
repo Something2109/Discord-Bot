@@ -14,7 +14,8 @@ export function ServerVersion({ server, worlds }: ServerVersionProps) {
   // The running world, else the first, until another is chosen or once the chosen one is gone
   const world =
     worlds.find((item) => item.id === chosen) ?? worlds.find((item) => item.running) ?? worlds[0];
-  const locked = busy || !world || world.running || !!server.busy;
+  // The bot refuses to change the version of its own jar, so the buttons say it first
+  const locked = busy || !world || world.running || !!server.busy || server.custom;
   const named = world ? [world.id] : [];
 
   const install = (event: FormEvent) => {
@@ -46,7 +47,7 @@ export function ServerVersion({ server, worlds }: ServerVersionProps) {
           >
             {worlds.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name} ({item.id}) {item.running && "(running)"}
+                {item.name} ({item.id}){item.running ? " (running)" : ""}
               </option>
             ))}
           </select>
@@ -56,7 +57,10 @@ export function ServerVersion({ server, worlds }: ServerVersionProps) {
         {world && <Field name="Version" value={installed} />}
         {server.busy && <Field name="Downloading" value={server.busy} />}
       </dl>
-      {world?.running && <p className="muted">Stop the server to change the version of this world.</p>}
+      {server.custom && <p className="muted">MC_DIR is your own jar: change it in .env to change the version.</p>}
+      {!server.custom && world?.running && (
+        <p className="muted">Stop the server to change the version of this world.</p>
+      )}
       <form className="row" onSubmit={install}>
         <input
           aria-label="Version to install"

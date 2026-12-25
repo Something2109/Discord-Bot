@@ -71,6 +71,13 @@ function moveOldWorldsOnce(): void {
     moveLogger.error(error, "Cannot read the last world of the bot");
   }
   server.world = remembered ?? lastWorld ?? "";
+  if (remembered !== undefined || !lastWorld) return;
+  try {
+    // The console and the version commands default to the remembered world, not the one of the server
+    server.remember?.(lastWorld);
+  } catch (error) {
+    moveLogger.error(error, "Cannot remember the world of the move as the last world");
+  }
 }
 
 server.remember = (id) => {

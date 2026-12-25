@@ -1,3 +1,4 @@
+import type { Surface } from "./command/Command";
 import type { SettingInfo } from "./web/types";
 
 /**
@@ -22,6 +23,8 @@ type Setting = {
   required?: boolean;
   /** Changed by "config set" without restarting, else only in .env. */
   live?: boolean;
+  /** Changed only from the console: the web token must not be enough to run a program of its choice. */
+  consoleOnly?: boolean;
   secret?: boolean;
   /** @returns The value, or an Error saying what is wrong. */
   parse: (text: string) => Value | Error;
@@ -61,7 +64,7 @@ const SETTINGS: Setting[] = [
   { name: "token", env: "TOKEN", description: "The Discord bot token", required: true, secret: true, parse: botToken },
   { name: "mc.dir", env: "MC_DIR", description: "The server folder, or your own .jar file", fallback: "mc-server", parse: text },
   { name: "mc.world_dir", env: "MC_WORLD_DIR", description: "The folder holding the worlds", fallback: "world", parse: text },
-  { name: "mc.java", env: "MC_JAVA", description: "The java program running the server", fallback: "java", live: true, parse: text },
+  { name: "mc.java", env: "MC_JAVA", description: "The java program running the server", fallback: "java", live: true, consoleOnly: true, parse: text },
   { name: "mc.init_memory", env: "MC_INIT_MEMORY", description: "The memory the server starts with (MB)", fallback: 2048, live: true, parse: megabytes },
   { name: "mc.max_memory", env: "MC_MAX_MEMORY", description: "The most memory the server takes (MB)", fallback: 4096, live: true, parse: megabytes },
   { name: "mc.gui", env: "MC_GUI", description: "Show the window of the server", fallback: false, live: true, parse: boolean },
@@ -72,7 +75,7 @@ const SETTINGS: Setting[] = [
   { name: "mc.address", env: "MC_ADDRESS", description: "The address players connect to, with the port if needed", live: true, parse: text },
   { name: "web.port", env: "WEB_PORT", description: "The port of the web panel, closed if not set", parse: port },
   { name: "web.token", env: "WEB_TOKEN", description: "The password of the web panel", secret: true, parse: webToken },
-  { name: "web.host", env: "WEB_HOST", description: "The address the web panel listens on", fallback: "0.0.0.0", parse: text },
+  { name: "web.host", env: "WEB_HOST", description: "The address the web panel listens on", fallback: "127.0.0.1", parse: text },
 ];
 
 /** A bot token starts with the bot id in base64. */
@@ -149,10 +152,11 @@ class Config {
    * Save a new value of a live setting.
    * @returns Why it is refused, if it is.
    */
-  set(name: string, value: string): string | undefined {
+  set(name: string, value: string, from: Surface = "cli"): string | undefined {
     const setting = SETTINGS.find((item) => item.name === name);
     if (!setting) return `There is no setting ${name}`;
     if (!setting.live) return `${name} is only read at the start, change ${setting.env} in .env and restart the bot`;
+    if (setting.consoleOnly && from !== "cli") return `${name} can be changed only from the console of the bot`;
     if (!this.store) return "The settings cannot be saved now";
 
     const parsed = setting.parse(value.trim());

@@ -46,7 +46,8 @@ export function WorldRow({ world, guilds, serverRunning, busy, send }: WorldRowP
   return (
     <li className="card">
       <strong>
-        {world.name} {world.running && "(running)"}
+        {world.name}
+        {world.running ? " (running)" : ""}
       </strong>
       <div className="muted">
         {world.folder} · {STATUS_TEXT[world.status]}

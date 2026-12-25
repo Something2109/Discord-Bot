@@ -13,6 +13,8 @@ describe("WebPanel", () => {
   let base: string;
   const ran: [string, string | undefined][] = [];
   const audits: string[] = [];
+  const failures: unknown[] = [];
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "panel-"));
 
   before(async () => {
@@ -21,12 +23,14 @@ describe("WebPanel", () => {
       log: (after) => ({ lines: [{ id: after + 1, text: "line" }], last: after + 1 }),
       images: new ImageStore(folder),
       run: async (line, guildId) => {
+        if (line === "crash") throw new Error("ENOENT C:/secret/folder");
         ran.push([line, guildId]);
         return { description: `Ran ${line}`, buttons: [{ label: "Stop", command: "mc-server stop" }] };
       },
       state: async (guildId) => ({ guildId: guildId ?? null }),
       knowsGuild: (guildId) => guildId === "g1",
       audit: (message) => audits.push(message),
+      fail: (error) => failures.push(error),
     });
     server = app.listen(0, "127.0.0.1");
     await new Promise((resolve) => server.once("listening", resolve));
@@ -62,12 +66,23 @@ describe("WebPanel", () => {
       fetch(`${base}/api/images?name=${encodeURIComponent(name)}`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream" },
-        body: "data",
+        body: PNG,
       });
     assert.equal((await upload("cat.png", TOKEN)).status, 200);
     assert.equal((await upload("../cat.png", TOKEN)).status, 400);
-    assert.equal(await (await request("/api/images/cat.png", { token: TOKEN })).text(), "data");
+    const shown = await (await request("/api/images/cat.png", { token: TOKEN })).arrayBuffer();
+    assert.equal(shown.byteLength, PNG.length);
     assert.equal((await request("/api/images/cat.png", { token: "" })).status, 401);
+  });
+
+  it("logs a failed command and keeps its inner error from the page", async () => {
+    failures.length = 0;
+    const response = await request("/api/command", { token: TOKEN, body: { line: "crash" } });
+    assert.equal(response.status, 500);
+    const { error } = await response.json();
+    assert.doesNotMatch(error, /secret/);
+    assert.match(error, /log of the bot/);
+    assert.match(String(failures[0]), /C:\/secret\/folder/);
   });
 
   it("only opens to the local network and Tailscale", () => {

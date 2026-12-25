@@ -34,7 +34,8 @@ const unknownWorlds = (root: string, known: Set<string>): Entry[] => {
   if (!isDirectory(root)) return [];
   return fs
     .readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !known.has(entry.name))
+    // A hidden folder is a world stepping aside or the backups, never a world of its own
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && !known.has(entry.name))
     .filter((entry) => fs.existsSync(path.join(root, entry.name, "level.dat")))
     .map((entry) => ({ folder: entry.name, guilds: [] }));
 };
@@ -68,6 +69,23 @@ export function moveOldWorlds(root: string, old: OldWorlds, logger: MoveLogger):
     const target = guildId === undefined ? undefined : path.join(root, guildId, folder);
     const backups = path.join(root, BACKUPS, folder);
     const backupsTarget = guildId === undefined ? undefined : path.join(root, guildId, BACKUPS, folder);
+    // A world named like its own guild cannot hold the folder of that guild: it steps aside first, under a
+    // name the next start finds again if the bot stops in between
+    const aside = guildId === folder ? path.join(root, `.${folder}-moving`) : undefined;
+
+    if (aside && target && backupsTarget && isDirectory(aside) && !fs.existsSync(target)) {
+      try {
+        prepareGuildFolder(root, folder, { serverDir: old.serverDir, customJar: old.customJar, copyLists: true });
+        fs.renameSync(aside, target);
+        if (fs.existsSync(backups) && !fs.existsSync(backupsTarget)) moveBackups(backups, backupsTarget);
+        logger.log(`Moved the world "${folder}" into the folder of the guild ${guildId}`);
+      } catch (error) {
+        logger.error(error, `Cannot move the world "${folder}" from ${aside}; it and the worlds after it stay `
+          + "where they are");
+        return result();
+      }
+      continue;
+    }
 
     if (!isDirectory(source)) {
       // Gone from the root means moved before; a crash between the two renames left only its backups behind
@@ -96,6 +114,7 @@ export function moveOldWorlds(root: string, old: OldWorlds, logger: MoveLogger):
       const hasBackups = fs.existsSync(backups);
       // Checked before anything changes, so a world is never left half moved
       if (target && fs.existsSync(target)) throw new Error(`${target} already exists`);
+      if (aside && fs.existsSync(aside)) throw new Error(`${aside} already exists`);
       if (backupsTarget && hasBackups && fs.existsSync(backupsTarget)) {
         throw new Error(`${backupsTarget} already exists`);
       }
@@ -127,14 +146,15 @@ export function moveOldWorlds(root: string, old: OldWorlds, logger: MoveLogger):
       }
       // The guild folder would be made inside the world
       const guildFolder = path.join(root, guildId);
-      if (guildId === folder || fs.existsSync(path.join(guildFolder, "level.dat"))) {
+      if (!aside && fs.existsSync(path.join(guildFolder, "level.dat"))) {
         logger.error(new Error(`${guildFolder} is a world`), `Cannot move the world "${folder}" into the folder `
           + `of the guild ${guildId}, which is a world named like the guild: rename the folder of that world`);
         continue;
       }
 
+      if (aside) fs.renameSync(source, aside);
       prepareGuildFolder(root, guildId, { serverDir: old.serverDir, customJar: old.customJar, copyLists: true });
-      fs.renameSync(source, target);
+      fs.renameSync(aside ?? source, target);
       worldMoved = true;
       if (hasBackups) moveBackups(backups, backupsTarget);
       logger.log(`Moved the world "${folder}" into the folder of the guild ${guildId}`);

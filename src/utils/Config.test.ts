@@ -81,6 +81,21 @@ describe("Config", () => {
     assert.equal(config.get("mc.max_memory"), 3072);
   });
 
+  it("lets only the console change the program the server runs", () => {
+    const config = new Config({ TOKEN });
+    config.store = memoryStore();
+
+    assert.match(config.set("mc.java", "C:/evil.exe", "web")!, /only from the console/);
+    assert.equal(config.get("mc.java"), "java");
+    assert.equal(config.set("mc.timeout", "10", "web"), undefined);
+    assert.equal(config.set("mc.java", "C:/jdk/bin/java.exe", "cli"), undefined);
+    assert.equal(config.get("mc.java"), "C:/jdk/bin/java.exe");
+  });
+
+  it("listens only on this computer when WEB_HOST is not set", () => {
+    assert.equal(new Config({ TOKEN }).get("web.host"), "127.0.0.1");
+  });
+
   it("ignores a saved value made bad, and hides the secrets", () => {
     const config = new Config({ TOKEN, WEB_TOKEN: "a long web password" });
     config.store = memoryStore();

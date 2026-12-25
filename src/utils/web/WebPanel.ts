@@ -19,6 +19,8 @@ type PanelOptions = {
   knowsGuild: (guildId: string) => boolean;
   /** Told each command run, with the address of who ran it. */
   audit?: (message: string) => void;
+  /** Told the errors kept from the page, since they may show the folders of the computer. */
+  fail?: (error: unknown) => void;
 };
 
 /** Wrong tokens allowed from one address before it waits. */
@@ -52,7 +54,7 @@ function sameToken(given: string, token: string) {
  * A control panel for the local network, running the commands of the bot
  * as its owner, behind a token.
  */
-function createWebPanel({ token, state, run, log, images, knowsGuild, audit }: PanelOptions) {
+function createWebPanel({ token, state, run, log, images, knowsGuild, audit, fail }: PanelOptions) {
   const app = express();
   app.disable("x-powered-by");
   const failures = new Map<string, { count: number; until: number }>();
@@ -137,7 +139,8 @@ function createWebPanel({ token, state, run, log, images, knowsGuild, audit }: P
       res.status(404).json({ error: "The bot is not in this server" });
       return;
     }
-    audit?.(`${req.socket.remoteAddress} ran "${line}"${args.length ? ` with ${JSON.stringify(args)}` : ""}${guildId ? ` in ${guildId}` : ""}`);
+    const given = args.length ? ` with ${JSON.stringify(args)}` : "";
+    audit?.(`${req.socket.remoteAddress} ran "${line}"${given}${guildId ? ` in ${guildId}` : ""}`);
     try {
       res.json({ result: await run(line, guildId, args) });
     } catch (error) {
@@ -168,7 +171,14 @@ function createWebPanel({ token, state, run, log, images, knowsGuild, audit }: P
 
   app.use("/api", api);
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    res.status(500).json({ error: error instanceof Error ? error.message : String(error) });
+    // A bad request, like a body too large, is the fault of the page and says nothing of the computer
+    const status = (error as { status?: unknown })?.status;
+    if (typeof status === "number" && status >= 400 && status < 500) {
+      res.status(status).json({ error: error instanceof Error ? error.message : "Bad request" });
+      return;
+    }
+    fail?.(error);
+    res.status(500).json({ error: "The command failed, see the log of the bot" });
   });
   return app;
 }

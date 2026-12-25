@@ -37,7 +37,8 @@ describe("messageCreate", () => {
   type Answer = { content: string; files?: string[]; allowedMentions: { users: string[]; repliedUser: boolean } };
 
   /** @returns How many times the bot replied. */
-  async function say(where: { id?: string; parentId?: string; roles?: string[] | null; content?: string } = {}) {
+  type Where = { id?: string; parentId?: string; roles?: string[] | null; content?: string; bot?: boolean };
+  async function say(where: Where = {}) {
     return (await answers(where)).length;
   }
 
@@ -46,14 +47,15 @@ describe("messageCreate", () => {
     parentId = undefined as string | undefined,
     roles = [] as string[] | null,
     content = "bad",
-  } = {}) {
+    bot = false,
+  }: Where = {}) {
     const replies: Answer[] = [];
     await execute({
       guild: { id: "g1" },
       content,
       // Not a person talking: the chat of the game is left out of this test
       system: true,
-      author: { id: "u1", bot: false, toString: () => "<@u1>" },
+      author: { id: "u1", bot, toString: () => "<@u1>" },
       client: { user: { id: "bot" } },
       channelId: id,
       channel: { id, parentId: parentId ?? "category", isThread: () => parentId !== undefined },
@@ -67,6 +69,23 @@ describe("messageCreate", () => {
     assert.equal(await say(), 1);
     assert.equal(await say({ roles: null }), 1);
     assert.equal(Database.get("g1")!.words.ranking()[0].count, 2);
+  });
+
+  it("neither counts nor answers another bot, which could answer back forever", async () => {
+    const before = Database.get("g1")!.words.ranking()[0]?.count ?? 0;
+    assert.equal(await say({ bot: true }), 0);
+    assert.equal(Database.get("g1")!.words.ranking()[0]?.count ?? 0, before);
+  });
+
+  it("cuts an answer longer than Discord takes", async () => {
+    const data = Database.get("g1")!;
+    data.words.add("long");
+    data.chances.set(100, { word: "long" });
+    data.sentences.add("x".repeat(1999));
+    const long = data.sentences.all().find(({ sentence }) => sentence.length === 1999)!;
+    data.sentences.bind(["long"], [long.id]);
+    const [answer] = await answers({ content: "long" });
+    assert.ok(answer.content.length <= 2000, String(answer.content.length));
   });
 
   it("stays silent in an exempt channel, its threads and for an exempt role", async () => {

@@ -37,6 +37,22 @@ describe("Discord render", () => {
     assert.deepEqual(embed.fields, [{ name: "1. Song", value: "https://youtu.be/x" }]);
   });
 
+  it("cuts a text longer than Discord takes, saying so, instead of failing the reply", () => {
+    const content = render("x".repeat(3000)).content!;
+    assert.equal(content.length, 2000);
+    assert.match(content, /…$/);
+
+    const embed = render({
+      title: "t".repeat(300),
+      description: "d".repeat(5000),
+      fields: [{ name: "n".repeat(300), value: "v".repeat(2000) }],
+    }).embeds![0] as { title: string; description: string; fields: { name: string; value: string }[] };
+    assert.equal(embed.title.length, 256);
+    assert.equal(embed.description.length, 4096);
+    assert.equal(embed.fields[0].name.length, 256);
+    assert.equal(embed.fields[0].value.length, 1024);
+  });
+
   it("keeps at most 25 fields and tells how many are left", () => {
     const fields = Array.from({ length: 30 }, (_, i) => ({
       name: `#${i}`,

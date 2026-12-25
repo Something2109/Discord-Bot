@@ -5,9 +5,10 @@ module.exports = {
   name: Events.VoiceStateUpdate,
   execute(oldState: VoiceState) {
     const members = oldState.channel?.members;
+    if (!members?.has(oldState.client.user.id)) return;
 
-    // Leave when the bot is the last one in the voice channel of this guild
-    if (members?.size === 1 && members.has(oldState.client.user.id)) {
+    // Leave when nobody is left to listen in the voice channel of the bot, other bots not counted
+    if ([...members.values()].every((member) => member.user.bot)) {
       MusicManager.destroy(oldState.guild.id);
     }
   },

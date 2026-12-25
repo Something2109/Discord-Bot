@@ -6,15 +6,17 @@ import { chatText } from "../utils/mc-server/chatText";
 import { chatBridge } from "../utils/mc-server/instance";
 import { countWords } from "../utils/words/countWords";
 import { planAnswer } from "../utils/words/planAnswer";
+import { LIMITS, cut } from "../utils/Updater";
 
 module.exports = {
   name: Events.MessageCreate,
   async execute(message: Message) {
     const guildData = Database.get(message.guild?.id);
-    if (!guildData || message.author.id === message.client.user.id) return;
+    // Answering another bot could make the two answer each other forever
+    if (!guildData || message.author.bot) return;
 
-    // Other bots and the notices of Discord are not people talking
-    if (!message.author.bot && !message.system) {
+    // The notices of Discord are not people talking
+    if (!message.system) {
       chatBridge.fromDiscord({
         guildId: guildData.id,
         channelId: message.channelId,
@@ -40,7 +42,8 @@ module.exports = {
     const sentence = reply?.sentence || (file ? "" : plan.fallback ?? "");
     const mentions = plan.author ? `${message.author}` : plan.tagged.map(userMention).join(" ");
     const answer = {
-      content: sentence ? `${sentence}, ${mentions}` : mentions,
+      // The tags stay whole at the end, the sentence gives way
+      content: sentence ? `${cut(sentence, Math.max(1, LIMITS.content - mentions.length - 2))}, ${mentions}` : mentions,
       // A saved message must not be able to ping everyone or a role
       allowedMentions: { users: plan.tagged, repliedUser: plan.author },
     };

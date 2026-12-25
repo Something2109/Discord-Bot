@@ -73,8 +73,8 @@ client.login(String(config.get("token"))).catch((error) => {
 
 client
   .existingGuildCheck()
-  .then(() => {
-    for (const guildId in Database.guilds) {
+  .then((guildIds) => {
+    for (const guildId of guildIds) {
       CommandRegistry.updateCommands(guildId);
     }
   })

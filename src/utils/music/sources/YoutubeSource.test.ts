@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { isYoutubeLink, readCookie } from "./Youtube";
+import { isYoutubeLink, readCookie } from "./YoutubeSource";
 
-describe("Youtube", () => {
+describe("YoutubeSource", () => {
   it("knows the links of YouTube, from a phone too, and nothing else", () => {
     for (const link of [
       "https://youtu.be/abc",

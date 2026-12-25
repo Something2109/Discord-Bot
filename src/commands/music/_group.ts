@@ -5,13 +5,14 @@ import {
   Result,
   defineGroup,
 } from "../../utils/command/Command";
-import { AudioInfo, Player } from "../../utils/music/Player";
+import { Player } from "../../utils/music/Player";
+import { AudioInfo } from "../../utils/music/sources/MusicSource";
 import { MusicManager } from "../../utils/music/MusicManager";
 import { formatTime } from "../../utils/music/time";
 import { voiceRefusal } from "../../utils/music/voiceRule";
 
 export default defineGroup({
-  description: "Play music from YouTube",
+  description: "Play music from YouTube and SoundCloud",
   title: "Music Player",
 });
 

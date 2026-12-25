@@ -7,7 +7,7 @@ import type { AnyCommand, Reply, Result } from "../../../utils/command/Command";
 import { buildRows, withValue } from "../../../utils/command/Components";
 import { Database } from "../../../utils/database/Database";
 import { MusicManager } from "../../../utils/music/MusicManager";
-import type { AudioInfo } from "../../../utils/music/Player";
+import type { AudioInfo } from "../../../utils/music/sources/MusicSource";
 import { suggestPlaylists } from "./_group";
 import list from "./list";
 import play from "./play";
@@ -47,12 +47,12 @@ describe("music playlist", () => {
     joined = 0;
     const music = MusicManager.get("g1");
     music.connection.connect = async () => void ++joined;
-    (music.player as any).audioDownloader = {
-      get: async (link: string) => {
+    (music.player as any).library = {
+      find: async (link: string) => {
         asked.push(link);
         return [song("X"), song("Y")];
       },
-      source: () => new Promise(() => {}),
+      stream: () => new Promise(() => {}),
     };
   });
   afterEach(() => {
@@ -83,7 +83,7 @@ describe("music playlist", () => {
   });
 
   it("tells why the songs of a link cannot be read", async () => {
-    (player() as any).audioDownloader.get = async () => {
+    (player() as any).library.find = async () => {
       throw new Error("private video");
     };
     assert.equal(text(await run(save, "mix https://youtu.be/x")), "Cannot read the songs: private video");

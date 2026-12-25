@@ -1,6 +1,6 @@
 import { PermissionFlagsBits } from "discord.js";
 import { GuildContext, defineCommand } from "../../../utils/command/Command";
-import type { AudioInfo } from "../../../utils/music/Player";
+import type { AudioInfo } from "../../../utils/music/sources/MusicSource";
 import { player } from "../_group";
 import { noGuildData, playlists } from "./_group";
 
@@ -16,7 +16,7 @@ export default defineCommand<SaveOptions>({
   description: "Save the song playing and the queue, or the songs of a link",
   options: [
     { name: "name", description: "The name of the playlist", required: true },
-    { name: "link", description: "The Youtube url, the song playing and the queue without it" },
+    { name: "link", description: "A YouTube or SoundCloud link, the song playing and the queue without it" },
     { name: "replace", description: "Replace the playlist using this name, needs Manage Server", type: "boolean" },
   ],
   guild: true,

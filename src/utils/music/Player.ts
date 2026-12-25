@@ -9,15 +9,13 @@ import {
 import { once } from "node:events";
 import { Readable } from "node:stream";
 import { Updater } from "../Updater";
-import { Youtube } from "./Youtube";
 import { Logger } from "../Logger";
+import { MusicLibrary, musicLibrary } from "./sources/MusicLibrary";
+import { AudioInfo } from "./sources/MusicSource";
 import { formatTime } from "./time";
 
-type AudioInfo = {
-  url: string;
-  length?: number;
-  title: string;
-};
+/** What the player uses of the sources of songs, faked in the tests. */
+type Library = Pick<MusicLibrary, "find" | "stream">;
 
 /** Songs failing to load in a row before the queue waits, like when YouTube cannot be reached. */
 const MAX_FAILURES = 3;
@@ -41,9 +39,8 @@ class Player extends AudioPlayer {
   private queue: Array<AudioInfo>;
   private updateSender?: Updater;
   private logger: Logger;
-  private audioDownloader: Youtube;
 
-  constructor() {
+  constructor(private library: Library = musicLibrary) {
     super();
 
     this.on("stateChange", this.onStageChange)
@@ -54,7 +51,6 @@ class Player extends AudioPlayer {
     this.playing = undefined;
     this.queue = new Array<AudioInfo>();
     this.logger = new Logger("PLR");
-    this.audioDownloader = new Youtube();
   }
 
   set updater(updater: Updater) {
@@ -142,7 +138,7 @@ class Player extends AudioPlayer {
   private async start(song: AudioInfo) {
     let audio;
     try {
-      audio = await this.audioDownloader.source(song.url);
+      audio = await this.library.stream(song);
     } catch (error) {
       if (this.starting !== song) return;
       this.failed(error as Error);
@@ -216,7 +212,7 @@ class Player extends AudioPlayer {
 
     const seeking = {};
     this.seeking = seeking;
-    const { stream, opus } = await this.audioDownloader.source(song.url, seconds);
+    const { stream, opus } = await this.library.stream(song, seconds);
     let resource: AudioResource | undefined;
     try {
       resource = this.resource(stream, opus);
@@ -234,13 +230,10 @@ class Player extends AudioPlayer {
   }
 
   /**
-   * Add a song to the player queue.
-   * @param url The link of the Youtube song.
-   * @param title The title to represent in the list.
-   * @param length The length of the song to allocate the buffer.
-   * @param channel The channel of the sent request to send update.
+   * Add the songs of a link, or found for words, to the queue.
+   * @param str A link of a source of songs, or words to search.
    * @returns The Audio info of the songs added to the queue, empty if none is found.
-   * @throws When the songs cannot be fetched, like a YouTube API error.
+   * @throws When the songs cannot be fetched, like when the source cannot be reached.
    */
   public async add(str: string): Promise<AudioInfo[]> {
     try {
@@ -258,7 +251,7 @@ class Player extends AudioPlayer {
    * @throws When the songs cannot be fetched.
    */
   public find(text: string): Promise<AudioInfo[]> {
-    return this.audioDownloader.get(text);
+    return this.library.find(text);
   }
 
   /** Add songs at the end of the queue, and play the first if nothing plays. */
@@ -427,4 +420,4 @@ class Player extends AudioPlayer {
   }
 }
 
-export { Player, AudioInfo };
+export { Player };

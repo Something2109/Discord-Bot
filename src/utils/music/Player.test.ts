@@ -8,12 +8,12 @@ describe("Player", () => {
   it("moves on when the song is skipped while its audio loads, without playing it", async () => {
     const player = new Player();
     const loads: { url: string; finish: (stream: Readable) => void }[] = [];
-    (player as any).audioDownloader = {
-      get: async () => [
+    (player as any).library = {
+      find: async () => [
         { url: "https://youtu.be/a", title: "A" },
         { url: "https://youtu.be/b", title: "B" },
       ],
-      source: (url: string) =>
+      stream: ({ url }: { url: string }) =>
         new Promise((resolve) => loads.push({ url, finish: (stream) => resolve({ stream, opus: true }) })),
     };
 
@@ -37,8 +37,8 @@ describe("Player", () => {
     const player = new Player();
     const sent: any[] = [];
     player.updater = { send: async (message: any) => sent.push(message) } as unknown as Updater;
-    (player as any).audioDownloader = {
-      source: async (url: string) => {
+    (player as any).library = {
+      stream: async ({ url }: { url: string }) => {
         if (good.includes(url)) return new Promise(() => {});
         throw new Error("Video unavailable");
       },
@@ -72,12 +72,12 @@ describe("Player", () => {
     const player = new Player();
     const sent: any[] = [];
     player.updater = { send: async (message: any) => sent.push(message) } as unknown as Updater;
-    (player as any).audioDownloader = {
-      get: async () => [
+    (player as any).library = {
+      find: async () => [
         { url: "https://youtu.be/a", title: "A" },
         { url: "https://youtu.be/b", title: "B" },
       ],
-      source: async () => ({ stream: new Readable({ read() {} }), opus: false }),
+      stream: async () => ({ stream: new Readable({ read() {} }), opus: false }),
     };
     (player as any).resource = () => {
       throw new Error("FFmpeg/avconv not found!");

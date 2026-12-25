@@ -7,7 +7,7 @@ export default defineCommand<{ url: string }>({
   options: [
     {
       name: "url",
-      description: "The Youtube url or the keywords",
+      description: "A YouTube or SoundCloud link, or keywords to search on YouTube",
       required: true,
     },
   ],

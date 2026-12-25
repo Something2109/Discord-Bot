@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import type { SoundcloudTrack } from "soundcloud.ts";
+import { SoundcloudClient, SoundcloudSource } from "./SoundcloudSource";
+
+const track = (title: string, more: Partial<SoundcloudTrack> = {}) =>
+  ({
+    title,
+    permalink_url: `https://soundcloud.com/artist/${title}`,
+    duration: 30_000,
+    full_duration: 185_400,
+    policy: "ALLOW",
+    streamable: true,
+    ...more,
+  }) as SoundcloudTrack;
+
+/** A FFmpeg that ends with the code, after printing its reason. */
+const fakeFfmpeg = () => {
+  const child = Object.assign(new EventEmitter(), {
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+    exitCode: null as number | null,
+    killed: false,
+    kill() {
+      this.killed = true;
+      return true;
+    },
+  });
+  return child;
+};
+
+describe("SoundcloudSource", () => {
+  let asked: string[];
+  let spawned: string[][];
+  let child: ReturnType<typeof fakeFfmpeg>;
+  let streamLink: string | null;
+
+  const soundcloud: SoundcloudClient = {
+    tracks: { get: async (link) => (asked.push(`track ${link}`), track(String(link).split("/").pop()!)) },
+    playlists: {
+      get: async (link) => {
+        asked.push(`set ${link}`);
+        const tracks = [track("free"), track("preview", { policy: "SNIP" }), track("blocked", { policy: "BLOCK" })];
+        return { tracks } as never;
+      },
+    },
+    util: { streamLink: async () => streamLink as string },
+  };
+  const source = new SoundcloudSource(
+    () => soundcloud,
+    (args) => (spawned.push(args), child as unknown as ChildProcessWithoutNullStreams),
+    async (link) => (asked.push(`follow ${link}`), "https://soundcloud.com/artist/shared?si=abc&utm_source=x")
+  );
+
+  beforeEach(() => {
+    asked = [];
+    spawned = [];
+    child = fakeFfmpeg();
+    streamLink = "https://cf-hls-media.sndcdn.com/playlist.m3u8";
+  });
+
+  it("knows the links of tracks and sets, from the phone and the app too", () => {
+    for (const link of [
+      "https://soundcloud.com/artist/song",
+      "soundcloud.com/artist/sets/album",
+      "https://m.soundcloud.com/artist/song",
+      "https://on.soundcloud.com/AbC12",
+    ]) {
+      assert.equal(source.handles(link), true, link);
+    }
+    for (const link of ["https://soundcloud.com/artist", "https://youtu.be/x", "soundcloud song"]) {
+      assert.equal(source.handles(link), false, link);
+    }
+  });
+
+  it("finds a track with its whole length, from a link without what sharing adds", async () => {
+    const songs = await source.find("https://m.soundcloud.com/artist/song?in=artist/sets/x&si=1");
+    assert.deepEqual(asked, ["track https://soundcloud.com/artist/song"]);
+    assert.deepEqual(songs, [{ url: "https://soundcloud.com/artist/song", title: "song", length: 185 }]);
+  });
+
+  it("follows a short link of the app to its track", async () => {
+    await source.find("https://on.soundcloud.com/AbC12");
+    assert.deepEqual(asked, ["follow https://on.soundcloud.com/AbC12", "track https://soundcloud.com/artist/shared"]);
+  });
+
+  it("keeps the tracks of a set that can be played", async () => {
+    const songs = await source.find("https://soundcloud.com/artist/sets/album");
+    assert.deepEqual(songs.map((song) => song.title), ["free"]);
+  });
+
+  it("says why a single track cannot be played", async () => {
+    soundcloud.tracks.get = async () => track("preview", { policy: "SNIP" });
+    await assert.rejects(source.find("https://soundcloud.com/artist/preview"), /preview is only for SoundCloud Go\+/);
+    soundcloud.tracks.get = async () => track("blocked", { policy: "BLOCK" });
+    await assert.rejects(source.find("https://soundcloud.com/artist/blocked"), /not available in this country/);
+  });
+
+  it("plays the stream through FFmpeg as Opus, from the second of a seek", async () => {
+    const audio = await source.stream({ url: "https://soundcloud.com/artist/song", title: "song" }, 42);
+    assert.equal(audio.opus, true);
+    const args = spawned[0];
+    // Seeking before -i gives no audio from the HLS of SoundCloud
+    assert.deepEqual(args.slice(args.indexOf("-i"), args.indexOf("-i") + 4), ["-i", streamLink, "-ss", "42"]);
+    assert.ok(args.includes("libopus"));
+
+    const plain = await source.stream({ url: "https://soundcloud.com/artist/song", title: "song" });
+    assert.ok(plain && !spawned[1].includes("-ss"));
+  });
+
+  it("stops FFmpeg when the song is no longer read, like a skip", async () => {
+    const { stream } = await source.stream({ url: "https://soundcloud.com/artist/song", title: "song" });
+    stream.destroy();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(child.killed, true);
+  });
+
+  it("fails the stream with the reason of FFmpeg", async () => {
+    const { stream } = await source.stream({ url: "https://soundcloud.com/artist/song", title: "song" });
+    const failed = new Promise<Error>((resolve) => stream.on("error", resolve));
+    child.stderr.write("Server returned 403 Forbidden");
+    child.emit("close", 1);
+    assert.match((await failed).message, /FFmpeg stopped \(1\): Server returned 403 Forbidden/);
+  });
+
+  it("refuses a track without any stream", async () => {
+    streamLink = null;
+    await assert.rejects(source.stream({ url: "https://soundcloud.com/artist/song", title: "song" }), /no stream/);
+    assert.deepEqual(spawned, []);
+  });
+});

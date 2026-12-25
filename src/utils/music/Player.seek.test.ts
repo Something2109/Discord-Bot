@@ -34,8 +34,8 @@ describe("Player seek", () => {
     player = new Player();
     player.updater = { send: async (message: unknown) => sent.push(message) } as unknown as Updater;
     (player as any).playing = { url: "https://youtu.be/a", title: "A", length: "300" };
-    (player as any).audioDownloader = {
-      source: async (url: string, start?: number) => {
+    (player as any).library = {
+      stream: async ({ url }: { url: string }, start?: number) => {
         const stream = new Readable({ read() {} });
         sources.push({ url, start, stream });
         return { stream, opus: true };

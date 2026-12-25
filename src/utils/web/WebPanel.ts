@@ -76,7 +76,8 @@ function createWebPanel({ token, state, run, log, images, knowsGuild, audit, fai
   });
 
   // The React app, built by "npm run compile"
-  app.use(express.static(path.join(__dirname, "public"), { cacheControl: false }));
+  const page = path.join(__dirname, "public");
+  app.use(express.static(page, { cacheControl: false }));
 
   const api = express.Router();
   api.use((req: Request, res: Response, next: NextFunction) => {
@@ -170,6 +171,8 @@ function createWebPanel({ token, state, run, log, images, knowsGuild, audit, fai
   );
 
   app.use("/api", api);
+  // Each page of the app has its own address, which reloads to the same app
+  app.get(/^\/(?!api(\/|$))/, (_req, res) => res.sendFile(path.join(page, "index.html"), { dotfiles: "allow" }));
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     // A bad request, like a body too large, is the fault of the page and says nothing of the computer
     const status = (error as { status?: unknown })?.status;

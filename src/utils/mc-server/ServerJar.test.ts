@@ -244,7 +244,8 @@ describe("ServerJar", () => {
     } finally {
       Date.now = now;
     }
-    await assert.rejects(store((async () => Promise.reject(new Error("fetch failed"))) as Fetch).versions(), /fetch failed/);
+    const failing = (async () => Promise.reject(new Error("fetch failed"))) as Fetch;
+    await assert.rejects(store(failing).versions(), /fetch failed/);
   });
 
   it("compares versions by their release date", async () => {

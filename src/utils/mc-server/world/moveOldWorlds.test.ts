@@ -231,18 +231,31 @@ describe("Moving the old worlds", () => {
     assert.deepEqual(logger.calls.error, []);
   });
 
-  it("refuses a world named like the id of its guild, and never puts the guild folder in it", () => {
+  it("moves a world named like the id of its guild into its guild folder, with the other worlds", () => {
     makeWorld(G2);
     makeWorld("other");
-    moveOldWorlds(root, { worlds: [world("other", [G2]), world(G2, [G2])], serverDir, customJar: false }, logger);
-    assert.ok(fs.existsSync(path.join(root, G2, "level.dat")));
-    assert.ok(!fs.existsSync(path.join(root, G2, G2)));
-    assert.ok(!fs.existsSync(path.join(root, G2, "other")));
-    assert.ok(!fs.existsSync(path.join(root, G2, "server.properties")));
-    assert.ok(fs.existsSync(path.join(root, "other", "level.dat")));
-    assert.equal(logger.calls.error.length, 2);
-    assert.ok(logger.calls.error.some((message) => message.includes(`"${G2}"`)));
-    assert.ok(logger.calls.error.some((message) => message.includes("other")));
+    makeWorld(".backups", G2, "20240101");
+    const old = { worlds: [world("other", [G2]), world(G2, [G2])], serverDir, customJar: false };
+    moveOldWorlds(root, old, logger);
+    assert.ok(fs.existsSync(path.join(root, G2, G2, "level.dat")));
+    assert.ok(fs.existsSync(path.join(root, G2, ".backups", G2, "20240101", "level.dat")));
+    assert.ok(fs.existsSync(path.join(root, G2, "other", "level.dat")));
+    assert.ok(!fs.existsSync(path.join(root, G2, "level.dat")));
+    assert.ok(!fs.existsSync(path.join(root, `.${G2}-moving`)));
+    assert.deepEqual(logger.calls.error, []);
+
+    // Nothing is left to say at the next start
+    const again = fakeLogger();
+    moveOldWorlds(root, old, again);
+    assert.deepEqual(again.calls, { log: [], warn: [], error: [] });
+  });
+
+  it("finishes the move of a world named like its guild when the bot stopped in between", () => {
+    makeWorld(`.${G2}-moving`);
+    moveOldWorlds(root, { worlds: [world(G2, [G2])], serverDir, customJar: false }, logger);
+    assert.ok(fs.existsSync(path.join(root, G2, G2, "level.dat")));
+    assert.ok(!fs.existsSync(path.join(root, `.${G2}-moving`)));
+    assert.deepEqual(logger.calls.error, []);
   });
 
   it("moves a world named like a guild id out of the way before the worlds of that guild", () => {

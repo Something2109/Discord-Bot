@@ -4,7 +4,7 @@ import { worlds } from "../../utils/mc-server/instance";
 import { Backup } from "../../utils/mc-server/world/WorldBackups";
 import { World } from "../../utils/mc-server/world/WorldService";
 import { guildScope } from "../../utils/mc-server/world/guildScope";
-import { isGuildId } from "../../utils/mc-server/world/worldId";
+import { findGuild as findKnownGuild } from "../../utils/mc-server/world/findGuild";
 
 export default defineGroup({
   description: "Manage the Minecraft worlds",
@@ -27,21 +27,9 @@ export function suggestGuilds({ client, typed }: AutocompleteQuery): Choice[] {
     .map((guild) => ({ name: guild.name, value: guild.id }));
 }
 
-/**
- * The id of a guild given by its id or its name.
- * @returns The guild, or why there is none.
- */
-export function findGuild(client: Client, given: string): { id: string } | string {
-  // An id is taken as it is: the bot may have left the guild, its folder stays
-  if (isGuildId(given)) return { id: given };
-
-  const lower = given.toLowerCase();
-  const matches = [...client.guilds.cache.values()].filter((guild) => guild.name.toLowerCase() === lower);
-  if (matches.length === 1) return { id: matches[0].id };
-  if (matches.length > 1) {
-    return `More than one server is named "${given}": ${matches.map((guild) => guild.id).join(", ")}`;
-  }
-  return `No server is named "${given}"`;
+/** The guild given by its id or its name, among the guilds of the bot. */
+export function findGuild(client: Client, given: string) {
+  return findKnownGuild([...client.guilds.cache.values()], given);
 }
 
 export function guildName(client: Client, guildId: string) {

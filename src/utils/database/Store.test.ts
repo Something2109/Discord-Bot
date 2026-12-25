@@ -172,7 +172,8 @@ describe("SqliteStore", () => {
       assert.deepEqual(store.db.prepare("SELECT code FROM command_rule").all().map((row) => row.code), [
         "word-ranking.chance.*",
       ]);
-      assert.equal(store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'word_reply_chance'").get(), undefined);
+      const table = store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'word_reply_chance'").get();
+      assert.equal(table, undefined);
       assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
     } finally {
       store.db.close();

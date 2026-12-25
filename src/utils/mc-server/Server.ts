@@ -113,7 +113,8 @@ class Server extends EventEmitter<ServerEvents> {
       const left = this.leftRunning();
       if (left) {
         throw new Error(
-          `the server of the last run is still running (pid ${left}), stop it first, or delete ${this.pidFile} if it is not java`
+          `the server of the last run is still running (pid ${left}), stop it first, ` +
+            `or delete ${this.pidFile} if it is not java`
         );
       }
       this.Config.prepare(guildId);

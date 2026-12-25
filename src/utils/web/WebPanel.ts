@@ -139,7 +139,8 @@ function createWebPanel({ token, state, run, log, images, knowsGuild, audit, fai
       res.status(404).json({ error: "The bot is not in this server" });
       return;
     }
-    audit?.(`${req.socket.remoteAddress} ran "${line}"${args.length ? ` with ${JSON.stringify(args)}` : ""}${guildId ? ` in ${guildId}` : ""}`);
+    const given = args.length ? ` with ${JSON.stringify(args)}` : "";
+    audit?.(`${req.socket.remoteAddress} ran "${line}"${given}${guildId ? ` in ${guildId}` : ""}`);
     try {
       res.json({ result: await run(line, guildId, args) });
     } catch (error) {

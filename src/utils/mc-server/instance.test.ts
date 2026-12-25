@@ -52,6 +52,17 @@ describe("mc-server instance", function () {
     assert.match(output, /world=old\b/);
   });
 
+  it("remembers the world of the move, so the console has one before the first start", () => {
+    const { status, output } = run(`
+      const instance = require(process.env.INSTANCE);
+      const { Database } = require(process.env.DATABASE);
+      instance.moveOldWorldsOnce();
+      console.log("remembered=" + Database.lastWorlds.get(""));
+    `);
+    assert.equal(status, 0, output);
+    assert.match(output, /remembered=old\b/);
+  });
+
   it("keeps the bot running when the move fails", () => {
     const { status, output } = run(`
       const instance = require(process.env.INSTANCE);

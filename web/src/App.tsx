@@ -21,6 +21,9 @@ import { Words } from "./Words";
 
 const stored = (key: string) => localStorage.getItem(key) ?? "";
 
+/** Wider on a big screen; a column, so a page of one card can fill it. */
+const MAIN = "mx-auto flex w-full max-w-4xl flex-1 flex-col p-4 sm:p-6 xl:max-w-6xl 2xl:max-w-[110rem] 2xl:p-8";
+
 export function App() {
   const [token, setToken] = useState(() => stored("panel-token"));
   const [guild, setGuild] = useState(() => stored("panel-guild"));
@@ -125,7 +128,7 @@ export function App() {
                 Cannot load from the bot: {loadError}
               </p>
             )}
-            <main className="mx-auto w-full max-w-4xl flex-1 p-4 sm:p-6">
+            <main className={MAIN}>
               {!state && !loadError && <p className="muted">Loading</p>}
               {state && (
                 // Another server starts with empty forms and replies

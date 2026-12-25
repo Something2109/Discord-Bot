@@ -1,6 +1,6 @@
 import { Navigate, useParams } from "react-router";
 import type { WordsInfo } from "../../src/utils/web/types";
-import { BindBar } from "./BindBar";
+import { BindPanel } from "./BindPanel";
 import { RankingTable } from "./RankingTable";
 import { ReplyTable } from "./ReplyTable";
 import { Result } from "./Result";
@@ -52,21 +52,29 @@ export function Words({ data, images }: WordsProps) {
     }
   };
   const binding = data && (tab === "words" || tab === "replies");
+  // Numbered in the whole list, the numbers the commands take
+  const ticked = (data?.replies ?? []).flatMap((reply, i) =>
+    replies.has(reply.id) ? [{ ...reply, number: i + 1 }] : [],
+  );
 
   return (
     <section>
       <h2>Word ranking</h2>
       <Tabs label="Parts of the word ranking" tabs={TABS} />
-      {page()}
-      {binding && (
-        <BindBar
-          words={words.list}
-          replies={data.replies.flatMap((reply, i) => (replies.has(reply.id) ? [i + 1] : []))}
-          busy={busy}
-          send={send}
-          onRefused={setResult}
-        />
-      )}
+      <div className="flex flex-1 flex-col gap-4 lg:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col">{page()}</div>
+        {binding && (
+          <BindPanel
+            words={words.list}
+            replies={ticked}
+            busy={busy}
+            send={send}
+            onUntickWord={words.toggle}
+            onUntickReply={replies.toggle}
+            onRefused={setResult}
+          />
+        )}
+      </div>
       {binding && <Result result={result} busy={busy} onCommand={send} />}
     </section>
   );

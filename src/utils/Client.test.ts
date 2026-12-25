@@ -21,6 +21,21 @@ describe("CustomClient", () => {
     fs.rmSync(folder, { recursive: true, force: true });
   });
 
+  it("adds the guilds joined while offline and gives only the guilds the bot is in", async () => {
+    Database.add("left-while-offline");
+    const client = new CustomClient({ intents: [] });
+    try {
+      (client.guilds as unknown as { fetch: () => Promise<Map<string, unknown>> }).fetch = async () =>
+        new Map([["joined-while-offline", {}]]);
+      assert.deepEqual(await client.existingGuildCheck(), ["joined-while-offline"]);
+      assert.ok(Database.guildList.includes("joined-while-offline"));
+      // Its data stays: a guild missing from one answer of Discord is not proof the bot left it
+      assert.ok(Database.guildList.includes("left-while-offline"));
+    } finally {
+      await client.destroy();
+    }
+  });
+
   it("listens to the events, without loading their tests", async () => {
     const client = new CustomClient({ intents: [] });
     try {

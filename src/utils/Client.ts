@@ -27,19 +27,20 @@ class CustomClient extends Client {
   }
 
   /**
-   * Check the availability in the database of all the guilds
-   * the client is currently in.
+   * Add the guilds joined while the bot was offline to the database.
+   * @returns The guilds the bot is in: the commands of a guild it left would fail at each start.
    */
-  public async existingGuildCheck() {
-    const guildList = await this.guilds.fetch();
+  public async existingGuildCheck(): Promise<string[]> {
+    const guildIds = [...(await this.guilds.fetch()).keys()];
 
-    for (const guildId of guildList.keys()) {
+    for (const guildId of guildIds) {
       if (!Database.guildList.includes(guildId)) {
         Database.add(guildId);
 
         this.logger.log(`Added existing guild ${guildId} to the database`);
       }
     }
+    return guildIds;
   }
 
   /**

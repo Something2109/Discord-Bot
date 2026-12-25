@@ -102,6 +102,17 @@ describe("WebPanel", () => {
     assert.equal(response.headers.get("x-powered-by"), null);
   });
 
+  it("serves the page at the address of any of its pages, but not for an unknown API", async () => {
+    const page = await request("/minecraft/worlds");
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /<title>Bot panel<\/title>/);
+    assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+
+    const api = await request("/api/unknown", { token: TOKEN });
+    assert.equal(api.status, 404);
+    assert.doesNotMatch(await api.text(), /Bot panel/);
+  });
+
   it("refuses the API without the right token", async () => {
     assert.equal((await request("/api/state")).status, 401);
     assert.equal((await request("/api/state", { token: "wrong" })).status, 401);

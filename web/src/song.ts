@@ -7,7 +7,8 @@ export function duration(seconds?: number) {
   return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
-/** The picture YouTube has for the video of a youtu.be link. */
+/** The picture YouTube has for the video of a youtu.be link, none for another source. */
 export function thumbnail(url: string) {
-  return `https://i.ytimg.com/vi/${url.split("/").pop()}/mqdefault.jpg`;
+  const video = /^https:\/\/youtu\.be\/([\w-]+)/.exec(url)?.[1];
+  return video && `https://i.ytimg.com/vi/${video}/mqdefault.jpg`;
 }

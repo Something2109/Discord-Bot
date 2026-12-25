@@ -13,7 +13,7 @@ export function Minecraft({ state }: MinecraftProps) {
 
   return (
     <section>
-      <h2>Minecraft server</h2>
+      <h2>Server status</h2>
       <Result result={result ?? state} busy={busy} onCommand={send} />
     </section>
   );

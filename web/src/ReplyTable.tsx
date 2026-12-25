@@ -71,16 +71,7 @@ export function ReplyTable({ replies, images, busy, isTicked, onTick, send }: Re
 
   return (
     <>
-      <DataTable
-        label="replies"
-        data={numbered}
-        columns={columns}
-        rowId={(reply) => String(reply.id)}
-        empty="No reply, the default one is used."
-        searchText={(reply) => `${reply.sentence} ${reply.image} ${reply.words.join(" ")}`}
-        pageSize={10}
-      />
-      <form className="row mt-4" onSubmit={add}>
+      <form className="row mb-3" onSubmit={add}>
         <input
           className="grow"
           aria-label="New reply text"
@@ -93,6 +84,15 @@ export function ReplyTable({ replies, images, busy, isTicked, onTick, send }: Re
         <ImageSelect images={images} value={image} disabled={busy} onChange={setImage} />
         <button disabled={busy}>Add reply</button>
       </form>
+      <DataTable
+        label="replies"
+        data={numbered}
+        columns={columns}
+        rowId={(reply) => String(reply.id)}
+        empty="No reply, the default one is used."
+        searchText={(reply) => `${reply.sentence} ${reply.image} ${reply.words.join(" ")}`}
+        pageSize={10}
+      />
     </>
   );
 }

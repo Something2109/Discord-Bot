@@ -43,6 +43,18 @@ export function Images({ images }: ImagesProps) {
   return (
     <section>
       <h2>Images</h2>
+      <div className="row">
+        <input
+          ref={input}
+          type="file"
+          aria-label="Image to upload"
+          accept="image/png,image/jpeg,image/gif,image/webp"
+          disabled={pending}
+        />
+        <button disabled={pending} onClick={add}>
+          {uploading ? "Uploading" : "Upload"}
+        </button>
+      </div>
       <DataTable
         label="images"
         data={images.map((name) => ({ name }))}
@@ -65,18 +77,6 @@ export function Images({ images }: ImagesProps) {
         searchText={(image) => image.name}
         pageSize={10}
       />
-      <div className="row mt-4">
-        <input
-          ref={input}
-          type="file"
-          aria-label="Image to upload"
-          accept="image/png,image/jpeg,image/gif,image/webp"
-          disabled={pending}
-        />
-        <button disabled={pending} onClick={add}>
-          {uploading ? "Uploading" : "Upload"}
-        </button>
-      </div>
       <Result result={result} busy={pending} onCommand={send} />
     </section>
   );

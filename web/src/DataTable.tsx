@@ -1,7 +1,7 @@
 import { ColumnDef, RowData, useTable } from "@tanstack/react-table";
-import { Fragment, ReactNode, useEffect, useState } from "react";
+import { Fragment, ReactNode, useEffect, useRef, useState } from "react";
 import { Features, features } from "./table";
-import { useScreenRows } from "./useScreenRows";
+import { useFitRows } from "./useFitRows";
 
 /**
  * Calls the content of a cell or header, where FlexRender would make it a component: the columns are made again on each
@@ -23,7 +23,7 @@ type DataTableProps<Row extends RowData> = {
   empty: ReactNode;
   /** The text of a row a search looks in; no search box without it. */
   searchText?: (row: Row) => string;
-  /** Rows a page on a laptop screen, more on a taller one; all on one page when not given. */
+  /** Rows a page on a phone; elsewhere as many as fit the screen. All on one page when not given. */
   pageSize?: number;
   rowClassName?: (row: Row) => string | undefined;
   /** Shown under a row across the table, like a form to change it. */
@@ -43,7 +43,9 @@ export function DataTable<Row extends RowData>({
   detail,
 }: DataTableProps<Row>) {
   const [search, setSearch] = useState("");
-  const rows = useScreenRows(pageSize ?? 0) || Number.MAX_SAFE_INTEGER;
+  const body = useRef<HTMLTableSectionElement>(null);
+  const fit = useFitRows(body, pageSize ?? 0);
+  const rows = pageSize ? fit : Number.MAX_SAFE_INTEGER;
   const words = search.trim().toLowerCase();
   const found = searchText && words ? data.filter((row) => searchText(row).toLowerCase().includes(words)) : data;
 
@@ -73,7 +75,7 @@ export function DataTable<Row extends RowData>({
   const shown = table.getRowModel().rows;
 
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
       {searchText && (
         <input
           className="mb-3 w-full sm:w-72"
@@ -115,7 +117,7 @@ export function DataTable<Row extends RowData>({
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody ref={body}>
             {shown.map((row) => {
               const more = detail?.(row.original);
               return (
@@ -150,7 +152,7 @@ export function DataTable<Row extends RowData>({
         {shown.length === 0 && <p className="muted px-3 py-3">Nothing matches the search.</p>}
       </div>
       {pages > 1 && (
-        <div className="row mt-3 justify-end text-sm">
+        <div className="row mt-auto justify-end pt-3 text-sm">
           <span className="muted">
             Page {page + 1} of {pages}
           </span>

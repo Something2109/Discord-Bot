@@ -107,16 +107,7 @@ export function WordTable({ words, busy, isTicked, onTick, send }: WordTableProp
         baaad or b.a.d. Lookalike also finds it without its accents or with digits for letters, like ngoc for ngốc or
         b4d for bad. Use several together only for long words.
       </p>
-      <DataTable
-        label="tracked words"
-        data={words}
-        columns={columns}
-        rowId={(item) => item.word}
-        empty="No tracked word."
-        searchText={(item) => item.word}
-        pageSize={15}
-      />
-      <form className="row mt-4" onSubmit={add}>
+      <form className="row mb-3" onSubmit={add}>
         <input
           aria-label="New word"
           placeholder="New word"
@@ -137,6 +128,15 @@ export function WordTable({ words, busy, isTicked, onTick, send }: WordTableProp
         ))}
         <button disabled={busy}>Add word</button>
       </form>
+      <DataTable
+        label="tracked words"
+        data={words}
+        columns={columns}
+        rowId={(item) => item.word}
+        empty="No tracked word."
+        searchText={(item) => item.word}
+        pageSize={15}
+      />
     </>
   );
 }

@@ -66,6 +66,10 @@
   main section > * + * {
     @apply mt-3;
   }
+  /* A page of one card fills the screen, so the pages of its table stay at the bottom */
+  main > section:only-child {
+    @apply mb-0 flex flex-1 flex-col;
+  }
 
   button,
   select,

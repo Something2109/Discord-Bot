@@ -54,10 +54,10 @@ export async function joinVoice(context: GuildContext): Promise<Result | void> {
   const music = MusicManager.get(context.guildId);
   music.updater.channel = interaction.channel as SendableChannels;
 
-  const member = interaction.member as GuildMember;
-  if (!music.connection.connect(member.voice.channel)) {
-    return "You need to join a voice channel to play the music";
-  }
+  const channel = (interaction.member as GuildMember).voice.channel;
+  if (!channel) return "You need to join a voice channel to play the music";
+  const notJoined = await music.connection.connect(channel);
+  if (notJoined) return notJoined;
   music.connection.subcribe = music.player;
 }
 

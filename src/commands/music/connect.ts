@@ -8,14 +8,15 @@ export default defineCommand<{ channel: string }>({
   // On Discord the bot follows the voice channel of the user, with join
   surfaces: ["web", "cli"],
   guild: true,
-  run({ guildId, client, options }) {
+  async run({ guildId, client, options }) {
     const channel = client.channels.cache.get(options.channel);
     if (!channel?.isVoiceBased() || channel.guildId !== guildId) {
       return "No voice channel of this server has this id";
     }
 
     const music = MusicManager.get(guildId);
-    music.connection.connect(channel);
+    const refused = await music.connection.connect(channel);
+    if (refused) return refused;
     music.connection.subcribe = music.player;
     return `Joined ${channel.name}`;
   },

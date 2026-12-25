@@ -8,8 +8,26 @@ import {
   getVoiceConnection,
   joinVoiceChannel,
 } from "@discordjs/voice";
-import { VoiceBasedChannel } from "discord.js";
+import { PermissionFlagsBits, VoiceBasedChannel } from "discord.js";
 import { Logger } from "../Logger";
+
+/** How long Discord has to let the bot in. */
+const READY_TIME = 15_000;
+
+/**
+ * Why the bot cannot join the channel, if it cannot: Discord ignores the request without saying so.
+ */
+function joinProblem(channel: VoiceBasedChannel): string | undefined {
+  const me = channel.guild.members.me;
+  const allowed = me ? channel.permissionsFor(me) : null;
+  const missing = [
+    [PermissionFlagsBits.ViewChannel, "View Channel"],
+    [PermissionFlagsBits.Connect, "Connect"],
+    [PermissionFlagsBits.Speak, "Speak"],
+  ].filter(([permission]) => !allowed?.has(permission as bigint)).map(([, name]) => name);
+  if (missing.length) return `I have no permission to ${missing.join(", ")} in <#${channel.id}>`;
+  if (channel.full && !allowed?.has(PermissionFlagsBits.MoveMembers)) return `<#${channel.id}> is full`;
+}
 
 /**
  * The voice connection of a guild, playing the audio of its player.
@@ -19,7 +37,8 @@ class Connection {
   private subscription: PlayerSubscription | undefined;
   private logger: Logger;
 
-  constructor() {
+  /** @param readyTime How long Discord has to let the bot in, shorter in the tests. */
+  constructor(private readonly readyTime = READY_TIME) {
     this.logger = new Logger("VOI");
   }
 
@@ -89,30 +108,31 @@ class Connection {
   }
 
   /**
-   * Check the voice connection of the user create the command.
-   * If there is no voice connection then notify user to join one.
-   * If in the different channel then leave the old connection and join the new one.
-   * @param interaction The interaction command.
-   * @returns True if the user has voice connection else false.
+   * Join the channel, leaving the one the bot is in, and wait until Discord lets it in.
+   * @returns Why the bot is not in the channel, if it is not.
    */
-  public connect(channel: VoiceBasedChannel | null): boolean {
-    if (!this.connection && channel) {
-      this.connection = getVoiceConnection(channel.guildId);
+  public async connect(channel: VoiceBasedChannel): Promise<string | undefined> {
+    const problem = joinProblem(channel);
+    if (problem) return problem;
+
+    this.connection ??= getVoiceConnection(channel.guildId);
+    if (!this.connection) {
+      this.joinVoice(channel);
+    } else if (channel.id !== this.connection.joinConfig.channelId) {
+      this.subscription?.unsubscribe();
+      this.connection.destroy();
+      this.joinVoice(channel);
     }
 
-    if (channel) {
-      if (!this.connection) {
-        this.joinVoice(channel);
-      } else if (channel.id !== this.connection.joinConfig.channelId) {
-        this.subscription?.unsubscribe();
-        this.connection.destroy();
-        this.joinVoice(channel);
-      }
-
-      this.logger.log(`Connected to ${channel.name}`);
-      return true;
+    try {
+      await entersState(this.connection!, Status.Ready, this.readyTime);
+    } catch (error) {
+      // A connection that never gets ready would be taken for one that plays
+      this.logger.error(error, `Discord did not let the bot into ${channel.name}`);
+      this.leave();
+      return `Cannot connect to <#${channel.id}>: Discord did not let the bot in, check its permissions there`;
     }
-    return false;
+    this.logger.log(`Connected to ${channel.name}`);
   }
 
   /**

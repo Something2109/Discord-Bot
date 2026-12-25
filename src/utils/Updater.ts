@@ -9,6 +9,16 @@ import { Button } from "./command/Command";
 import { buildRows } from "./command/Components";
 
 const MaxFieldNumber = 25;
+
+/** The lengths Discord takes: past them it refuses the whole message. */
+const LIMITS = { content: 2000, title: 256, description: 4096, fieldName: 256, fieldValue: 1024 } as const;
+
+/** The text cut to the length, ending with … when cut. */
+function cut(text: string, length: number): string;
+function cut(text: string | undefined, length: number): string | undefined;
+function cut(text: string | undefined, length: number) {
+  return text !== undefined && text.length > length ? `${text.slice(0, length - 1)}…` : text;
+}
 type MessageAPI = {
   title?: string;
   description: string;
@@ -64,10 +74,14 @@ class Updater {
     const embed = {
       color: 0x0099ff,
       // An empty title is refused by Discord
-      title: message.title ?? (this.title || undefined),
+      title: cut(message.title ?? (this.title || undefined), LIMITS.title),
       url: message.url,
-      description: message.description,
-      fields: message.field,
+      description: cut(message.description, LIMITS.description),
+      fields: message.field?.map((field) => ({
+        ...field,
+        name: cut(field.name, LIMITS.fieldName),
+        value: cut(field.value, LIMITS.fieldValue),
+      })),
     };
     return {
       embeds: [embed],
@@ -100,4 +114,4 @@ class Updater {
   }
 }
 
-export { Updater };
+export { LIMITS, Updater, cut };

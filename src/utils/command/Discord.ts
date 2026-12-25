@@ -9,7 +9,7 @@ import {
   PermissionFlagsBits,
   StringSelectMenuInteraction,
 } from "discord.js";
-import { Updater } from "../Updater";
+import { LIMITS, Updater, cut } from "../Updater";
 import {
   AnyCommand,
   Context,
@@ -28,7 +28,7 @@ import { CommandRules } from "./Rules";
  */
 function render(result: Result, title?: string): BaseMessageOptions {
   if (typeof result === "string") {
-    if (!title) return { content: result, embeds: [], components: [] };
+    if (!title) return { content: cut(result, LIMITS.content), embeds: [], components: [] };
     result = { description: result };
   }
 

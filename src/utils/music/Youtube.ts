@@ -16,24 +16,39 @@ let shared: Ytdl | undefined;
  * A signed in cookie (the json export of the browser) is read if the file exists.
  */
 function client() {
-  if (!shared) {
-    let cookie: string | undefined;
-    if (fs.existsSync(COOKIE_FILE)) {
-      const cookies = JSON.parse(fs.readFileSync(COOKIE_FILE, "utf-8")) as {
-        name: string;
-        value: string;
-      }[];
-      cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
-    }
-    shared = new Ytdl({ cookie });
-  }
+  shared ??= new Ytdl({ cookie: readCookie(COOKIE_FILE) });
   return shared;
 }
 
-class Youtube {
-  private readonly validPath =
-    /^(https:\/\/)?youtu\.be\/|((www|music|gaming)\.)?youtube\.com\/(embed|v|shorts|watch|playlist)/;
+/**
+ * The cookie of the json export of the browser, undefined without a good one: a broken file would
+ * otherwise fail every song.
+ */
+function readCookie(file: string): string | undefined {
+  if (!fs.existsSync(file)) return undefined;
+  try {
+    const cookies: unknown = JSON.parse(fs.readFileSync(file, "utf-8"));
+    const valid =
+      Array.isArray(cookies) &&
+      cookies.length > 0 &&
+      cookies.every((cookie) => typeof cookie?.name === "string" && typeof cookie?.value === "string");
+    if (!valid) throw new Error("it is not a list of cookies with a name and a value");
+    return (cookies as { name: string; value: string }[]).map(({ name, value }) => `${name}=${value}`).join("; ");
+  } catch (error) {
+    logger.error(error, `Cannot read ${file}, playing without signing in to YouTube`);
+    return undefined;
+  }
+}
 
+const YOUTUBE_LINK =
+  /^(https?:\/\/)?(youtu\.be\/|((www|m|music|gaming)\.)?youtube\.com\/(embed|v|shorts|watch|playlist|live))/;
+
+/** True for a link of YouTube, false for words to search. */
+function isYoutubeLink(text: string) {
+  return YOUTUBE_LINK.test(text.trim());
+}
+
+class Youtube {
   /**
    * Create the source stream for Player to run.
    * The audio in WebM with Opus is taken when the video has it, as Discord
@@ -76,8 +91,8 @@ class Youtube {
    * @throws When YouTube cannot be reached or the video is not available.
    */
   public async get(str: string): Promise<AudioInfo[]> {
-    if (str.match(this.validPath)) {
-      return await this.getInfoFromUrl(str);
+    if (isYoutubeLink(str)) {
+      return await this.getInfoFromUrl(str.trim());
     }
     const found = await client().search(str, { limit: 5 });
     const song = found.find((video) => this.playable(video));
@@ -92,7 +107,7 @@ class Youtube {
   private async getInfoFromUrl(str: string): Promise<AudioInfo[]> {
     const url = new URL(str.startsWith("http") ? str : `https://${str}`);
     const hasVideo =
-      url.searchParams.has("v") || /youtu\.be|\/(embed|v|shorts)\//.test(url.href);
+      url.searchParams.has("v") || /youtu\.be|\/(embed|v|shorts|live)\//.test(url.href);
 
     if (url.searchParams.has("list")) {
       try {
@@ -136,4 +151,4 @@ class Youtube {
   }
 }
 
-export { Youtube };
+export { Youtube, isYoutubeLink, readCookie };

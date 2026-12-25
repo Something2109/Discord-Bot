@@ -3,7 +3,7 @@ import type { GroupHelp } from "../../utils/command/groupHelp";
 export const MUSIC_HELP: GroupHelp = {
   overview: {
     vi: [
-      "Bot phát nhạc từ YouTube vào kênh thoại, không cần API key của YouTube.",
+      "Bot phát nhạc từ YouTube và SoundCloud vào kênh thoại, không cần API key hay tài khoản.",
       "",
       "**Bắt đầu**:",
       "1. Vào một kênh thoại.",
@@ -18,7 +18,7 @@ export const MUSIC_HELP: GroupHelp = {
       "Mỗi server Discord có trình phát, hàng chờ và playlist riêng.",
     ].join("\n"),
     en: [
-      "The bot plays music from YouTube in a voice channel, with no YouTube API key.",
+      "The bot plays music from YouTube and SoundCloud in a voice channel, with no API key or account.",
       "",
       "**To start**:",
       "1. Join a voice channel.",
@@ -41,6 +41,8 @@ export const MUSIC_HELP: GroupHelp = {
           "**Thêm bài** với `add`:",
           "- Một link YouTube: thêm bài đó.",
           "- Một link playlist YouTube: thêm tối đa 100 bài đầu.",
+          "- Một link SoundCloud: một bài, hoặc các bài của một set (`/sets/`), kể cả link `on.soundcloud.com` " +
+            "của app. Bài chỉ dành cho Go+ hoặc bị chặn ở quốc gia này bị bỏ qua.",
           "- Từ khoá: tìm trên YouTube và thêm kết quả đầu tiên phát được.",
           "Bot đang không phát gì thì bài đầu được phát ngay.",
           "",
@@ -49,7 +51,8 @@ export const MUSIC_HELP: GroupHelp = {
           "- `stop`: dừng bài đang phát và **xoá cả hàng chờ**, tắt luôn chế độ lặp. Bot vẫn ở trong kênh.",
           "- `leave`: dừng, xoá hàng chờ và rời kênh thoại.",
           "- `seek time:<thời điểm>`: phát bài từ một thời điểm khác, như `90`, `1:30` hay `1:02:03`.",
-          "  YouTube chia âm thanh thành từng đoạn, nên có thể bắt đầu sớm hơn khoảng 10 giây.",
+          "  YouTube chia âm thanh thành từng đoạn, nên có thể bắt đầu sớm hơn khoảng 10 giây. Với SoundCloud, bot " +
+            "tải lại từ đầu tới thời điểm đó, nên bài dài cần vài giây.",
           "",
           "**Vào kênh**:",
           "- `join`: kéo bot vào kênh thoại của bạn, chỉ trên Discord.",
@@ -61,6 +64,8 @@ export const MUSIC_HELP: GroupHelp = {
           "**Add songs** with `add`:",
           "- A YouTube link: adds that song.",
           "- A YouTube playlist link: adds its first 100 songs.",
+          "- A SoundCloud link: a track, or the tracks of a set (`/sets/`), the `on.soundcloud.com` links of the " +
+            "app too. Tracks only for Go+ or blocked in this country are left out.",
           "- Keywords: searches YouTube and adds the first result that can be played.",
           "When nothing plays, the first song plays at once.",
           "",
@@ -70,7 +75,8 @@ export const MUSIC_HELP: GroupHelp = {
             "the channel.",
           "- `leave`: stops, clears the queue and leaves the voice channel.",
           "- `seek time:<time>`: plays the song from another time, like `90`, `1:30` or `1:02:03`.",
-          "  YouTube cuts the audio in parts, so it may start about 10 seconds earlier.",
+          "  YouTube cuts the audio in parts, so it may start about 10 seconds earlier. On SoundCloud the bot reads " +
+            "the song up to that time, so a long one takes a few seconds.",
           "",
           "**Join a channel**:",
           "- `join`: brings the bot to your voice channel, only on Discord.",
@@ -123,8 +129,8 @@ export const MUSIC_HELP: GroupHelp = {
           "Lưu các bài dưới một tên để phát lại sau. Mỗi server Discord có playlist riêng.",
           "",
           "- `playlist save name:<tên>`: lưu bài đang phát và hàng chờ.",
-          "- `playlist save name:<tên> link:<link>`: lưu các bài của một link, tối đa 100 bài đầu của playlist " +
-            "YouTube.",
+          "- `playlist save name:<tên> link:<link>`: lưu các bài của một link YouTube hoặc SoundCloud, tối đa 100 " +
+            "bài đầu của playlist YouTube.",
           "- `playlist play name:<tên>`: thêm các bài của playlist vào **cuối** hàng chờ.",
           "- `playlist show name:<tên>`: xem các bài, theo trang.",
           "- `playlist list`: xem mọi playlist đã lưu.",
@@ -140,7 +146,8 @@ export const MUSIC_HELP: GroupHelp = {
           "Save songs under a name to play them again. Each Discord server has its own playlists.",
           "",
           "- `playlist save name:<name>`: saves the song playing and the queue.",
-          "- `playlist save name:<name> link:<link>`: saves the songs of a link, the first 100 of a YouTube playlist.",
+          "- `playlist save name:<name> link:<link>`: saves the songs of a YouTube or SoundCloud link, the first 100 " +
+            "of a YouTube playlist.",
           "- `playlist play name:<name>`: adds the songs of the playlist at the **end** of the queue.",
           "- `playlist show name:<name>`: shows its songs, in pages.",
           "- `playlist list`: shows every saved playlist.",

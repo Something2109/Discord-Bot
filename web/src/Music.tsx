@@ -47,7 +47,7 @@ export function Music({ music, playlists, guild, channels }: MusicProps) {
             className="grow"
             name="song"
             aria-label="Song"
-            placeholder="YouTube link, playlist or keywords"
+            placeholder="YouTube or SoundCloud link, or keywords"
             autoComplete="off"
             maxLength={300}
             disabled={busy}

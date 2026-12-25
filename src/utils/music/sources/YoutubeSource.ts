@@ -1,8 +1,7 @@
 import { FormatCriteria, Quality, Ytdl, VideoSummary } from "@distube/ytdl-core";
 import fs from "fs";
-import { Readable } from "node:stream";
-import { Logger } from "../Logger";
-import { AudioInfo } from "./Player";
+import { Logger } from "../../Logger";
+import { Audio, AudioInfo, MusicSource } from "./MusicSource";
 
 const COOKIE_FILE = "youtube.cookie.json";
 /** The most songs taken from a playlist. */
@@ -48,7 +47,16 @@ function isYoutubeLink(text: string) {
   return YOUTUBE_LINK.test(text.trim());
 }
 
-class Youtube {
+/**
+ * The songs of YouTube, and the search of words.
+ */
+class YoutubeSource implements MusicSource {
+  readonly name = "YouTube";
+
+  handles(link: string) {
+    return isYoutubeLink(link);
+  }
+
   /**
    * Create the source stream for Player to run.
    * The audio in WebM with Opus is taken when the video has it, as Discord
@@ -58,7 +66,7 @@ class Youtube {
    * that cannot start there fails on the stream, once it is read.
    * @returns The stream of the audio, and if it is WebM with Opus.
    */
-  public async source(url: string, startSeconds?: number): Promise<{ stream: Readable; opus: boolean }> {
+  public async stream({ url }: AudioInfo, startSeconds?: number): Promise<Audio> {
     const yt = client();
     const info = await yt.getInfo(url);
     const opusOnly: FormatCriteria = {
@@ -85,27 +93,22 @@ class Youtube {
   }
 
   /**
-   * Get the corresponding info from the given string.
-   * @param str The Youtube url or keywords.
-   * @returns The info array.
-   * @throws When YouTube cannot be reached or the video is not available.
+   * The first playable video found for the words.
+   * @throws When YouTube cannot be reached.
    */
-  public async get(str: string): Promise<AudioInfo[]> {
-    if (isYoutubeLink(str)) {
-      return await this.getInfoFromUrl(str.trim());
-    }
-    const found = await client().search(str, { limit: 5 });
+  public async search(words: string): Promise<AudioInfo[]> {
+    const found = await client().search(words, { limit: 5 });
     const song = found.find((video) => this.playable(video));
     return song ? [this.info(song)] : [];
   }
 
   /**
-   * Get the corresponding info from the given url.
-   * @param str The url string.
-   * @returns The info array.
+   * The video of the link, or the videos of its playlist.
+   * @throws When YouTube cannot be reached or the video is not available.
    */
-  private async getInfoFromUrl(str: string): Promise<AudioInfo[]> {
-    const url = new URL(str.startsWith("http") ? str : `https://${str}`);
+  public async find(link: string): Promise<AudioInfo[]> {
+    const trimmed = link.trim();
+    const url = new URL(trimmed.startsWith("http") ? trimmed : `https://${trimmed}`);
     const hasVideo =
       url.searchParams.has("v") || /youtu\.be|\/(embed|v|shorts|live)\//.test(url.href);
 
@@ -151,4 +154,4 @@ class Youtube {
   }
 }
 
-export { Youtube, isYoutubeLink, readCookie };
+export { YoutubeSource, isYoutubeLink, readCookie };

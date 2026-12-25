@@ -1,6 +1,7 @@
 import { Updater } from "../Updater";
 import { Connection } from "./Connection";
-import { AudioInfo, Player } from "./Player";
+import { Player } from "./Player";
+import { AudioInfo } from "./sources/MusicSource";
 
 /**
  * The music state of one guild: its own player queue,

@@ -1,4 +1,4 @@
-import type { AudioInfo } from "../music/Player";
+import type { AudioInfo } from "../music/sources/MusicSource";
 import type { PlaylistInfo } from "../web/types";
 import { SqliteStore } from "./Store";
 

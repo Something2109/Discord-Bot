@@ -1,6 +1,6 @@
 # Music sources: one interface, YouTube and SoundCloud
 
-Status: draft, waiting for approval.
+Status: approved by the owner on 2026-12-26.
 
 ## Why
 

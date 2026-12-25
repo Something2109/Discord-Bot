@@ -125,7 +125,7 @@ export function App() {
                 Cannot load from the bot: {loadError}
               </p>
             )}
-            <main className="mx-auto w-full max-w-4xl flex-1 p-4 sm:p-6">
+            <main className="mx-auto w-full max-w-4xl flex-1 p-4 sm:p-6 xl:max-w-6xl 2xl:max-w-[110rem] 2xl:p-8">
               {!state && !loadError && <p className="muted">Loading</p>}
               {state && (
                 // Another server starts with empty forms and replies

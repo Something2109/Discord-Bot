@@ -1,6 +1,7 @@
 import { ColumnDef, RowData, useTable } from "@tanstack/react-table";
 import { Fragment, ReactNode, useEffect, useState } from "react";
 import { Features, features } from "./table";
+import { useScreenRows } from "./useScreenRows";
 
 /**
  * Calls the content of a cell or header, where FlexRender would make it a component: the columns are made again on each
@@ -22,7 +23,7 @@ type DataTableProps<Row extends RowData> = {
   empty: ReactNode;
   /** The text of a row a search looks in; no search box without it. */
   searchText?: (row: Row) => string;
-  /** Rows a page, all on one page when not given. */
+  /** Rows a page on a laptop screen, more on a taller one; all on one page when not given. */
   pageSize?: number;
   rowClassName?: (row: Row) => string | undefined;
   /** Shown under a row across the table, like a form to change it. */
@@ -42,6 +43,7 @@ export function DataTable<Row extends RowData>({
   detail,
 }: DataTableProps<Row>) {
   const [search, setSearch] = useState("");
+  const rows = useScreenRows(pageSize ?? 0) || Number.MAX_SAFE_INTEGER;
   const words = search.trim().toLowerCase();
   const found = searchText && words ? data.filter((row) => searchText(row).toLowerCase().includes(words)) : data;
 
@@ -53,8 +55,12 @@ export function DataTable<Row extends RowData>({
     defaultColumn: { enableSorting: false },
     // The state loads again every 5 seconds, which must not send the reader back to the first page
     autoResetPageIndex: false,
-    initialState: { pagination: { pageIndex: 0, pageSize: pageSize ?? Number.MAX_SAFE_INTEGER } },
+    initialState: { pagination: { pageIndex: 0, pageSize: rows } },
   });
+
+  useEffect(() => {
+    if (table.state.pagination.pageSize !== rows) table.setPageSize(rows);
+  }, [rows, table]);
 
   const pages = Math.max(1, table.getPageCount());
   const page = table.state.pagination.pageIndex;
@@ -64,7 +70,7 @@ export function DataTable<Row extends RowData>({
   }, [page, pages, table]);
 
   if (data.length === 0) return <p className="muted">{empty}</p>;
-  const rows = table.getRowModel().rows;
+  const shown = table.getRowModel().rows;
 
   return (
     <div>
@@ -110,7 +116,7 @@ export function DataTable<Row extends RowData>({
             ))}
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {shown.map((row) => {
               const more = detail?.(row.original);
               return (
                 <Fragment key={row.id}>
@@ -141,7 +147,7 @@ export function DataTable<Row extends RowData>({
             })}
           </tbody>
         </table>
-        {rows.length === 0 && <p className="muted px-3 py-3">Nothing matches the search.</p>}
+        {shown.length === 0 && <p className="muted px-3 py-3">Nothing matches the search.</p>}
       </div>
       {pages > 1 && (
         <div className="row mt-3 justify-end text-sm">

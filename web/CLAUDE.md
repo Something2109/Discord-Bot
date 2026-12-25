@@ -43,4 +43,9 @@ The rules of the root `CLAUDE.md` apply too. In addition:
 
 ## Not used here
 
-Keep the app small. Do not add these without a reason that the current code cannot meet: TanStack Query, React Hook Form, Zod, a router, a state library, a UI or CSS framework, i18n, mock servers.
+Keep the app small. Do not add these without a reason that the current code cannot meet: TanStack Query, React Hook Form, Zod, a state library, a UI component library, i18n, mock servers.
+
+## Look and pages
+
+- Style with Tailwind CSS. The colours and the shared look of buttons, inputs, cards and tables live once in `style.css`; components add utilities for their own layout.
+- Each page of the sidebar has its own address with React Router, listed once in `pages.ts`. The server answers every address outside `/api` with the app.

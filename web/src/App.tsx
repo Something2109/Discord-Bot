@@ -1,8 +1,10 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import type { PanelState } from "../../src/utils/web/types";
 import { createRequest, fetchImage, fetchLog, fetchState, sendCommand, uploadImage } from "./api";
 import { CommandBox } from "./CommandBox";
 import { Discord } from "./Discord";
+import { Header } from "./Header";
 import { Images } from "./Images";
 import { Minecraft } from "./Minecraft";
 import { Music } from "./Music";
@@ -11,7 +13,10 @@ import { ServerVersion } from "./ServerVersion";
 import { Settings } from "./Settings";
 import { Worlds } from "./Worlds";
 import { Whitelist } from "./Whitelist";
+import { HOME, PageGroup } from "./pages";
 import { Panel, PanelContext } from "./panelContext";
+import { Sidebar } from "./Sidebar";
+import { SignIn } from "./SignIn";
 import { Words } from "./Words";
 
 const stored = (key: string) => localStorage.getItem(key) ?? "";
@@ -22,6 +27,7 @@ export function App() {
   const [state, setState] = useState<PanelState>();
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [menu, setMenu] = useState(false);
 
   const request = useMemo(
     () =>
@@ -76,72 +82,90 @@ export function App() {
     [image, log, request, guild, refresh]
   );
 
-  const open = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const value = String(new FormData(event.currentTarget).get("token"));
+  const signIn = (value: string) => {
     localStorage.setItem("panel-token", value);
     setError("");
     setToken(value);
+  };
+  const signOut = () => {
+    localStorage.removeItem("panel-token");
+    setState(undefined);
+    setToken("");
   };
   const choose = (value: string) => {
     localStorage.setItem("panel-guild", value);
     setGuild(value);
   };
 
+  if (!token) return <SignIn error={error} onToken={signIn} />;
+
+  const live: PageGroup[] = [];
+  if (state?.server.running) live.push("Minecraft");
+  if (state?.music?.playing && !state.music.paused) live.push("Music");
+
   return (
     <PanelContext.Provider value={panel}>
-      <header>
-        <h1>
-          Bot panel <span className="muted">{state?.bot && "· " + state.bot}</span>
-        </h1>
-        <select aria-label="Discord server" value={guild} onChange={(e) => choose(e.target.value)} title="The Discord server the commands act on">
-          <option value="">No server</option>
-          {state?.guilds.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-      </header>
-
-      {!token && (
-        <section>
-          <form className="row" onSubmit={open}>
-            <input name="token" type="password" aria-label="Token" placeholder="Token (WEB_TOKEN)" required autoComplete="current-password" />
-            <button>Open</button>
-          </form>
-          <p className="muted">{error}</p>
-        </section>
-      )}
-
-      {token && !state && !loadError && <p className="muted">Loading</p>}
-      {token && loadError && (
-        <p className="error" role="alert">
-          Cannot load from the bot: {loadError}
-        </p>
-      )}
-
-      {token && state && (
-        // Another server starts with empty forms and replies
-        <div key={guild}>
-          <Minecraft state={state.minecraft} />
-          <ServerConsole running={state.server.running} />
-          <Whitelist whitelist={state.whitelist} running={state.server.running} />
-          <Worlds worlds={state.worlds} guilds={state.guilds} serverRunning={state.server.running} />
-          <ServerVersion server={state.server} worlds={state.worlds} />
-          <Settings settings={state.server.settings} />
-          <Music
-            music={state.music}
-            playlists={state.playlists ?? []}
-            guild={guild}
-            channels={state.guilds.find((item) => item.id === guild)?.voice ?? []}
-          />
-          <Words data={state.words} images={state.images} />
-          <Images images={state.images} />
-          <Discord guilds={state.guilds} />
-          <CommandBox />
+      <BrowserRouter>
+        <div className="flex min-h-screen">
+          <Sidebar bot={state?.bot} live={live} open={menu} onClose={() => setMenu(false)} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Header
+              guilds={state?.guilds ?? []}
+              guild={guild}
+              onGuild={choose}
+              running={state?.server.running}
+              onMenu={() => setMenu(true)}
+              onSignOut={signOut}
+            />
+            {loadError && (
+              <p className="error border-b border-danger/30 bg-danger/10 px-4 py-2 text-sm" role="alert">
+                Cannot load from the bot: {loadError}
+              </p>
+            )}
+            <main className="mx-auto w-full max-w-4xl flex-1 p-4 sm:p-6">
+              {!state && !loadError && <p className="muted">Loading</p>}
+              {state && (
+                // Another server starts with empty forms and replies
+                <Routes key={guild}>
+                  <Route path="/minecraft/status" element={<Minecraft state={state.minecraft} />} />
+                  <Route path="/minecraft/console" element={<ServerConsole running={state.server.running} />} />
+                  <Route
+                    path="/minecraft/whitelist"
+                    element={<Whitelist whitelist={state.whitelist} running={state.server.running} />}
+                  />
+                  <Route
+                    path="/minecraft/worlds"
+                    element={
+                      <Worlds worlds={state.worlds} guilds={state.guilds} serverRunning={state.server.running} />
+                    }
+                  />
+                  <Route
+                    path="/minecraft/version"
+                    element={<ServerVersion server={state.server} worlds={state.worlds} />}
+                  />
+                  <Route path="/minecraft/settings" element={<Settings settings={state.server.settings} />} />
+                  <Route
+                    path="/music"
+                    element={
+                      <Music
+                        music={state.music}
+                        playlists={state.playlists ?? []}
+                        guild={guild}
+                        channels={state.guilds.find((item) => item.id === guild)?.voice ?? []}
+                      />
+                    }
+                  />
+                  <Route path="/discord/words" element={<Words data={state.words} images={state.images} />} />
+                  <Route path="/discord/images" element={<Images images={state.images} />} />
+                  <Route path="/discord/servers" element={<Discord guilds={state.guilds} />} />
+                  <Route path="/command" element={<CommandBox />} />
+                  <Route path="*" element={<Navigate to={HOME} replace />} />
+                </Routes>
+              )}
+            </main>
+          </div>
         </div>
-      )}
+      </BrowserRouter>
     </PanelContext.Provider>
   );
 }

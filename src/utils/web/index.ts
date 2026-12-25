@@ -36,6 +36,7 @@ function startWebPanel(client: Client) {
     log: (after) => server.log.since(after),
     knowsGuild: (guildId) => discord.guildName(guildId) !== undefined,
     audit: (message) => logger.log(message),
+    fail: (error) => logger.error(error, "A request of the web panel failed"),
     state: async (guildId): Promise<PanelState> => ({
       bot: client.user?.tag,
       guilds: discord.guilds(),

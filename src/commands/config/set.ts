@@ -14,8 +14,8 @@ export default defineCommand<{ name: string; value: string }>({
     { name: "value", description: "The new value", required: true },
   ],
   surfaces: ["cli", "web"],
-  async run({ options }) {
-    const refused = config.set(options.name, options.value);
+  async run({ options, source }) {
+    const refused = config.set(options.name, options.value, source);
     if (refused) return refused;
 
     const running = (await server.status()) !== ServerStatus.Offline;

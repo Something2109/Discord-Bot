@@ -49,3 +49,5 @@ Keep the app small. Do not add these without a reason that the current code cann
 
 - Style with Tailwind CSS. The colours and the shared look of buttons, inputs, cards and tables live once in `style.css`; components add utilities for their own layout.
 - Each page of the sidebar has its own address with React Router, listed once in `pages.ts`. The server answers every address outside `/api` with the app.
+- A list is a `DataTable`, on TanStack Table: its columns say which sort, and it takes the search and the pages. Its cells are called, not mounted, so what is typed in a cell stays across the reloads of the state.
+- A page in parts uses `Tabs`, each tab at its own address.

@@ -1,10 +1,14 @@
 import { FormEvent, useState } from "react";
 import type { Target, WordsInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
+import { DataTable } from "./DataTable";
 import { Result } from "./Result";
+import { columnsOf } from "./table";
 import { useCommand } from "./useCommand";
 
 type WordLimitsProps = Pick<WordsInfo, "cooldown" | "exempt" | "exemptable">;
+
+const column = columnsOf<Target>();
 
 export function WordLimits({ cooldown, exempt, exemptable }: WordLimitsProps) {
   const { result, busy, send } = useCommand();
@@ -24,6 +28,34 @@ export function WordLimits({ cooldown, exempt, exemptable }: WordLimitsProps) {
   const remove = ({ id, name }: Target) => {
     if (confirm(`Count ${name} again?`)) send(COMMANDS.wordLimits.count, id);
   };
+
+  const columns = [
+    column.accessor("name", {
+      header: "Name",
+      enableSorting: true,
+      cell: ({ row: { original } }) => (
+        <span>
+          {original.name}
+          {original.deleted && <span className="muted"> (deleted from the server)</span>}
+        </span>
+      ),
+    }),
+    column.accessor("kind", {
+      header: "Kind",
+      enableSorting: true,
+      cell: ({ getValue }) => <span className="muted">{getValue() === "role" ? "Role" : "Channel"}</span>,
+    }),
+    column.display({
+      id: "remove",
+      header: () => <span className="sr-only">Count again</span>,
+      meta: { align: "right" },
+      cell: ({ row: { original } }) => (
+        <button className="danger" disabled={busy} onClick={() => remove(original)}>
+          Count again
+        </button>
+      ),
+    }),
+  ];
 
   return (
     <>
@@ -52,23 +84,14 @@ export function WordLimits({ cooldown, exempt, exemptable }: WordLimitsProps) {
         </button>
       </form>
       <h3>Not counted</h3>
-      {exempt.length === 0 && <p className="muted">Every channel and role is counted.</p>}
-      <ul className="songs">
-        {exempt.map((item) => (
-          <li key={item.kind + item.id}>
-            <span className="title">{item.name}</span>
-            <button
-              className="danger"
-              aria-label={`Count ${item.name} again`}
-              disabled={busy}
-              onClick={() => remove(item)}
-            >
-              ✕
-            </button>
-          </li>
-        ))}
-      </ul>
-      <form className="row" onSubmit={add}>
+      <DataTable
+        label="channels and roles not counted"
+        data={exempt}
+        columns={columns}
+        rowId={(item) => item.kind + item.id}
+        empty="Every channel and role is counted."
+      />
+      <form className="row mt-3" onSubmit={add}>
         <select
           className="grow"
           aria-label="Channel or role not to count"

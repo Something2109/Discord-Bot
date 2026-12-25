@@ -1,10 +1,14 @@
 import { FormEvent } from "react";
 import type { PlaylistInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
+import { DataTable } from "./DataTable";
 import { duration } from "./song";
+import { columnsOf } from "./table";
 import type { Send } from "./useCommand";
 
 type PlaylistsProps = { playlists: PlaylistInfo[]; busy: boolean; send: Send };
+
+const column = columnsOf<PlaylistInfo>();
 
 export function Playlists({ playlists, busy, send }: PlaylistsProps) {
   const save = (event: FormEvent<HTMLFormElement>) => {
@@ -22,7 +26,7 @@ export function Playlists({ playlists, busy, send }: PlaylistsProps) {
   return (
     <>
       <h3>Playlists</h3>
-      <form className="row" onSubmit={save}>
+      <form className="row mb-3" onSubmit={save}>
         <input
           name="name"
           aria-label="Playlist name"
@@ -48,28 +52,39 @@ export function Playlists({ playlists, busy, send }: PlaylistsProps) {
           Save
         </button>
       </form>
-      {playlists.length === 0 && <p className="muted">No playlist saved.</p>}
-      <ul className="songs">
-        {playlists.map(({ name, count, length }) => (
-          <li key={name}>
-            <span className="title">{name}</span>
-            <span className="muted">
-              {count} songs {duration(length) && "· " + duration(length)}
-            </span>
-            <button aria-label={`Play ${name}`} disabled={busy} onClick={() => send(COMMANDS.playlist.play, name)}>
-              Play
-            </button>
-            <button
-              className="danger"
-              aria-label={`Remove ${name}`}
-              disabled={busy}
-              onClick={() => remove(name)}
-            >
-              ✕
-            </button>
-          </li>
-        ))}
-      </ul>
+      <DataTable
+        label="playlists"
+        data={playlists}
+        columns={[
+          column.accessor("name", { header: "Name", enableSorting: true }),
+          column.accessor("count", { header: "Songs", enableSorting: true, meta: { align: "right" } }),
+          column.accessor("length", {
+            header: "Length",
+            enableSorting: true,
+            meta: { align: "right" },
+            cell: ({ getValue }) => <span className="muted tabular-nums">{duration(getValue())}</span>,
+          }),
+          column.display({
+            id: "actions",
+            header: () => <span className="sr-only">Actions</span>,
+            meta: { align: "right" },
+            cell: ({ row: { original } }) => (
+              <div className="row flex-nowrap justify-end">
+                <button disabled={busy} onClick={() => send(COMMANDS.playlist.play, original.name)}>
+                  Play
+                </button>
+                <button className="danger" disabled={busy} onClick={() => remove(original.name)}>
+                  Remove
+                </button>
+              </div>
+            ),
+          }),
+        ]}
+        rowId={(playlist) => playlist.name}
+        empty="No playlist saved."
+        searchText={(playlist) => playlist.name}
+        pageSize={10}
+      />
     </>
   );
 }

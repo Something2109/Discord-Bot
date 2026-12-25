@@ -8,6 +8,7 @@ import { images } from "../images/ImageStore";
 import { Logger } from "../Logger";
 import { server, whitelist, worlds } from "../mc-server/instance";
 import { ServerStatus } from "../mc-server/Server";
+import { versionTable } from "../mc-server/versionTable";
 import { MusicManager } from "../music/MusicManager";
 import type { PanelState, Period, WordsInfo } from "./types";
 import { createWebPanel } from "./WebPanel";
@@ -34,6 +35,7 @@ function startWebPanel(client: Client) {
     run: (line, guildId, args) => runLine(line, "web", guildId, args),
     images,
     log: (after) => server.log.since(after),
+    versions: () => versionTable(server.jar),
     knowsGuild: (guildId) => discord.guildName(guildId) !== undefined,
     audit: (message) => logger.log(message),
     fail: (error) => logger.error(error, "A request of the web panel failed"),

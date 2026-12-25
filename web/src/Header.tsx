@@ -15,7 +15,7 @@ type HeaderProps = {
 
 export function Header({ guilds, guild, onGuild, running, onMenu, onSignOut }: HeaderProps) {
   const { pathname } = useLocation();
-  const page = PAGES.find((item) => item.path === pathname);
+  const page = PAGES.find((item) => pathname === item.path || pathname.startsWith(item.path + "/"));
   const chosen = guilds.find((item) => item.id === guild);
 
   return (

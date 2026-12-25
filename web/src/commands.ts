@@ -9,7 +9,6 @@ export const COMMANDS = {
   },
   version: {
     current: "mc-version current",
-    list: "mc-version list",
     install: "mc-version install",
     update: "mc-version update",
   },

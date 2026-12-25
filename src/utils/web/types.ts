@@ -210,6 +210,29 @@ export type WhitelistInfo = {
   error?: string;
 };
 
+/** A version of the Minecraft server, downloaded or of Mojang. */
+export type VersionInfo = {
+  id: string;
+  /** release, snapshot, old_beta or old_alpha. */
+  type: string;
+  /** Missing for a version stored by an older bot. */
+  released?: string;
+  /** Set when the jar is in the store of the bot. */
+  downloaded?: {
+    /** In bytes. */
+    size: number;
+    /** The major Java version it needs, like 21. */
+    java?: number;
+  };
+};
+
+/** The downloaded versions first, then the newest releases of Mojang. */
+export type VersionList = {
+  versions: VersionInfo[];
+  /** Why the list of Mojang is missing, the downloaded versions still listed. */
+  error?: string;
+};
+
 export type LogLine = { id: number; text: string };
 
 /** The server log lines after the one asked for. */

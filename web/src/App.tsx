@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import type { PanelState } from "../../src/utils/web/types";
-import { createRequest, fetchImage, fetchLog, fetchState, sendCommand, uploadImage } from "./api";
+import { createRequest, fetchImage, fetchLog, fetchState, fetchVersions, sendCommand, uploadImage } from "./api";
 import { CommandBox } from "./CommandBox";
 import { Discord } from "./Discord";
 import { Header } from "./Header";
@@ -64,10 +64,13 @@ export function App() {
 
   const log = useCallback((after: number) => fetchLog(request, after), [request]);
 
+  const versions = useCallback(() => fetchVersions(request), [request]);
+
   const panel: Panel = useMemo(
     () => ({
       image,
       log,
+      versions,
       async run(line, args) {
         const result = await sendCommand(request, line, args, guild);
         await refresh();
@@ -79,7 +82,7 @@ export function App() {
         return result;
       },
     }),
-    [image, log, request, guild, refresh]
+    [image, log, versions, request, guild, refresh]
   );
 
   const signIn = (value: string) => {
@@ -155,7 +158,7 @@ export function App() {
                       />
                     }
                   />
-                  <Route path="/discord/words" element={<Words data={state.words} images={state.images} />} />
+                  <Route path="/discord/words/:tab?" element={<Words data={state.words} images={state.images} />} />
                   <Route path="/discord/images" element={<Images images={state.images} />} />
                   <Route path="/discord/servers" element={<Discord guilds={state.guilds} />} />
                   <Route path="/command" element={<CommandBox />} />

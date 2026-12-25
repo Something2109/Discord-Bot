@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import express, { NextFunction, Request, Response } from "express";
 import { Result } from "../command/Command";
-import type { LogChunk } from "./types";
+import type { LogChunk, VersionList } from "./types";
 import { ImageStore } from "../images/ImageStore";
 
 type PanelOptions = {
@@ -13,6 +13,8 @@ type PanelOptions = {
   run: (line: string, guildId?: string, args?: string[]) => Promise<Result>;
   /** The server log lines after an id. */
   log: (after: number) => LogChunk;
+  /** The versions of the Minecraft server, apart from the state as they may need Mojang. */
+  versions: () => Promise<VersionList>;
   /** The images to show and upload. */
   images: ImageStore;
   /** True if the bot is in this guild. */
@@ -54,7 +56,7 @@ function sameToken(given: string, token: string) {
  * A control panel for the local network, running the commands of the bot
  * as its owner, behind a token.
  */
-function createWebPanel({ token, state, run, log, images, knowsGuild, audit, fail }: PanelOptions) {
+function createWebPanel({ token, state, run, log, versions, images, knowsGuild, audit, fail }: PanelOptions) {
   const app = express();
   app.disable("x-powered-by");
   const failures = new Map<string, { count: number; until: number }>();
@@ -118,6 +120,14 @@ function createWebPanel({ token, state, run, log, images, knowsGuild, audit, fai
 
   api.get("/log", (req, res) => {
     res.json(log(Number(req.query.after) || 0));
+  });
+
+  api.get("/versions", async (_req, res, next) => {
+    try {
+      res.json(await versions());
+    } catch (error) {
+      next(error);
+    }
   });
 
   api.post("/command", async (req, res, next) => {

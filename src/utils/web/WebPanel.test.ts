@@ -21,6 +21,7 @@ describe("WebPanel", () => {
     const app = createWebPanel({
       token: TOKEN,
       log: (after) => ({ lines: [{ id: after + 1, text: "line" }], last: after + 1 }),
+      versions: async () => ({ versions: [{ id: "1.21.4", type: "release", downloaded: { size: 50 } }] }),
       images: new ImageStore(folder),
       run: async (line, guildId) => {
         if (line === "crash") throw new Error("ENOENT C:/secret/folder");
@@ -54,6 +55,14 @@ describe("WebPanel", () => {
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
     });
+
+  it("gives the versions only with the token", async () => {
+    assert.equal((await request("/api/versions")).status, 401);
+    const response = await request("/api/versions", { token: TOKEN });
+    assert.deepEqual(await response.json(), {
+      versions: [{ id: "1.21.4", type: "release", downloaded: { size: 50 } }],
+    });
+  });
 
   it("gives the server log only with the token", async () => {
     const response = await request("/api/log?after=4", { token: TOKEN });

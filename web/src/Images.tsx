@@ -1,12 +1,16 @@
 import { useRef, useState } from "react";
 import { COMMANDS } from "./commands";
+import { DataTable } from "./DataTable";
 import { usePanel } from "./panelContext";
 import { Result } from "./Result";
+import { columnsOf } from "./table";
 import { Thumb } from "./Thumb";
 import { useCommand } from "./useCommand";
 import { forgetImage } from "./useImage";
 
 type ImagesProps = { images: string[] };
+
+const column = columnsOf<{ name: string }>();
 
 export function Images({ images }: ImagesProps) {
   const { upload } = usePanel();
@@ -39,25 +43,29 @@ export function Images({ images }: ImagesProps) {
   return (
     <section>
       <h2>Images</h2>
-      {images.length === 0 && <p className="muted">No image.</p>}
-      <table>
-        <tbody>
-          {images.map((name) => (
-            <tr key={name}>
-              <td>
-                <Thumb name={name} />
-              </td>
-              <td>{name}</td>
-              <td>
-                <button className="danger" disabled={pending} onClick={() => remove(name)}>
-                  Delete
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="row">
+      <DataTable
+        label="images"
+        data={images.map((name) => ({ name }))}
+        columns={[
+          column.display({ id: "preview", header: "Preview", cell: ({ row }) => <Thumb name={row.original.name} /> }),
+          column.accessor("name", { header: "Name", enableSorting: true }),
+          column.display({
+            id: "delete",
+            header: () => <span className="sr-only">Delete</span>,
+            meta: { align: "right" },
+            cell: ({ row: { original } }) => (
+              <button className="danger" disabled={pending} onClick={() => remove(original.name)}>
+                Delete
+              </button>
+            ),
+          }),
+        ]}
+        rowId={(image) => image.name}
+        empty="No image."
+        searchText={(image) => image.name}
+        pageSize={10}
+      />
+      <div className="row mt-4">
         <input
           ref={input}
           type="file"

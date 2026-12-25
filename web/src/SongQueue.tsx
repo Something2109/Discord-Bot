@@ -1,28 +1,60 @@
-import { useState } from "react";
 import type { SongInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
+import { DataTable } from "./DataTable";
 import { duration } from "./song";
 import { SongArt } from "./SongArt";
+import { columnsOf } from "./table";
 import type { Send } from "./useCommand";
 
-const PAGE_SIZE = 20;
-
 type SongQueueProps = { songs: SongInfo[]; busy: boolean; send: Send };
+type Queued = SongInfo & { position: number };
+
+const column = columnsOf<Queued>();
 
 export function SongQueue({ songs, busy, send }: SongQueueProps) {
-  const [wanted, setWanted] = useState(0);
-  if (!songs.length) return <p className="muted">The queue is empty.</p>;
-
-  // The queue gets shorter while songs play, so the page may be gone
-  const pages = Math.ceil(songs.length / PAGE_SIZE);
-  const page = Math.min(wanted, pages - 1);
-  const start = page * PAGE_SIZE;
-  const shown = songs.slice(start, start + PAGE_SIZE);
+  // The commands take the position in the queue, not the row of a page
+  const queued = songs.map((song, i) => ({ ...song, position: i + 1 }));
   const total = songs.reduce((sum, song) => sum + (song.length ?? 0), 0);
 
-  const remove = (position: number, title: string) => {
+  const remove = ({ position, title }: Queued) => {
     if (confirm(`Remove ${title} from the queue?`)) send(COMMANDS.music.remove, String(position));
   };
+
+  const columns = [
+    column.accessor("position", { header: "#", cell: ({ getValue }) => <span className="muted">{getValue()}</span> }),
+    column.accessor("title", {
+      header: "Song",
+      cell: ({ row: { original } }) => (
+        <div className="flex items-center gap-3">
+          <SongArt url={original.url} />
+          <a className="min-w-0 text-text [overflow-wrap:anywhere]" href={original.url} target="_blank" rel="noreferrer">
+            {original.title}
+          </a>
+        </div>
+      ),
+    }),
+    column.accessor((song) => duration(song.length), {
+      id: "length",
+      header: "Length",
+      meta: { align: "right" },
+      cell: ({ getValue }) => <span className="muted tabular-nums">{getValue()}</span>,
+    }),
+    column.display({
+      id: "remove",
+      header: () => <span className="sr-only">Remove</span>,
+      meta: { align: "right" },
+      cell: ({ row: { original } }) => (
+        <button
+          className="danger"
+          aria-label={`Remove ${original.title}`}
+          disabled={busy}
+          onClick={() => remove(original)}
+        >
+          ✕
+        </button>
+      ),
+    }),
+  ];
 
   return (
     <>
@@ -34,39 +66,16 @@ export function SongQueue({ songs, busy, send }: SongQueueProps) {
           🔀 Shuffle
         </button>
       </div>
-      <ol className="songs" start={start + 1}>
-        {shown.map((song, i) => (
-          <li key={start + i}>
-            <span className="muted number">{start + i + 1}</span>
-            <SongArt url={song.url} />
-            <a className="title" href={song.url} target="_blank" rel="noreferrer">
-              {song.title}
-            </a>
-            <span className="muted">{duration(song.length)}</span>
-            <button
-              className="danger"
-              aria-label={`Remove ${song.title}`}
-              disabled={busy}
-              onClick={() => remove(start + i + 1, song.title)}
-            >
-              ✕
-            </button>
-          </li>
-        ))}
-      </ol>
-      {pages > 1 && (
-        <div className="row">
-          <button disabled={page === 0} onClick={() => setWanted(page - 1)}>
-            Previous
-          </button>
-          <span>
-            Page {page + 1} of {pages}
-          </span>
-          <button disabled={page === pages - 1} onClick={() => setWanted(page + 1)}>
-            Next
-          </button>
-        </div>
-      )}
+      <DataTable
+        label="queue"
+        data={queued}
+        columns={columns}
+        // Two songs of the queue can be the same link
+        rowId={(song) => String(song.position)}
+        empty="The queue is empty."
+        searchText={(song) => song.title}
+        pageSize={20}
+      />
     </>
   );
 }

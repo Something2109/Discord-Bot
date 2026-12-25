@@ -4,6 +4,8 @@ import { COMMANDS } from "./commands";
 import { Field } from "./Field";
 import { Result } from "./Result";
 import { useCommand } from "./useCommand";
+import { useVersions } from "./useVersions";
+import { VersionTable } from "./VersionTable";
 
 type ServerVersionProps = { server: ServerInfo; worlds: WorldInfo[] };
 
@@ -17,11 +19,15 @@ export function ServerVersion({ server, worlds }: ServerVersionProps) {
   // The bot refuses to change the version of its own jar, so the buttons say it first
   const locked = busy || !world || world.running || !!server.busy || server.custom;
   const named = world ? [world.id] : [];
+  // A download or a change of a world changes what is downloaded
+  const { list, error } = useVersions(`${server.busy ?? ""}|${worlds.map((item) => item.version).join(",")}`);
 
+  const use = (id: string) => {
+    if (id && world && confirm(`Put ${world.name} on Minecraft ${id}?`)) send(COMMANDS.version.install, id, world.id);
+  };
   const install = (event: FormEvent) => {
     event.preventDefault();
-    const id = version.trim();
-    if (id && world && confirm(`Put ${world.name} on Minecraft ${id}?`)) send(COMMANDS.version.install, id, world.id);
+    use(version.trim());
   };
 
   const update = () => {
@@ -64,7 +70,7 @@ export function ServerVersion({ server, worlds }: ServerVersionProps) {
       <form className="row" onSubmit={install}>
         <input
           aria-label="Version to install"
-          placeholder="Like: 1.21.4"
+          placeholder="Another version, like 24w14a"
           value={version}
           disabled={locked}
           onChange={(e) => setVersion(e.target.value)}
@@ -76,11 +82,16 @@ export function ServerVersion({ server, worlds }: ServerVersionProps) {
         <button type="button" disabled={busy} onClick={() => send(COMMANDS.version.current, ...named)}>
           Check latest
         </button>
-        <button type="button" disabled={busy} onClick={() => send(COMMANDS.version.list)}>
-          List releases
-        </button>
       </form>
       <Result result={result} busy={busy} onCommand={send} />
+      <h3>Versions</h3>
+      <VersionTable
+        list={list}
+        error={error}
+        current={server.custom ? undefined : world?.version}
+        locked={locked}
+        onUse={use}
+      />
     </section>
   );
 }

@@ -1,34 +1,51 @@
 import type { GuildInfo } from "../../src/utils/web/types";
+import { DataTable } from "./DataTable";
+import { columnsOf } from "./table";
 
 type DiscordProps = { guilds: GuildInfo[] };
+
+const column = columnsOf<GuildInfo>();
+const columns = [
+  column.accessor("name", {
+    header: "Server",
+    enableSorting: true,
+    cell: ({ row: { original } }) => (
+      <span className="guild">
+        {original.icon && <img src={original.icon} alt="" />}
+        <strong>{original.name}</strong>
+      </span>
+    ),
+  }),
+  column.accessor("memberCount", { header: "Members", enableSorting: true, meta: { align: "right" } }),
+  column.display({
+    id: "voice",
+    header: "In voice",
+    cell: ({ row: { original } }) =>
+      original.voice.length ? (
+        <ul className="m-0 list-none p-0 text-sm">
+          {original.voice.map((channel) => (
+            <li key={channel.id}>
+              🔊 {channel.name}: <span className="muted">{channel.members.join(", ")}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <span className="muted">Nobody</span>
+      ),
+  }),
+];
 
 export function Discord({ guilds }: DiscordProps) {
   return (
     <section>
-      <h2>Discord</h2>
-      {guilds.length === 0 && <p className="muted">The bot is in no server.</p>}
-      {guilds.map((guild) => (
-        <div key={guild.id}>
-          <p>
-            <span className="guild">
-              {guild.icon && <img src={guild.icon} alt="" />}
-              <strong>{guild.name}</strong>
-              <span className="muted">{guild.memberCount} members</span>
-            </span>
-          </p>
-          {guild.voice.length ? (
-            <ul>
-              {guild.voice.map((channel) => (
-                <li key={channel.id}>
-                  🔊 {channel.name}: {channel.members.join(", ")}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Nobody in voice</p>
-          )}
-        </div>
-      ))}
+      <h2>Discord servers</h2>
+      <DataTable
+        label="Discord servers"
+        data={guilds}
+        columns={columns}
+        rowId={(guild) => guild.id}
+        empty="The bot is in no server."
+      />
     </section>
   );
 }

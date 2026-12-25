@@ -1,10 +1,14 @@
 import { FormEvent, useState } from "react";
 import type { WhitelistInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
+import { DataTable } from "./DataTable";
 import { Result } from "./Result";
+import { columnsOf } from "./table";
 import { useCommand } from "./useCommand";
 
 type WhitelistProps = { whitelist?: WhitelistInfo; running: boolean };
+
+const column = columnsOf<{ name: string }>();
 
 export function Whitelist({ whitelist, running }: WhitelistProps) {
   const { result, busy, send } = useCommand();
@@ -66,22 +70,29 @@ export function Whitelist({ whitelist, running }: WhitelistProps) {
           {error}
         </p>
       )}
-      {!error && players.length === 0 && <p className="muted">No player in the whitelist.</p>}
-      <ul className="songs">
-        {players.map((player) => (
-          <li key={player}>
-            <span className="title">{player}</span>
-            <button
-              className="danger"
-              aria-label={`Remove ${player}`}
-              disabled={locked}
-              onClick={() => remove(player)}
-            >
-              ✕
-            </button>
-          </li>
-        ))}
-      </ul>
+      {!error && (
+        <DataTable
+          label="whitelisted players"
+          data={players.map((name) => ({ name }))}
+          columns={[
+            column.accessor("name", { header: "Player", enableSorting: true }),
+            column.display({
+              id: "remove",
+              header: () => <span className="sr-only">Remove</span>,
+              meta: { align: "right" },
+              cell: ({ row: { original } }) => (
+                <button className="danger" disabled={locked} onClick={() => remove(original.name)}>
+                  Remove
+                </button>
+              ),
+            }),
+          ]}
+          rowId={(player) => player.name}
+          empty="No player in the whitelist."
+          searchText={(player) => player.name}
+          pageSize={20}
+        />
+      )}
       <Result result={result} busy={busy} onCommand={send} />
     </section>
   );

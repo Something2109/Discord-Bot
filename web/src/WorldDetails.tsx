@@ -1,27 +1,21 @@
 import { FormEvent, useState } from "react";
-import type { GuildInfo, WorldInfo, WorldStatus } from "../../src/utils/web/types";
+import type { GuildInfo, WorldInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
 import type { Send } from "./useCommand";
 import { WorldMove } from "./WorldMove";
 
-const STATUS_TEXT: Record<WorldStatus, string> = {
-  ready: "Saved",
-  new: "New, generated on the first start",
-};
-
-type WorldRowProps = {
+type WorldDetailsProps = {
   world: WorldInfo;
   guilds: GuildInfo[];
-  serverRunning: boolean;
   busy: boolean;
   send: Send;
 };
 
-export function WorldRow({ world, guilds, serverRunning, busy, send }: WorldRowProps) {
+/** The forms to rename, describe, restore and move a world, under its row. */
+export function WorldDetails({ world, guilds, busy, send }: WorldDetailsProps) {
   const [name, setName] = useState(world.name);
   const [description, setDescription] = useState(world.description);
   const [chosen, setChosen] = useState("");
-  const serverName = guilds.find((item) => item.id === world.guild)?.name ?? world.guild;
   // The newest until another is chosen, or once the chosen one is pruned
   const backup = world.backups.find((item) => item.id === chosen) ?? world.backups[0];
   const changed = name.trim() !== world.name || description.trim() !== world.description;
@@ -41,24 +35,8 @@ export function WorldRow({ world, guilds, serverRunning, busy, send }: WorldRowP
     }
   };
 
-  const saved = world.modified && ` ${new Date(world.modified).toLocaleString()}`;
-
   return (
-    <li className="card">
-      <strong>
-        {world.name}
-        {world.running ? " (running)" : ""}
-      </strong>
-      <div className="muted">
-        {world.folder} · {STATUS_TEXT[world.status]}
-        {saved} · {world.guild ? serverName : "Not in a server"} ·{" "}
-        {world.version ? "Minecraft " + world.version : "Version set at its first start"}
-      </div>
-      {world.fileError && (
-        <p className="error" role="alert">
-          Broken bot-world.json: {world.fileError}
-        </p>
-      )}
+    <div className="grid gap-3">
       <form className="row" onSubmit={save}>
         <input
           aria-label={"Name of " + world.id}
@@ -76,22 +54,7 @@ export function WorldRow({ world, guilds, serverRunning, busy, send }: WorldRowP
         />
         <button disabled={busy || !changed}>Save</button>
       </form>
-      <div className="row">
-        <button
-          className="success"
-          disabled={busy || serverRunning}
-          onClick={() => send(COMMANDS.server.start, world.id)}
-        >
-          Start
-        </button>
-        <button
-          disabled={busy || world.status !== "ready"}
-          onClick={() => send(COMMANDS.world.backup, world.id)}
-        >
-          Back up
-        </button>
-      </div>
-      {backup && (
+      {backup ? (
         <div className="row">
           <select
             className="grow"
@@ -110,8 +73,10 @@ export function WorldRow({ world, guilds, serverRunning, busy, send }: WorldRowP
             Restore
           </button>
         </div>
+      ) : (
+        <p className="muted text-sm">No backup yet.</p>
       )}
       <WorldMove world={world} guilds={guilds} busy={busy} send={send} />
-    </li>
+    </div>
   );
 }

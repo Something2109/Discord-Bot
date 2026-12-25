@@ -46,7 +46,7 @@ describe("music playlist", () => {
     asked = [];
     joined = 0;
     const music = MusicManager.get("g1");
-    music.connection.connect = () => ++joined > 0;
+    music.connection.connect = async () => void ++joined;
     (music.player as any).audioDownloader = {
       get: async (link: string) => {
         asked.push(link);

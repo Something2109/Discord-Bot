@@ -20,10 +20,15 @@ describe("music connect", () => {
   it("joins a voice channel of the server", async () => {
     const joined: string[] = [];
     const { connection } = MusicManager.get("g-connect");
-    connection.connect = (channel) => joined.push(channel!.id) > 0;
+    connection.connect = async (channel) => void joined.push(channel.id);
 
     assert.equal(await run("voice"), "Joined Lounge");
     assert.deepEqual(joined, ["voice"]);
+  });
+
+  it("says why the bot could not join", async () => {
+    MusicManager.get("g-connect").connection.connect = async () => "I have no permission to Connect in <#voice>";
+    assert.equal(await run("voice"), "I have no permission to Connect in <#voice>");
   });
 
   it("refuses a text channel, an unknown one and one of another server", async () => {

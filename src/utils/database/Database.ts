@@ -5,6 +5,7 @@ import { ChatLinkStore, chatLinks } from "./ChatLinks";
 import { sqliteRules } from "./SqliteRules";
 import { Logger } from "../Logger";
 import { DatabaseBackups } from "./DatabaseBackups";
+import { GamePlans } from "./GamePlans";
 import { GuildData } from "./GuildData";
 import { importJson } from "./JsonImport";
 import { PlayerDeaths } from "./PlayerDeaths";
@@ -86,6 +87,13 @@ class Database {
    */
   static get savedQueues() {
     return new SavedQueues(this.store);
+  }
+
+  /**
+   * When people want to play Minecraft.
+   */
+  static get gamePlans() {
+    return new GamePlans(this.store);
   }
 
   /**

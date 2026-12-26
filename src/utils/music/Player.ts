@@ -2,16 +2,14 @@ import {
   AudioPlayer,
   AudioPlayerError,
   AudioResource,
-  createAudioResource,
-  StreamType,
   AudioPlayerStatus as Status,
   AudioPlayerState as State,
 } from "@discordjs/voice";
-import { once } from "node:events";
-import { Readable } from "node:stream";
 import { Updater } from "../Updater";
 import { Logger } from "../Logger";
+import { drop, firstPacket, resourceOf } from "./audio";
 import { MusicLibrary, musicLibrary } from "./sources/MusicLibrary";
+import type { SavedQueue } from "./MusicManager";
 import { AudioInfo } from "./sources/MusicSource";
 import { formatTime } from "./time";
 
@@ -40,6 +38,8 @@ class Player extends AudioPlayer {
   private starting?: AudioInfo;
   /** The seek whose audio is loading, a new object for each one. */
   private seeking?: object;
+  /** Where the song kept from before a restart goes on, in seconds, until its audio is there. */
+  private heldAt?: number;
   /** Where the audio playing starts in the song, in seconds. */
   private offset = 0;
   /** True until the audio of a seek plays: the song was announced already. */
@@ -53,6 +53,8 @@ class Player extends AudioPlayer {
   /** The bot left: nothing plays any more, not even what is still searched. */
   private closed = false;
   private queue: QueuedSong[];
+  /** Replaced in the tests, to fail like without FFmpeg. */
+  private resource = resourceOf;
   private updateSender?: Updater;
   private logger: Logger;
 
@@ -153,6 +155,7 @@ class Player extends AudioPlayer {
    */
   public play() {
     this.seeking = undefined;
+    this.heldAt = undefined;
     const song = this.playing;
     if (!song) return;
     this.starting = song;
@@ -181,7 +184,7 @@ class Player extends AudioPlayer {
     }
 
     if (this.starting !== song) {
-      this.drop(audio.stream);
+      drop(audio.stream);
       return;
     }
     try {
@@ -191,7 +194,7 @@ class Player extends AudioPlayer {
     } catch (error) {
       // Like a missing FFmpeg: thrown from a state event, it would stop the bot.
       // It fails for the other songs too, so the rest of the queue waits.
-      this.drop(audio.stream);
+      drop(audio.stream);
       this.failed(error as Error);
     }
   }
@@ -203,25 +206,11 @@ class Player extends AudioPlayer {
     this.playing = undefined;
   }
 
-  /** @throws When the audio needs FFmpeg and there is none. */
-  private resource(stream: Readable, opus: boolean) {
-    return createAudioResource(stream, {
-      inputType: opus ? StreamType.WebmOpus : StreamType.Arbitrary,
-    });
-  }
-
   /** Play the audio, of a seek if it starts at a time of the song. */
   private playResource(resource: AudioResource, seekedTo?: number) {
     this.offset = seekedTo ?? 0;
-    this.silent = seekedTo !== undefined;
+    this.silent = seekedTo !== undefined && this.heldAt === undefined;
     super.play(resource);
-  }
-
-  private drop(...streams: (Readable | undefined)[]) {
-    for (const stream of streams) {
-      stream?.on("error", () => {});
-      stream?.destroy();
-    }
   }
 
   /**
@@ -232,30 +221,66 @@ class Player extends AudioPlayer {
   public async seek(seconds: number): Promise<void> {
     const song = this.playing;
     if (!song) throw new Error("there's no song playing");
+    if (this.isHeld) throw new Error("the bot is not in a voice channel");
     if (this.starting) throw new Error("the song is still loading");
     // YouTube gives the length as text in some replies
     const length = Number(song.length);
     if (length && seconds >= length) throw new Error(`the song is ${formatTime(length)} long`);
+    await this.playFrom(song, seconds);
+  }
 
+  /** @throws Why the song cannot be played from there, or that something else was asked since. */
+  private async playFrom(song: AudioInfo, seconds: number) {
     const seeking = {};
     this.seeking = seeking;
     const { stream, opus } = await this.library.stream(song, seconds);
     let resource: AudioResource | undefined;
     try {
       resource = this.resource(stream, opus);
-      // The header of the file comes before the audio is asked for, so only
-      // the first packet to play tells that the seek worked
-      await once(resource.playStream, "readable");
-      // Also told at the end of an audio without any
-      if (resource.playStream.readableLength === 0) throw new Error("there is no audio from there");
+      await firstPacket(resource);
       if (this.seeking !== seeking) throw new Error("the song changed or was paused while the audio was loading");
+      this.starting = undefined;
       this.playResource(resource, seconds);
     } catch (error) {
-      this.drop(stream, resource?.playStream);
+      drop(stream, resource?.playStream);
       throw error;
     }
     this.seeking = undefined;
+    this.heldAt = undefined;
     this.logger.log(`Playing ${song.title} from ${formatTime(seconds)}`);
+  }
+
+  /**
+   * Take the songs kept from before a restart, without playing them until resume.
+   */
+  public hold({ playing, songs, position, looping }: SavedQueue) {
+    this.queue = songs.map((song) => ({ ...song, id: nextId++ }));
+    this.playing = playing ?? this.queue.shift();
+    // Like a song still loading, so skipping it moves on
+    this.starting = this.playing;
+    this.heldAt = this.playing && position;
+    this.looping = looping;
+  }
+
+  /** True while the songs of before a restart wait for the bot to join a channel. */
+  private get isHeld() {
+    return this.heldAt !== undefined && !this.seeking;
+  }
+
+  /** Play the song held from where it was, or from its start if that fails. */
+  public async resume(): Promise<void> {
+    const song = this.starting;
+    if (!song || !this.isHeld) return;
+    if (this.heldAt) {
+      try {
+        return await this.playFrom(song, this.heldAt);
+      } catch (error) {
+        // Skipped or stopped meanwhile
+        if (this.starting !== song) return;
+        this.logger.error(error, `Cannot go on with ${song.title}, playing it from the start`);
+      }
+    }
+    this.play();
   }
 
   /**
@@ -336,6 +361,11 @@ class Player extends AudioPlayer {
     return songs.length;
   }
 
+  /** @returns True too for a song held that is loading, as it goes on by itself. */
+  public unpause(): boolean {
+    return super.unpause() || (this.heldAt !== undefined && !this.isHeld);
+  }
+
   /** Pause the song. A seek still loading is dropped, as it would resume it. */
   public pause(interpolateSilence?: boolean): boolean {
     const paused = super.pause(interpolateSilence);
@@ -382,6 +412,7 @@ class Player extends AudioPlayer {
     this.playing = undefined;
     this.starting = undefined;
     this.seeking = undefined;
+    this.heldAt = undefined;
 
     this.logger.log(`Stopped the player`);
     return super.stop(true);
@@ -402,6 +433,7 @@ class Player extends AudioPlayer {
 
   /** How far the song playing is, in seconds. */
   public get position(): number | undefined {
+    if (this.heldAt !== undefined) return this.heldAt;
     if (!this.playing || this.state.status === Status.Idle) return undefined;
     return this.offset + this.state.resource.playbackDuration / 1000;
   }
@@ -412,6 +444,7 @@ class Player extends AudioPlayer {
 
   public get isPaused() {
     return (
+      this.isHeld ||
       this.state.status === Status.Paused ||
       this.state.status === Status.AutoPaused
     );
@@ -443,14 +476,8 @@ class Player extends AudioPlayer {
    */
   loop(): AudioInfo[] {
     this.looping = true;
-
-    const result = [];
-    if (this.playing) {
-      result.push(this.playing);
-    }
-
     this.logger.log(`Started looping mode`);
-    return result;
+    return this.playing ? [this.playing] : [];
   }
 
   /**
@@ -459,14 +486,8 @@ class Player extends AudioPlayer {
    */
   unloop(): AudioInfo[] {
     this.looping = false;
-
-    const result = [];
-    if (this.playing) {
-      result.push(this.playing);
-    }
-
     this.logger.log(`Stopped looping mode`);
-    return result;
+    return this.playing ? [this.playing] : [];
   }
 }
 

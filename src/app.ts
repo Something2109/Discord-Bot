@@ -10,6 +10,7 @@ import { config } from "./utils/Config";
 import { ConsoleClient } from "./utils/ConsoleClient";
 import { Logger } from "./utils/Logger";
 import { moveOldWorldsOnce } from "./utils/mc-server/instance";
+import { MusicManager } from "./utils/music/MusicManager";
 import { startWebPanel } from "./utils/web";
 
 const processLogger = new Logger("PRC");
@@ -40,6 +41,8 @@ config.store = Database.settings;
 CommandRules.store = Database.commandRules;
 Database.backups.schedule();
 moveOldWorldsOnce();
+MusicManager.keep(Database.savedQueues);
+ConsoleLineInterface.onExit(async () => MusicManager.save());
 
 CommandRegistry.use(path.join(__dirname, "commands"));
 

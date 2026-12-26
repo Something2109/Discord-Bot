@@ -65,6 +65,20 @@ describe("Config", () => {
     assert.equal(config.list().find((item) => item.name === "mc.timeout")?.source, "env");
   });
 
+  it("checks a reset like a set", () => {
+    const config = new Config({ TOKEN, MC_INIT_MEMORY: "2G", MC_MAX_MEMORY: "4G", MC_JAVA: "java17" });
+    config.store = memoryStore();
+    config.set("mc.init_memory", "512");
+    config.set("mc.max_memory", "1024");
+
+    assert.match(config.reset("mc.init_memory")!, /more than the max memory/);
+    assert.equal(config.get("mc.init_memory"), 512);
+    config.set("mc.java", "java21");
+    assert.match(config.reset("mc.java", "web")!, /only from the console/);
+    assert.equal(config.get("mc.java"), "java21");
+    assert.equal(config.reset("mc.java"), undefined);
+  });
+
   it("refuses unknown, start only and bad values, and a memory that does not fit", () => {
     const config = new Config({ TOKEN });
     const store = memoryStore();

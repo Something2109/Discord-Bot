@@ -87,6 +87,7 @@ export function VersionTable({ list, error, current, locked, onUse }: VersionTab
         columns={columns}
         rowId={(version) => version.id}
         empty="No version downloaded, and none of Mojang to list."
+        pageSize={20}
         rowClassName={(version) => (version.downloaded ? "bg-success/5" : undefined)}
       />
     </>

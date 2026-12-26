@@ -115,6 +115,8 @@ function readOptions(
         ? options.getInteger(name)
         : type === "boolean"
         ? options.getBoolean(name)
+        : type === "attachment"
+        ? options.getAttachment(name)?.url
         : options.getUser(name)?.id;
     values[name] = value ?? undefined;
   }

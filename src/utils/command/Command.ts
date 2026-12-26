@@ -13,7 +13,7 @@ import type { Button, ButtonStyle, Choice, ReplyMessage } from "../web/types";
 /** Where a command runs: the console and the web panel are the bot owner. */
 type Surface = "discord" | "cli" | "web";
 
-type OptionType = "string" | "number" | "integer" | "boolean" | "user";
+type OptionType = "string" | "number" | "integer" | "boolean" | "user" | "attachment";
 
 /**
  * A Discord permission, like "ManageGuild".
@@ -40,7 +40,10 @@ type AutocompleteQuery = {
 type OptionSpec = {
   name: string;
   description: string;
-  /** The value type, a string by default. A user is given as its id. */
+  /**
+   * The value type, a string by default. A user is given as its id, and an attachment as the link
+   * of the file, which expires. Only Discord can attach one: the other surfaces do not have the option.
+   */
   type?: OptionType;
   required?: boolean;
   /**
@@ -162,6 +165,11 @@ function isGroup(entry: AnyCommand | Group): entry is Group {
   return "commands" in entry;
 }
 
+/** The options that can be typed in a line, as a file can only be attached on Discord. */
+function typedOptions(options: OptionSpec[] = []) {
+  return options.filter(({ type }) => type !== "attachment");
+}
+
 function supports(command: { surfaces?: Surface[] }, surface: Surface) {
   return !command.surfaces || command.surfaces.includes(surface);
 }
@@ -187,4 +195,5 @@ export {
   defineGroup,
   isGroup,
   supports,
+  typedOptions,
 };

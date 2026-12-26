@@ -8,6 +8,7 @@ import {
   Result,
   Surface,
   isGroup,
+  typedOptions,
 } from "./Command";
 import { componentsText } from "./Components";
 import { CommandRegistry, Entry } from "./Registry";
@@ -109,7 +110,7 @@ function textAfter(line: string, words: number): string {
  * The usage line of a command, like "add <url>" or "skip [number]".
  */
 function usage(command: AnyCommand, prefix = "") {
-  const options = (command.options ?? []).map(({ name, required }) =>
+  const options = typedOptions(command.options).map(({ name, required }) =>
     required ? `<${name}>` : `[${name}]`
   );
   return [prefix + command.name, ...options].join(" ");
@@ -121,7 +122,7 @@ function usage(command: AnyCommand, prefix = "") {
 function help(entry: Entry, surface: Surface = "cli"): string {
   if (!isGroup(entry)) {
     const lines = [`${usage(entry)}: ${entry.description}`];
-    (entry.options ?? []).forEach(({ name, description }) =>
+    typedOptions(entry.options).forEach(({ name, description }) =>
       lines.push(`\t${name}: ${description}`)
     );
     return lines.join("\n");
@@ -130,7 +131,7 @@ function help(entry: Entry, surface: Surface = "cli"): string {
   const lines = [`${entry.name}: ${entry.description}`];
   for (const command of CommandRegistry.subcommands(entry, surface)) {
     lines.push(`\t${usage(command, `${entry.name} `)}: ${command.description}`);
-    (command.options ?? []).forEach(({ name, description }) =>
+    typedOptions(command.options).forEach(({ name, description }) =>
       lines.push(`\t\t${name}: ${description}`)
     );
   }
@@ -144,9 +145,10 @@ function help(entry: Entry, surface: Surface = "cli"): string {
  * @returns The values, or the reason they are invalid.
  */
 function readOptions(
-  specs: OptionSpec[] = [],
+  declared: OptionSpec[] = [],
   args: string[]
 ): OptionValues | string {
+  const specs = typedOptions(declared);
   const values: OptionValues = {};
 
   for (let i = 0; i < specs.length; i++) {
@@ -247,9 +249,10 @@ async function runLine(
     command = entry;
   }
 
-  const last = (command.options?.length ?? 0) - 1;
+  const specs = typedOptions(command.options);
+  const last = specs.length - 1;
   const typed = args.length - extra.length;
-  if (command.options?.[last]?.raw && extra.length === 0 && typed > last) {
+  if (specs[last]?.raw && extra.length === 0 && typed > last) {
     args = [...args.slice(0, last), textAfter(line, 1 + rest.length - typed + last)];
   }
 
@@ -328,7 +331,7 @@ async function completeCli(line: string): Promise<[string[], string]> {
     args = words.slice(1);
   }
 
-  const options = command?.options ?? [];
+  const options = typedOptions(command?.options);
   // The last string option takes all the words left
   const spec = options[Math.min(args.length, options.length - 1)];
   if (!spec?.autocomplete) return [[], typed];

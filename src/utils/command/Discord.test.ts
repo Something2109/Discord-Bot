@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { PermissionFlagsBits, PermissionsBitField } from "discord.js";
+import { ApplicationCommandOptionType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
+import type { Group } from "./Command";
 import { encodeId } from "./Components";
-import { runComponent, render, runAutocomplete } from "./Discord";
+import { runComponent, render, runAutocomplete, runDiscordCommand } from "./Discord";
 import { CommandRegistry } from "./Registry";
 import { CommandRule, CommandRules } from "./Rules";
 
@@ -134,6 +135,14 @@ describe("runComponent", () => {
         run: () => "Admin done",
       };`
     );
+    fs.writeFileSync(
+      path.join(group, "upload.js"),
+      `exports.default = {
+        name: "upload", description: "Upload",
+        options: [{ name: "file", description: "The file", type: "attachment" }],
+        run: (context) => "Got " + context.options.file,
+      };`
+    );
     (globalThis as any).__componentCalls = calls;
     (globalThis as any).__sentMessages = sentMessages;
     CommandRegistry.use(folder);
@@ -142,6 +151,29 @@ describe("runComponent", () => {
 
   after(() => fs.rmSync(folder, { recursive: true, force: true }));
   beforeEach(() => (calls.length = 0));
+
+  it("has a place for a file in the slash command, and gives its link to the command", async () => {
+    const panel = CommandRegistry.get("panel", "discord") as Group;
+    const commands = panel.commands.filter(({ name }) => name === "upload");
+    const json = (CommandRegistry as any).slashCommand({ ...panel, commands }).toJSON();
+    assert.equal(json.options[0].options[0].type, ApplicationCommandOptionType.Attachment);
+
+    const replies: any[] = [];
+    const url = "https://cdn.discordapp.com/attachments/1/2/song.mp3?ex=1";
+    await runDiscordCommand({
+      commandName: "panel",
+      guildId: "g1",
+      client: {},
+      deferReply: async () => {},
+      editReply: async (message: unknown) => replies.push(message),
+      options: {
+        getSubcommandGroup: () => null,
+        getSubcommand: () => "upload",
+        getAttachment: (name: string) => (name === "file" ? { url } : null),
+      },
+    } as any);
+    assert.equal(replies[0].embeds[0].description, `Got ${url}`);
+  });
 
   /**
    * A fake button or menu interaction recording what the bot answers.

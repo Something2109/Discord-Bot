@@ -140,7 +140,7 @@ describe("sections of the panel", () => {
       looping: true,
       playing: song("Now"),
       position: 0,
-      queue: ["A", "B", "C"].map(song),
+      queue: ["A", "B", "C"].map((title, i) => ({ ...song(title), id: 7 + i })),
     };
     const page = (info?: MusicInfo) => <Music music={info} playlists={[]} guild="g" channels={[]} />;
 
@@ -155,13 +155,13 @@ describe("sections of the panel", () => {
       assert.deepEqual(sent, [["music pause"], ["music unloop"], ["music unpause"], ["music loop"]]);
     });
 
-    it("removes a song by its place in the queue, also when the table is searched", async () => {
+    it("removes the clicked song, whatever its place by then", async () => {
       await drawIn({ run }, page(music));
       await fill(field("Search the queue"), "c");
       const asked = answer(true);
       await click(button("Remove C"));
       assert.deepEqual(asked, ["Remove C from the queue?"]);
-      assert.deepEqual(sent, [["music remove", "3"]]);
+      assert.deepEqual(sent, [["music remove", "#9"]]);
     });
 
     it("says when nothing plays", async () => {

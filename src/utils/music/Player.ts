@@ -24,6 +24,12 @@ const PLAYED_TIME = 5000;
 /** Songs failing to load in a row before the queue waits, like when YouTube cannot be reached. */
 const MAX_FAILURES = 3;
 
+/** A song waiting in the queue. The id finds it after the queue moved, as a link can be there twice. */
+type QueuedSong = AudioInfo & { id: number };
+
+/** From the time, so a menu left from the last run of the bot never names a song of this one. */
+let nextId = Date.now();
+
 /**
  * The audio player of a guild, playing the songs of its queue.
  */
@@ -46,7 +52,7 @@ class Player extends AudioPlayer {
   private errored = false;
   /** The bot left: nothing plays any more, not even what is still searched. */
   private closed = false;
-  private queue: Array<AudioInfo>;
+  private queue: QueuedSong[];
   private updateSender?: Updater;
   private logger: Logger;
 
@@ -59,7 +65,7 @@ class Player extends AudioPlayer {
       .on(Status.Playing, this.onPlaying);
     this.looping = false;
     this.playing = undefined;
-    this.queue = new Array<AudioInfo>();
+    this.queue = [];
     this.logger = new Logger("PLR");
   }
 
@@ -283,12 +289,17 @@ class Player extends AudioPlayer {
    */
   public enqueue(songs: AudioInfo[]) {
     if (this.closed) throw new Error("the bot left the voice channel");
-    this.queue = this.queue.concat(songs);
+    this.queue = this.queue.concat(songs.map((song) => ({ ...song, id: nextId++ })));
     if (!this.playing) {
       this.playing = this.queue.shift();
       this.play();
     }
     this.logger.log(`Added ${songs.length} songs to the player queue`);
+  }
+
+  /** Where the song with this id is in the queue now, from 1, undefined once it left. */
+  public positionOf(id: number): number | undefined {
+    return this.queue.findIndex((song) => song.id === id) + 1 || undefined;
   }
 
   /**

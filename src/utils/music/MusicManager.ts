@@ -85,7 +85,7 @@ class MusicManager {
       position: player.position === undefined ? undefined : Math.floor(player.position),
       paused: player.isPaused,
       looping: player.isLooping,
-      queue: player.list.map(song),
+      queue: player.list.map((info) => ({ ...song(info), id: info.id })),
       updatesChannelId: session.updater.channelId,
     };
   }

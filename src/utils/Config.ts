@@ -134,6 +134,12 @@ class Config {
     return { errors, warnings };
   }
 
+  /** True if the value of the setting is never shown, undefined if there is no such setting. */
+  isSecret(name: string): boolean | undefined {
+    const setting = SETTINGS.find((item) => item.name === name);
+    return setting && !!setting.secret;
+  }
+
   /** Every setting with its value and where it comes from. */
   list(): SettingInfo[] {
     return SETTINGS.map((setting) => {

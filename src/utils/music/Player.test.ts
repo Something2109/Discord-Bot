@@ -127,13 +127,18 @@ describe("Player", () => {
         },
       });
     };
+    /** Until it gives up, then long enough to see that it tries no more. */
+    const stopped = async (player: Player) => {
+      for (let i = 0; i < 100 && player.current; i++) await sleep(20);
+      await sleep(50);
+    };
     const songs = Array.from({ length: 10 }, (_, i) => ({ url: `https://youtu.be/${i}`, title: `Song ${i}` }));
 
     it("stops looping it after 3 failures in a row", async () => {
       const player = refused();
       player.loop();
       player.enqueue(songs.slice(0, 1));
-      await sleep(100);
+      await stopped(player);
       assert.equal(loads, 3);
       assert.equal(player.current, undefined);
     });
@@ -141,7 +146,7 @@ describe("Player", () => {
     it("keeps the rest of the queue after 3 failures in a row", async () => {
       const player = refused();
       player.enqueue(songs);
-      await sleep(100);
+      await stopped(player);
       assert.equal(loads, 3);
       assert.equal(player.list.length, 7);
     });
@@ -157,6 +162,21 @@ describe("Player", () => {
     assert.deepEqual(player.remove(-1, 1), []);
     assert.equal(player.list.length, 2);
     assert.deepEqual(player.skip(2).map((song) => song.title), ["B", "C"]);
+  });
+
+  it("removes the chosen song after the queue moved or was shuffled, and only once", () => {
+    const player = new Player({ find: async () => [], stream: () => new Promise(() => {}) });
+    const same = { url: "same", title: "Same" };
+    player.enqueue([same, { url: "b", title: "B" }, same, { url: "c", title: "C" }, same]);
+    const { id } = player.list.find((song) => song.title === "C")!;
+
+    player.skip(null);
+    player.shuffle();
+    assert.equal(player.list[player.positionOf(id)! - 1].title, "C");
+    assert.deepEqual(player.remove(player.positionOf(id)!, null).map((song) => song.title), ["C"]);
+    assert.equal(player.positionOf(id), undefined);
+    // The same link more than once is still more than one song
+    assert.equal(new Set(player.list.map((song) => song.id)).size, player.list.length);
   });
 
   it("turns the loop off when stopped", () => {
@@ -238,7 +258,7 @@ describe("Player", () => {
     const player = new Player();
     const queue = Array.from({ length: 50 }, (_, i) => ({ url: `https://youtu.be/${i}`, title: `Song ${i}` }));
     (player as any).playing = { url: "https://youtu.be/a", title: "A" };
-    player.list.push(...queue);
+    player.list.push(...queue.map((song, id) => ({ ...song, id })));
 
     assert.equal(player.shuffle(), 50);
     assert.equal(player.current?.title, "A");

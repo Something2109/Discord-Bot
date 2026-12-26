@@ -73,7 +73,8 @@ export type MusicInfo = {
   playing?: SongInfo;
   /** How far the song playing is, in seconds. */
   position?: number;
-  queue: SongInfo[];
+  /** The id finds a song after the queue moved. */
+  queue: (SongInfo & { id: number })[];
   voiceChannel?: string;
   updatesChannel?: string;
 };

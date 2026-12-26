@@ -17,7 +17,11 @@ const stateOf = (guild: string | null): PanelState => ({
     ? { connected: false, paused: false, looping: false, queue: [1, 2].map(songOf(NAMES[guild])) }
     : undefined,
 });
-const songOf = (name: string) => (n: number) => ({ title: `${name} song ${n}`, url: `https://youtu.be/${name}${n}` });
+const songOf = (name: string) => (n: number) => ({
+  id: n,
+  title: `${name} song ${n}`,
+  url: `https://youtu.be/${name}${n}`,
+});
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 

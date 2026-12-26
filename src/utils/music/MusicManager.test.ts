@@ -10,11 +10,12 @@ describe("MusicManager state", () => {
       url: `https://youtu.be/${i}`,
       title: `Song ${i}`,
       length: "61",
+      id: 100 + i,
     }));
 
     const state = MusicManager.state("g-state")!;
     assert.equal(state.queue.length, 25);
-    assert.deepEqual(state.queue[24], { url: "https://youtu.be/24", title: "Song 24", length: 61 });
+    assert.deepEqual(state.queue[24], { url: "https://youtu.be/24", title: "Song 24", length: 61, id: 124 });
     assert.equal(state.playing, undefined);
     assert.equal(state.position, undefined);
     assert.equal(state.voiceChannelId, undefined);

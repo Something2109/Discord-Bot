@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import express, { NextFunction, Request, Response } from "express";
 import { Result } from "../command/Command";
+import { hideSecrets } from "../command/hideSecrets";
 import type { LogChunk, VersionList } from "./types";
 import { ImageStore } from "../images/ImageStore";
 
@@ -150,8 +151,9 @@ function createWebPanel({ token, state, run, log, versions, images, knowsGuild, 
       res.status(404).json({ error: "The bot is not in this server" });
       return;
     }
-    const given = args.length ? ` with ${JSON.stringify(args)}` : "";
-    audit?.(`${req.socket.remoteAddress} ran "${line}"${given}${guildId ? ` in ${guildId}` : ""}`);
+    const shown = hideSecrets(line, args);
+    const given = args.length ? ` with ${JSON.stringify(shown.args)}` : "";
+    audit?.(`${req.socket.remoteAddress} ran "${shown.line}"${given}${guildId ? ` in ${guildId}` : ""}`);
     try {
       res.json({ result: await run(line, guildId, args) });
     } catch (error) {

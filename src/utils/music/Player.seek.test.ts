@@ -125,7 +125,7 @@ describe("Player seek", () => {
   }
 
   it("drops the late audio of a seek when the song ended", async () => {
-    player.list.push({ url: "https://youtu.be/b", title: "B" });
+    player.list.push({ id: 1, url: "https://youtu.be/b", title: "B" });
     const seeking = player.seek(90);
     await tick();
     (player as any).onIdle();
@@ -146,7 +146,7 @@ describe("Player seek", () => {
   });
 
   it("skips a paused song", async () => {
-    player.list.push({ url: "https://youtu.be/b", title: "B" });
+    player.list.push({ id: 1, url: "https://youtu.be/b", title: "B" });
     AudioPlayer.prototype.play.call(player, {} as never);
     player.pause();
     assert.deepEqual(player.skip(null).map(({ title }) => title), ["A"]);

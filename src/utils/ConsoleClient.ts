@@ -1,6 +1,7 @@
 import { Client } from "discord.js";
 import { CliContext, completeCli, runCliCommand } from "./command/Cli";
 import ConsoleLineInterface from "./logging/Console";
+import { hideSecrets } from "./command/hideSecrets";
 import { Logger } from "./Logger";
 
 /**
@@ -22,10 +23,11 @@ class ConsoleClient {
   execute(input: string) {
     if (input.trim().length === 0) return;
 
-    this.logger.log(`Executing "${input}" sent from the console line interface.`);
+    const { line } = hideSecrets(input);
+    this.logger.log(`Executing "${line}" sent from the console line interface.`);
     runCliCommand(input)
       .then((result) => result && this.logger.print(result))
-      .catch((error) => this.logger.error(error, `Error executing "${input}"`));
+      .catch((error) => this.logger.error(error, `Error executing "${line}"`));
   }
 }
 

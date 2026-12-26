@@ -9,12 +9,15 @@ import { isGuildId, parseWorldId } from "./world/worldId";
 type Show = (name: string) => string;
 
 const NAME = /^[\w.]{1,16}$/;
+const NOT_A_NAME = "This is not a player name: it needs 1 to 16 letters, digits, _ or .";
 const CHANGE = /^whitelist (?:(on|off)|(add|remove) (\S+))$/;
 const UNKNOWN = "That player does not exist";
 const CHANGES = {
   add: { done: "Added", where: "to the whitelist", refused: "Player is already whitelisted" },
   remove: { done: "Removed", where: "from the whitelist", refused: "Player is not whitelisted" },
 };
+
+const isPlayerName = (text: string) => NAME.test(text);
 
 /** The names in whitelist.json, written by the server at each change. */
 function readNames(file: string): string[] {
@@ -99,7 +102,7 @@ class Whitelist {
 
   private async change(action: keyof typeof CHANGES, name: string, show: Show = (text) => text) {
     // Anything else could be another command, or several players
-    if (!NAME.test(name)) return "This is not a player name: it needs 1 to 16 letters, digits, _ or .";
+    if (!isPlayerName(name)) return NOT_A_NAME;
 
     const { done, where, refused } = CHANGES[action];
     return this.tell(async () => {
@@ -133,4 +136,4 @@ class Whitelist {
   }
 }
 
-export { Whitelist };
+export { NOT_A_NAME, Whitelist, isPlayerName };

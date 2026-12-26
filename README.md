@@ -131,6 +131,8 @@ Who can join is managed with the `mc-whitelist` commands, and in the web panel:
 - `mc-whitelist list`: the players, and if the whitelist is on. Everyone can use it, also while the server is stopped.
 - `mc-whitelist add <name>`, `mc-whitelist remove <name>`, `mc-whitelist on`: need Manage Server on Discord, and the server online with a world of that Discord server. They tell the real answer of the server.
 - `mc-whitelist off`: only from the console and the web panel.
+- `mc-whitelist request <name>`: on Discord, for everyone, asks to join as a player. Manage Server approves or refuses it with a button. Approving links the player to the Discord account and adds it to the whitelist, or shows a button to add it later if the server is stopped. Anyone can type any name, so check it is really theirs. The weekly summary and `/mc-server stats` then show the account next to the player.
+- `mc-whitelist links`: which player each user is, and the requests waiting. `mc-whitelist unlink [user]` removes your link, or the one of someone else with Manage Server; the whitelist stays the same.
 
 Minecraft keeps the whitelist off by default: until it is turned on, everyone can join. Each Discord server has its own list, with its own operators and bans, shared by all its worlds. Operators always get in, and a player removed while playing is not kicked, unless `enforce-whitelist` is set in `server.properties`.
 

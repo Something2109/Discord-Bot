@@ -74,4 +74,17 @@ export const STEPS: { version: number; sql: string }[] = [
       );
     `,
   },
+  {
+    // Version 23: the Minecraft player of each user, once approved, or only asked for
+    version: 23,
+    sql: `
+      CREATE TABLE IF NOT EXISTS minecraft_link (
+        guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL,
+        player TEXT NOT NULL,
+        approved INTEGER NOT NULL,
+        PRIMARY KEY (guild_id, user_id, approved)
+      );
+    `,
+  },
 ];

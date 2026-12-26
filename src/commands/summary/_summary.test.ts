@@ -86,7 +86,9 @@ describe("summary", () => {
         { name: "Said the most tracked words", value: "1. <@2>: 2\n2. <@3>: 1" },
       ],
     });
-    assert.match(describeWeek("g1", monday, false)!.fields![0].value, /Big_Steve/);
+    Database.minecraftLinks.approve("g1", { userId: "7", player: "big_steve" });
+    assert.match(describeWeek("g1", monday)!.fields![0].value, /2\. Big\\_Steve \(<@7>\): 2h 00m$/);
+    assert.match(describeWeek("g1", monday, false)!.fields![0].value, /Big_Steve: 2h/);
   });
 
   it("has nothing to tell of an empty week, and leaves out an empty part", () => {

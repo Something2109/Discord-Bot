@@ -9,6 +9,7 @@ import { DatabaseBackups } from "./DatabaseBackups";
 import { GamePlans } from "./GamePlans";
 import { GuildData } from "./GuildData";
 import { importJson } from "./JsonImport";
+import { MinecraftLinks } from "./MinecraftLinks";
 import { PlayerDeaths } from "./PlayerDeaths";
 import { PlaySessions } from "./PlaySessions";
 import { SavedQueues } from "./SavedQueues";
@@ -109,6 +110,13 @@ class Database {
    */
   static get autoplay() {
     return new Autoplay(this.store);
+  }
+
+  /**
+   * Which player of Minecraft each user is.
+   */
+  static get minecraftLinks() {
+    return new MinecraftLinks(this.store);
   }
 
   /**

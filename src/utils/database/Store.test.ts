@@ -6,6 +6,7 @@ import { chatLinks } from "./ChatLinks";
 import { WordList } from "./Lists";
 import { Autoplay } from "./Autoplay";
 import { GamePlans } from "./GamePlans";
+import { MinecraftLinks } from "./MinecraftLinks";
 import { PlayerDeaths } from "./PlayerDeaths";
 import { PlaylistList } from "./Playlists";
 import { ReplyChances } from "./ReplyChances";
@@ -315,6 +316,23 @@ describe("SqliteStore", () => {
       assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
       assert.deepEqual(store.guildIds, ["g1"]);
       assert.equal(new Autoplay(store).get("g1"), undefined);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("adds the players of the users to version 22", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    old.db.exec("DROP TABLE minecraft_link; PRAGMA user_version = 22;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
+      assert.deepEqual(store.guildIds, ["g1"]);
+      assert.deepEqual(new MinecraftLinks(store).list("g1"), []);
     } finally {
       store.db.close();
     }

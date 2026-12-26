@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import type { PanelState } from "../../src/utils/web/types";
 import {
@@ -43,8 +43,10 @@ export function App() {
   const [menu, setMenu] = useState(false);
   // What is asked last, as an older answer may come after it
   const shown = useRef(guild);
-  shown.current = guild;
   const asked = useRef(0);
+  useLayoutEffect(() => {
+    shown.current = guild;
+  }, [guild]);
 
   const request = useMemo(
     () =>

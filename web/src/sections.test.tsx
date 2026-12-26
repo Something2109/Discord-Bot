@@ -2,6 +2,7 @@ import { alerts, answer, button, clear, click, drawIn, field, fill, settle, text
 import assert from "node:assert/strict";
 import type { LogChunk, MusicInfo, PanelResult, SettingInfo } from "../../src/utils/web/types";
 import { CommandBox } from "./CommandBox";
+import { Minecraft } from "./Minecraft";
 import { Music } from "./Music";
 import { Players } from "./Players";
 import { ServerLog } from "./ServerLog";
@@ -63,6 +64,24 @@ describe("sections of the panel", () => {
       assert.deepEqual(alerts(), ["whitelist.json is broken"]);
       await drawIn({ run }, <Whitelist running />);
       assert.match(text(), /Choose a server/);
+    });
+  });
+
+  describe("Minecraft", () => {
+    it("keeps the reply of a button that changed the server, until the next change", async () => {
+      const buttons = [{ label: "Start", command: "mc-server start" }];
+      const status = (description: string) => ({ description, buttons });
+      const start = async () => {
+        // The state loads again before the reply is given
+        await drawIn({ run: start }, <Minecraft state={status("Starting")} />);
+        return "The server is on its way";
+      };
+      await drawIn({ run: start }, <Minecraft state={status("Offline")} />);
+      await click(button("Start"));
+      assert.match(text(), /The server is on its way/);
+      await drawIn({ run: start }, <Minecraft state={status("Online")} />);
+      assert.match(text(), /Online/);
+      assert.doesNotMatch(text(), /on its way/);
     });
   });
 

@@ -22,12 +22,12 @@ export function ServerVersion({ server, worlds }: ServerVersionProps) {
   // A download or a change of a world changes what is downloaded
   const { list, error } = useVersions(`${server.busy ?? ""}|${worlds.map((item) => item.version).join(",")}`);
 
-  const use = (id: string) => {
+  const putOn = (id: string) => {
     if (id && world && confirm(`Put ${world.name} on Minecraft ${id}?`)) send(COMMANDS.version.install, id, world.id);
   };
   const install = (event: FormEvent) => {
     event.preventDefault();
-    use(version.trim());
+    putOn(version.trim());
   };
 
   const update = () => {
@@ -90,7 +90,7 @@ export function ServerVersion({ server, worlds }: ServerVersionProps) {
         error={error}
         current={server.custom ? undefined : world?.version}
         locked={locked}
-        onUse={use}
+        onUse={putOn}
       />
     </section>
   );

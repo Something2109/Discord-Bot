@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useState } from "react";
 import type { PanelResult } from "../../src/utils/web/types";
 import { Result } from "./Result";
 import { useCommand } from "./useCommand";
@@ -7,9 +7,13 @@ type MinecraftProps = { state: PanelResult };
 
 export function Minecraft({ state }: MinecraftProps) {
   const { result, setResult, busy, send } = useCommand();
-  // The reply of a button stays until the server changes
+  // The reply of a button stays until the server changes. Not a key: the state loads again before the reply comes
   const text = JSON.stringify(state);
-  useEffect(() => setResult(undefined), [text, setResult]);
+  const [seen, setSeen] = useState(text);
+  if (text !== seen) {
+    setSeen(text);
+    setResult(undefined);
+  }
 
   return (
     <section>

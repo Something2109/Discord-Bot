@@ -1,7 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import type { PanelState } from "../../src/utils/web/types";
-import { createRequest, fetchImage, fetchLog, fetchState, fetchVersions, sendCommand, uploadImage } from "./api";
+import {
+  createRequest,
+  fetchImage,
+  fetchLog,
+  fetchState,
+  fetchVersions,
+  RequestError,
+  sendCommand,
+  uploadImage,
+} from "./api";
 import { CommandBox } from "./CommandBox";
 import { Discord } from "./Discord";
 import { Header } from "./Header";
@@ -31,6 +40,10 @@ export function App() {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [menu, setMenu] = useState(false);
+  // What is asked last, as an older answer may come after it
+  const shown = useRef(guild);
+  shown.current = guild;
+  const asked = useRef(0);
 
   const request = useMemo(
     () =>
@@ -43,12 +56,22 @@ export function App() {
   );
 
   const refresh = useCallback(async () => {
+    // A command sent before the server changed ends with the refresh of the old one
+    if (shown.current !== guild) return;
+    const turn = ++asked.current;
+    const late = () => shown.current !== guild || asked.current !== turn;
     try {
       const next = await fetchState(request, guild);
+      if (late()) return;
       setState(next);
       setLoadError("");
-      if (guild && !next.guilds.some((item) => item.id === guild)) setGuild("");
+      // Back to the saved server, once the bot is in it again or connected to Discord
+      const saved = stored("panel-guild");
+      if (!guild && next.guilds.some((item) => item.id === saved)) setGuild(saved);
     } catch (failure) {
+      if (late()) return;
+      // The bot is not in the server: without it, the others can be chosen
+      if (guild && failure instanceof RequestError && failure.status === 404) return setGuild("");
       // The last state stays shown, with why it is not updated
       setLoadError((failure as Error).message);
     }

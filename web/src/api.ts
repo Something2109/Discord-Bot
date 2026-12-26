@@ -3,6 +3,13 @@ import type { LogChunk, PanelResult, PanelState, VersionList } from "../../src/u
 /** A call of the panel API with the token in a header, never in the address. */
 export type Request = (path: string, init?: RequestInit) => Promise<Response>;
 
+/** Why the bot refused a request, with the status of its answer. */
+export class RequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export function createRequest(token: string, onRefused: (message: string) => void): Request {
   return async (path, init = {}) => {
     const response = await fetch("/api/" + path, {
@@ -14,7 +21,7 @@ export function createRequest(token: string, onRefused: (message: string) => voi
     const data = await response.json().catch(() => ({}));
     const message = data.error || response.statusText || `Request failed (${response.status})`;
     if (response.status === 401 || response.status === 429) onRefused(message);
-    throw new Error(message);
+    throw new RequestError(message, response.status);
   };
 }
 

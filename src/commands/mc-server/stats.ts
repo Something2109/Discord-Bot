@@ -1,5 +1,6 @@
 import { escapeMarkdown, time, TimestampStyles } from "discord.js";
 import { defineCommand } from "../../utils/command/Command";
+import { playTime } from "../../utils/mc-server/playTime";
 import type { Period, PlayerStats } from "../../utils/web/types";
 import { playTimes } from "./_group";
 
@@ -9,12 +10,6 @@ const PERIODS: [Period, string][] = [
   ["month", "This month"],
   ["all", "All time"],
 ];
-
-/** "3h 05m" from seconds. */
-function playTime(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-}
 
 /** The players of a period, who played the most first. */
 const ranked = (players: PlayerStats[], period: Period) =>

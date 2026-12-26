@@ -12,6 +12,7 @@ import { SavedQueues } from "./SavedQueues";
 import { SqliteStore, VERSION } from "./Store";
 import { SqliteLastWorlds } from "./LastWorlds";
 import { LegacyWorlds } from "./LegacyWorlds";
+import { SummaryStore, weeklySummaries } from "./WeeklySummaries";
 
 /**
  * The database class.
@@ -111,6 +112,13 @@ class Database {
    */
   static get chatLinks(): ChatLinkStore {
     return chatLinks(this.store);
+  }
+
+  /**
+   * The channels getting a summary every week.
+   */
+  static get weeklySummaries(): SummaryStore {
+    return weeklySummaries(this.store);
   }
 
   /**

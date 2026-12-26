@@ -48,6 +48,18 @@ class PlaySessions {
         last: row.last as number,
       }));
   }
+
+  /** How long the players of a guild played between two times, who played the most first. */
+  between(guildId: string, from: number, to: number): { player: string; time: number }[] {
+    return this.store.db
+      .prepare(
+        `SELECT player, SUM(MIN(end_time, ?) - MAX(start_time, ?)) AS time
+         FROM play_session WHERE guild_id = ? AND end_time > ? AND start_time < ?
+         GROUP BY player ORDER BY time DESC, player`
+      )
+      .all(to, from, guildId, from, to)
+      .map((row) => ({ player: row.player as string, time: row.time as number }));
+  }
 }
 
 export { PlaySessions, PlayTotal };

@@ -8,6 +8,7 @@ import { PlaylistList } from "./Playlists";
 import { ReplyChances } from "./ReplyChances";
 import { SavedQueues } from "./SavedQueues";
 import { SqliteStore, VERSION } from "./Store";
+import { weeklySummaries } from "./WeeklySummaries";
 
 describe("SqliteStore", () => {
   let folder: string;
@@ -225,6 +226,23 @@ describe("SqliteStore", () => {
       assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
       const songs = new PlaylistList(store, "g1").songs("mix");
       assert.deepEqual(songs, [{ url: "u", title: "T", length: 5, picture: undefined }]);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("adds the weekly summaries to version 17", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    old.db.exec("DROP TABLE weekly_summary; PRAGMA user_version = 17;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
+      assert.deepEqual(store.guildIds, ["g1"]);
+      assert.deepEqual(weeklySummaries(store).list(), []);
     } finally {
       store.db.close();
     }

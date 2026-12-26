@@ -333,4 +333,4 @@ async function runAutocomplete(interaction: AutocompleteInteraction) {
   );
 }
 
-export { runDiscordCommand, runAutocomplete, runComponent, componentLine, render };
+export { runDiscordCommand, runAutocomplete, runComponent, componentLine, refusal, render };

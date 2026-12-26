@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { STEPS } from "./steps";
 
-/** The user_version after the last step of migrate, raised with each new step. */
-const VERSION = 20;
+/** The user_version after the last step. */
+const VERSION = STEPS[STEPS.length - 1].version;
 
 /**
  * The sqlite file shared by all the guilds.
@@ -398,55 +399,8 @@ class SqliteStore {
       `);
     }
 
-    if (user_version < 18) {
-      // Version 18: the channel each guild gets its weekly summary in,
-      // and the Monday of the last one, so a restart never sends it twice
-      this.db.exec(`
-        BEGIN;
-        CREATE TABLE IF NOT EXISTS weekly_summary (
-          guild_id TEXT PRIMARY KEY REFERENCES guild(id) ON DELETE CASCADE,
-          channel_id TEXT NOT NULL,
-          week TEXT NOT NULL
-        );
-        PRAGMA user_version = 18;
-        COMMIT;
-      `);
-    }
-
-    if (user_version < 19) {
-      // Version 19: when each player died in a world of a guild, kept like the play sessions
-      this.db.exec(`
-        BEGIN;
-        CREATE TABLE IF NOT EXISTS player_death (
-          id INTEGER PRIMARY KEY,
-          guild_id TEXT NOT NULL,
-          folder TEXT NOT NULL,
-          player TEXT NOT NULL,
-          time INTEGER NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS player_death_guild ON player_death (guild_id, time);
-        PRAGMA user_version = 19;
-        COMMIT;
-      `);
-    }
-
-    if (user_version < 20) {
-      // Version 20: the songs played in each guild, and who asked for them
-      this.db.exec(`
-        BEGIN;
-        CREATE TABLE IF NOT EXISTS song_play (
-          id INTEGER PRIMARY KEY,
-          guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
-          url TEXT NOT NULL,
-          title TEXT NOT NULL,
-          length INTEGER,
-          user_id TEXT,
-          time INTEGER NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS song_play_guild ON song_play (guild_id, time);
-        PRAGMA user_version = 20;
-        COMMIT;
-      `);
+    for (const { version, sql } of STEPS.filter((step) => step.version > user_version)) {
+      this.db.exec(`BEGIN; ${sql} PRAGMA user_version = ${version}; COMMIT;`);
     }
   }
 

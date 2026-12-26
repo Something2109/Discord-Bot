@@ -110,6 +110,67 @@ describe("MusicManager history", () => {
   });
 });
 
+describe("MusicManager autoplay", () => {
+  const guildId = "g-autoplay";
+  const song = (title: string): AudioInfo => ({ url: `https://youtu.be/${title}`, title });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  let picks: number;
+
+  beforeEach(() => {
+    picks = 0;
+    MusicManager.autoplay = { pick: () => song(`Auto ${++picks}`) };
+  });
+  afterEach(() => {
+    MusicManager.destroy(guildId);
+    MusicManager.autoplay = undefined;
+  });
+
+  const playerWith = (stream: () => Promise<unknown>) => {
+    const { player } = MusicManager.get(guildId);
+    (player as any).library = { stream };
+    return player;
+  };
+  const loading = () => playerWith(() => new Promise(() => {}));
+
+  it("goes on once the queue ends, the songs of the queue first", () => {
+    const player = loading();
+    player.enqueue([song("A"), song("B")]);
+    player.skip(null);
+    assert.equal(player.current?.title, "B");
+    assert.equal(picks, 0);
+    player.skip(null);
+    assert.equal(player.current?.title, "Auto 1");
+  });
+
+  it("stays stopped when stopped, also while a song plays", () => {
+    const player = loading();
+    player.enqueue([song("A")]);
+    player.stop();
+    player.emit(AudioPlayerStatus.Idle, {} as never, {} as never);
+    assert.equal(player.current, undefined);
+    assert.equal(picks, 0);
+  });
+
+  it("gives up after 3 failures in a row", async () => {
+    const player = playerWith(async () => {
+      throw new Error("Video unavailable");
+    });
+    player.enqueue([song("A")]);
+    await settle();
+    await settle();
+    assert.equal(picks, 2);
+    assert.equal(player.current, undefined);
+  });
+
+  it("ends the music when no song can be chosen", () => {
+    MusicManager.autoplay = { pick: () => assert.fail("disk is full") };
+    const player = loading();
+    player.enqueue([song("A")]);
+    assert.doesNotThrow(() => player.skip(null));
+    assert.equal(player.current, undefined);
+  });
+});
+
 describe("MusicManager keep", () => {
   const queue = (): SavedQueue => ({
     playing: { url: "https://youtu.be/a", title: "A", length: 300 },

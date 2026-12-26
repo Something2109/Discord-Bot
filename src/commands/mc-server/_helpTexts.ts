@@ -91,6 +91,37 @@ export const MC_SERVER_HELP: GroupHelp = {
         ].join("\n"),
       },
     },
+    plan: {
+      summary: { vi: "Hẹn giờ chơi cùng nhau", en: "Choose a time to play together" },
+      details: {
+        vi: [
+          "- `plan new time:<giờ> [world]`: hẹn giờ chơi, như `20:00`, `20h30` hay `28/12 20:00`, tối đa 30 ngày.",
+          "  Giờ tính theo máy chạy bot; Discord hiện lại theo giờ của từng người.",
+          "  Bỏ trống `world` là world chơi lần trước.",
+          "- Bấm **I'm in** để tham gia, **Can't come** để rút.",
+          "- `plan list`: các lịch hẹn sắp tới.",
+          "- `plan cancel number:<số>`: huỷ, cho người đã hẹn hoặc người có Manage Server.",
+          "",
+          "Đến giờ, bot bật server và tag những người tham gia trong kênh đã hẹn.",
+          "Không còn ai tham gia thì bot bỏ qua.",
+          "Server đang chạy sẵn thì bot chỉ tag. Bot tắt lúc đến giờ thì vẫn bật nếu trễ không quá 30 phút.",
+          "Chỉ người được dùng `start` mới hẹn được. Mỗi server Discord có tối đa 10 lịch hẹn.",
+        ].join("\n"),
+        en: [
+          "- `plan new time:<time> [world]`: chooses when to play, like `20:00`, `20h30` or `28/12 20:00`, in 30 days",
+          "  at most. The time is the one of the computer of the bot; Discord shows it in the time of each reader.",
+          "  With no `world`, the last one played.",
+          "- **I'm in** joins, **Can't come** leaves.",
+          "- `plan list`: the plans to come.",
+          "- `plan cancel number:<number>`: cancels one, for who made it or Manage Server.",
+          "",
+          "At that time, the bot starts the server and tags who joined in the channel of the plan,",
+          "or does nothing if nobody did.",
+          "With the server already running, it only tags. If the bot was off, it still starts up to 30 minutes late.",
+          "Only who may use `start` can make a plan. A Discord server has at most 10.",
+        ].join("\n"),
+      },
+    },
     chat: {
       summary: { vi: "Nối chat trong game với một kênh", en: "Share the chat of the game with a channel" },
       details: {

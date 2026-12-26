@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { chatLinks } from "./ChatLinks";
 import { WordList } from "./Lists";
+import { Autoplay } from "./Autoplay";
+import { GamePlans } from "./GamePlans";
 import { PlayerDeaths } from "./PlayerDeaths";
 import { PlaylistList } from "./Playlists";
 import { ReplyChances } from "./ReplyChances";
@@ -279,6 +281,40 @@ describe("SqliteStore", () => {
       assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
       assert.deepEqual(store.guildIds, ["g1"]);
       assert.equal(new SongPlays(store).count("g1"), 0);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("adds the plans to version 20", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    old.db.exec("DROP TABLE game_plan_player; DROP TABLE game_plan; PRAGMA user_version = 20;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
+      assert.deepEqual(store.guildIds, ["g1"]);
+      assert.deepEqual(new GamePlans(store).list("g1"), []);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("adds autoplay to version 21, off", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    old.db.exec("DROP TABLE autoplay; PRAGMA user_version = 21;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
+      assert.deepEqual(store.guildIds, ["g1"]);
+      assert.equal(new Autoplay(store).get("g1"), undefined);
     } finally {
       store.db.close();
     }

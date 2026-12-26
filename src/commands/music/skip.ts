@@ -1,5 +1,6 @@
 import { defineCommand } from "../../utils/command/Command";
 import { joinVoice, panel, player } from "./_group";
+import { voteToSkip } from "./_votes";
 
 export default defineCommand<{ number?: number }>({
   name: "skip",
@@ -14,6 +15,9 @@ export default defineCommand<{ number?: number }>({
   guild: true,
   before: joinVoice,
   run(context) {
+    const missing = voteToSkip(context, context.options.number);
+    if (missing) return panel(player(context), missing);
+
     const skipped = player(context).skip(context.options.number ?? null);
 
     if (skipped.length === 0) return panel(player(context), "There's no song playing");

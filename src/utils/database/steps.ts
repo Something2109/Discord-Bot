@@ -87,4 +87,11 @@ export const STEPS: { version: number; sql: string }[] = [
       );
     `,
   },
+  {
+    // Version 24: the guilds voting to skip a song
+    version: 24,
+    sql: `
+      CREATE TABLE IF NOT EXISTS vote_skip (guild_id TEXT PRIMARY KEY REFERENCES guild(id) ON DELETE CASCADE);
+    `,
+  },
 ];

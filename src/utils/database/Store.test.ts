@@ -13,6 +13,7 @@ import { ReplyChances } from "./ReplyChances";
 import { SavedQueues } from "./SavedQueues";
 import { SongPlays } from "./SongPlays";
 import { SqliteStore, VERSION } from "./Store";
+import { VoteSkip } from "./VoteSkip";
 import { weeklySummaries } from "./WeeklySummaries";
 
 describe("SqliteStore", () => {
@@ -333,6 +334,23 @@ describe("SqliteStore", () => {
       assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
       assert.deepEqual(store.guildIds, ["g1"]);
       assert.deepEqual(new MinecraftLinks(store).list("g1"), []);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("adds the votes to skip to version 23, off", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    old.db.exec("DROP TABLE vote_skip; PRAGMA user_version = 23;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
+      assert.deepEqual(store.guildIds, ["g1"]);
+      assert.equal(new VoteSkip(store).isOn("g1"), false);
     } finally {
       store.db.close();
     }

@@ -4,6 +4,7 @@ import { Logger } from "../Logger";
 import { Updater } from "../Updater";
 import { Connection } from "./Connection";
 import { Player } from "./Player";
+import { SkipVotes } from "./SkipVotes";
 import { AudioInfo } from "./sources/MusicSource";
 
 /** What a guild listens to, to go on after the bot restarts. */
@@ -41,6 +42,7 @@ class GuildMusic {
   readonly player: Player;
   readonly connection: Connection;
   readonly updater: Updater;
+  readonly skipVotes = new SkipVotes();
   /** The last song counted: a loop or a seek plays the same one again. */
   private counted?: AudioInfo;
 

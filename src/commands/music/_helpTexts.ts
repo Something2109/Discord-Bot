@@ -103,7 +103,7 @@ export const MUSIC_HELP: GroupHelp = {
     },
     queue: {
       summary: { vi: "Hàng chờ, bỏ qua và lặp", en: "The queue, skipping and looping" },
-      commands: ["list", "remove", "skip", "shuffle", "clearqueue", "loop", "unloop", "autoplay"],
+      commands: ["list", "remove", "skip", "shuffle", "clearqueue", "loop", "unloop", "autoplay", "voteskip"],
       details: {
         vi: [
           "Hàng chờ là các bài phát **sau** bài đang phát, đánh số từ 1.",
@@ -126,6 +126,11 @@ export const MUSIC_HELP: GroupHelp = {
           "  Bot ưu tiên bài lâu chưa phát. Playlist bị xoá thì bot lấy từ các playlist còn lại.",
           "- `autoplay off`: tắt. `autoplay show`: xem đang bật hay tắt.",
           "- Bài thêm vào hàng chờ luôn được phát trước. `stop` vẫn dừng nhạc, và bot rời kênh khi không còn ai nghe.",
+          "",
+          "**Bỏ phiếu skip**, mặc định tắt, cần Manage Server:",
+          "- `voteskip enabled:true`: phải có hơn nửa số người đang nghe bấm Skip thì mới qua bài.",
+          "- Người thêm bài và người có Move Members vẫn tự skip được.",
+          "- Khi còn người khác đang nghe, chỉ Move Members mới dùng được `stop`, `leave`, `seek` và skip nhiều bài.",
         ].join("\n"),
         en: [
           "The queue is the songs played **after** the one playing, numbered from 1.",
@@ -148,6 +153,11 @@ export const MUSIC_HELP: GroupHelp = {
           "  The songs not played for long come first. If the playlist is removed, the others are used.",
           "- `autoplay off`: turns it off. `autoplay show`: tells if it is on.",
           "- The songs of the queue always play first. `stop` still stops, and the bot leaves when nobody listens.",
+          "",
+          "**Vote to skip**, off by default, with Manage Server:",
+          "- `voteskip enabled:true`: more than half of the listeners must press Skip to go to the next song.",
+          "- Who added the song and Move Members still skip it alone.",
+          "- While others listen, only Move Members can `stop`, `leave`, `seek` or skip several songs.",
         ].join("\n"),
       },
     },

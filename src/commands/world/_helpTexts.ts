@@ -41,7 +41,7 @@ export const WORLD_HELP: GroupHelp = {
           "- `list`: các world, cùng trạng thái và phiên bản của chúng.",
           "- `info world:<world>`: chi tiết một world. Một `bot-world.json` bị hỏng cũng được báo ở đây.",
           "- `rename world:<world> name:<tên>`: đổi tên hiển thị. Thư mục không đổi.",
-          "- `describe world:<world> description:<mô tả>`: đổi mô tả.",
+          "- `describe world:<world> description:<mô tả>`: đổi mô tả, `none` để xoá.",
           "",
           "`rename` và `describe` cần Manage Server, và không chạy khi `bot-world.json` của world bị hỏng.",
           "Phiên bản của world được đặt khi bật lần đầu, đổi bằng `/mc-version install` hoặc `update`.",
@@ -60,7 +60,7 @@ export const WORLD_HELP: GroupHelp = {
           "- `list`: the worlds, with their status and version.",
           "- `info world:<world>`: the details of a world. A broken `bot-world.json` is told here too.",
           "- `rename world:<world> name:<name>`: changes the name shown. The folder stays.",
-          "- `describe world:<world> description:<description>`: changes the description.",
+          "- `describe world:<world> description:<description>`: changes the description, `none` removes it.",
           "",
           "`rename` and `describe` need Manage Server, and are refused while the `bot-world.json` of the world " +
             "is broken.",

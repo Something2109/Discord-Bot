@@ -20,7 +20,7 @@ const STATUS_TEXT: Record<WorldStatus, string> = {
 const column = columnsOf<WorldInfo>();
 
 export function Worlds({ worlds, guilds, serverRunning }: WorldsProps) {
-  const { result, busy, send } = useCommand();
+  const { result, busy, send, sendAll } = useCommand();
   const [open, setOpen] = useState("");
   const serverName = (id?: string) => (id ? (guilds.find((item) => item.id === id)?.name ?? id) : "Not in a server");
 
@@ -110,6 +110,7 @@ export function Worlds({ worlds, guilds, serverRunning }: WorldsProps) {
               guilds={guilds}
               busy={busy}
               send={send}
+              sendAll={sendAll}
             />
           )
         }

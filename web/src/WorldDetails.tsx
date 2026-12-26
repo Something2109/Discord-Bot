@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import type { GuildInfo, WorldInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
-import type { Send } from "./useCommand";
+import type { Command, Send, SendAll } from "./useCommand";
 import { WorldMove } from "./WorldMove";
 
 type WorldDetailsProps = {
@@ -9,10 +9,11 @@ type WorldDetailsProps = {
   guilds: GuildInfo[];
   busy: boolean;
   send: Send;
+  sendAll: SendAll;
 };
 
 /** The forms to rename, describe, restore and move a world, under its row. */
-export function WorldDetails({ world, guilds, busy, send }: WorldDetailsProps) {
+export function WorldDetails({ world, guilds, busy, send, sendAll }: WorldDetailsProps) {
   const [name, setName] = useState(world.name);
   const [description, setDescription] = useState(world.description);
   const [chosen, setChosen] = useState("");
@@ -20,12 +21,14 @@ export function WorldDetails({ world, guilds, busy, send }: WorldDetailsProps) {
   const backup = world.backups.find((item) => item.id === chosen) ?? world.backups[0];
   const changed = name.trim() !== world.name || description.trim() !== world.description;
 
-  const save = async (event: FormEvent) => {
+  const save = (event: FormEvent) => {
     event.preventDefault();
-    if (description.trim() && description.trim() !== world.description) {
-      await send(COMMANDS.world.describe, world.id, description.trim());
+    const changes: Command[] = [];
+    if (description.trim() !== world.description) {
+      changes.push([COMMANDS.world.describe, world.id, description.trim() || "none"]);
     }
-    if (name.trim() && name.trim() !== world.name) await send(COMMANDS.world.rename, world.id, name.trim());
+    if (name.trim() !== world.name) changes.push([COMMANDS.world.rename, world.id, name.trim()]);
+    sendAll(changes);
   };
 
   const restore = () => {
@@ -52,7 +55,7 @@ export function WorldDetails({ world, guilds, busy, send }: WorldDetailsProps) {
           disabled={busy}
           onChange={(e) => setDescription(e.target.value)}
         />
-        <button disabled={busy || !changed}>Save</button>
+        <button disabled={busy || !changed || !name.trim()}>Save</button>
       </form>
       {backup ? (
         <div className="row">

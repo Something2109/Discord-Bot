@@ -15,7 +15,7 @@ describe("music panels", () => {
   describe("panel", () => {
     it("shows the song playing and the next ones", () => {
       const reply = panel(
-        fakePlayer({ current: song(1), list: [song(2), song(3), song(4), song(5)] }),
+        fakePlayer({ current: song(1), list: [2, 3, 4, 5].map((n) => ({ ...song(n), id: n })) }),
         "Music player"
       );
       assert.deepEqual(reply.fields, [
@@ -61,7 +61,7 @@ describe("music panels", () => {
   });
 
   describe("queuePage", () => {
-    const queue = Array.from({ length: 23 }, (_, i) => song(i + 1));
+    const queue = Array.from({ length: 23 }, (_, i) => ({ ...song(i + 1), id: 500 + i }));
 
     it("shows a page with buttons to turn the pages", () => {
       const reply = queuePage(fakePlayer({ list: queue }), 2);
@@ -78,7 +78,7 @@ describe("music panels", () => {
         ]
       );
       assert.equal(reply.select?.command, "music remove");
-      assert.deepEqual(reply.select?.choices[0], { name: "11. Song 11", value: "11" });
+      assert.deepEqual(reply.select?.choices[0], { name: "11. Song 11", value: "#510" });
     });
 
     it("keeps the page inside the queue and turns off the ends", () => {

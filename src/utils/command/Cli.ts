@@ -91,11 +91,18 @@ class CliContext {
  * Split a console line into words, keeping the quoted parts together.
  */
 function tokenize(line: string): string[] {
-  const tokens: string[] = [];
-  for (const match of line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)) {
-    tokens.push(match[1] ?? match[2] ?? match[3]);
-  }
-  return tokens;
+  return [...line.matchAll(TOKEN)].map((match) => match[1] ?? match[2] ?? match[3]);
+}
+
+const TOKEN = /"([^"]*)"|'([^']*)'|(\S+)/g;
+
+/**
+ * The line after its first words as it is typed, or what is in the quotes around all of it.
+ */
+function textAfter(line: string, words: number): string {
+  const text = line.slice([...line.matchAll(TOKEN)][words].index).trimEnd();
+  const left = tokenize(text);
+  return left.length === 1 ? left[0] : text;
 }
 
 /**
@@ -238,6 +245,12 @@ async function runLine(
     args = found.args;
   } else {
     command = entry;
+  }
+
+  const last = (command.options?.length ?? 0) - 1;
+  const typed = args.length - extra.length;
+  if (command.options?.[last]?.raw && extra.length === 0 && typed > last) {
+    args = [...args.slice(0, last), textAfter(line, 1 + rest.length - typed + last)];
   }
 
   if (command.guild && !guildId) {

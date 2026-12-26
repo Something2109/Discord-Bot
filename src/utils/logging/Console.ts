@@ -5,7 +5,6 @@ class ConsoleLineInterface {
   // Created when the command listener is added, so that importing
   // this file does not take over the standard input.
   private static terminal?: readline.Interface;
-  private static timeout?: NodeJS.Timeout;
   private static promptText = "> ";
   private static completer?: (line: string) => Promise<[string[], string]>;
   private static exitHooks: Array<() => Promise<unknown>> = [];
@@ -42,9 +41,7 @@ class ConsoleLineInterface {
    * @param message The message to print.
    */
   public static print(message: string) {
-    ConsoleLineInterface.pause();
-
-    console.log(message);
+    ConsoleLineInterface.around(() => console.log(message));
   }
 
   /**
@@ -52,30 +49,22 @@ class ConsoleLineInterface {
    * @param message The error message to print.
    */
   public static error(message: string) {
-    ConsoleLineInterface.pause();
-
-    console.error(message);
+    ConsoleLineInterface.around(() => console.error(message));
   }
 
   /**
-   * Pause the input interface for a bit of time before it is enabled again.
-   * Will refresh the pause time each time called.
+   * Print over the input line, then draw it again below with what is typed.
+   * The input is never paused: a server printing all the time would block it.
    */
-  public static pause() {
+  private static around(print: () => void) {
     const terminal = ConsoleLineInterface.terminal;
-    if (!terminal) return;
+    // Without a screen, like in a service, there is no input line to draw
+    if (!terminal?.terminal) return print();
 
-    if (!ConsoleLineInterface.timeout) {
-      terminal.pause();
-    } else {
-      clearTimeout(ConsoleLineInterface.timeout);
-    }
-
-    ConsoleLineInterface.timeout = setTimeout(() => {
-      ConsoleLineInterface.timeout = undefined;
-      // Closed meanwhile if the input ended
-      if (ConsoleLineInterface.terminal === terminal) terminal.prompt();
-    }, 1000);
+    readline.cursorTo(process.stdout, 0);
+    readline.clearScreenDown(process.stdout);
+    print();
+    terminal.prompt(true);
   }
 
   /**

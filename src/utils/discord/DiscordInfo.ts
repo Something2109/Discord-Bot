@@ -20,6 +20,8 @@ class DiscordInfo {
   constructor(private readonly client: Client) {
     const clear = () => (this.snapshot = undefined);
     for (const event of [
+      Events.ClientReady,
+      Events.GuildAvailable,
       Events.GuildCreate,
       Events.GuildDelete,
       Events.GuildUpdate,

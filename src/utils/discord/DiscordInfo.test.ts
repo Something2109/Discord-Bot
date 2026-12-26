@@ -51,6 +51,18 @@ describe("DiscordInfo", () => {
     assert.equal(info.channelName(undefined), undefined);
   });
 
+  it("knows the guilds once Discord is ready, after a page asked too early", () => {
+    for (const event of [Events.ClientReady, Events.GuildAvailable]) {
+      const { client, guild } = fakeClient();
+      client.guilds.cache.clear();
+      const info = new DiscordInfo(client as unknown as Client);
+      assert.deepEqual(info.guilds(), []);
+      client.guilds.cache.set("g1", guild);
+      client.emit(event);
+      assert.equal(info.guilds().length, 1, event);
+    }
+  });
+
   it("asks once for the name of a user not cached", async () => {
     const { client } = fakeClient();
     const asked: string[] = [];

@@ -51,6 +51,11 @@ class Updater {
     this.textChannel = channel;
   }
 
+  /** The guild of the channel, if it is in one. */
+  get guildId(): string | undefined {
+    return this.textChannel && "guildId" in this.textChannel ? this.textChannel.guildId ?? undefined : undefined;
+  }
+
   get channelId(): string | undefined {
     return this.textChannel?.id;
   }

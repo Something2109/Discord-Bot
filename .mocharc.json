@@ -1,5 +1,6 @@
 {
   "spec": "dist/**/*.test.js",
+  "ignore": "dist/web/**",
   "recursive": true,
   "timeout": 5000
 }

@@ -134,6 +134,12 @@ class Config {
     return { errors, warnings };
   }
 
+  /** True if the value of the setting is never shown, undefined if there is no such setting. */
+  isSecret(name: string): boolean | undefined {
+    const setting = SETTINGS.find((item) => item.name === name);
+    return setting && !!setting.secret;
+  }
+
   /** Every setting with its value and where it comes from. */
   list(): SettingInfo[] {
     return SETTINGS.map((setting) => {
@@ -156,7 +162,7 @@ class Config {
     const setting = SETTINGS.find((item) => item.name === name);
     if (!setting) return `There is no setting ${name}`;
     if (!setting.live) return `${name} is only read at the start, change ${setting.env} in .env and restart the bot`;
-    if (setting.consoleOnly && from !== "cli") return `${name} can be changed only from the console of the bot`;
+    if (setting.consoleOnly && from !== "cli") return consoleOnly(name);
     if (!this.store) return "The settings cannot be saved now";
 
     const parsed = setting.parse(value.trim());
@@ -172,11 +178,22 @@ class Config {
     }
   }
 
-  /** Go back to the .env value. */
-  reset(name: string): string | undefined {
+  /**
+   * Go back to the .env value.
+   * @returns Why it is refused, if it is.
+   */
+  reset(name: string, from: Surface = "cli"): string | undefined {
     const setting = SETTINGS.find((item) => item.name === name);
     if (!setting?.live) return `There is no setting ${name} to reset`;
+    if (setting.consoleOnly && from !== "cli") return consoleOnly(name);
+
+    const old = this.store?.get(name);
     this.store?.delete(name);
+    const memory = this.memoryProblem();
+    if (memory && old !== undefined) {
+      this.store?.set(name, old);
+      return memory;
+    }
   }
 
   private setting(name: string) {
@@ -208,6 +225,8 @@ class Config {
     if (start > max) return `The start memory (${start} MB) is more than the max memory (${max} MB)`;
   }
 }
+
+const consoleOnly = (name: string) => `${name} can be changed only from the console of the bot`;
 
 function show(setting: Setting, value: Value) {
   if (value === undefined) return "not set";

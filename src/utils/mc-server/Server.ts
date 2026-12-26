@@ -1,12 +1,13 @@
 import { ChildProcess, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
-import fs from "node:fs";
 import path from "node:path";
 import { Updater } from "../Updater";
 import { Logger } from "../Logger";
+import { IdleStop, MAX_DELAY } from "./IdleStop";
 import { checkJava, realJava } from "./Java";
 import { LogBuffer } from "./LogBuffer";
 import { ServerEvent, parseLine } from "./LogParser";
+import { PidFile } from "./PidFile";
 import { readLines } from "./readLines";
 import { ServerConfig } from "./ServerConfig";
 import { ServerAnswers } from "./ServerAnswers";
@@ -30,7 +31,7 @@ type PlayerInfo = {
 };
 
 /** What the players write and do in the game. */
-type GameEvent = Exclude<ServerEvent, { type: "done" | "saved" | "save-off" | "stopping" }>;
+type GameEvent = Exclude<ServerEvent, { type: "done" | "saved" | "save-off" | "stopping" | "crash" }>;
 
 type ServerEvents = {
   /** After each change of the status or the players, like to refresh a panel. */
@@ -61,15 +62,26 @@ class Server extends EventEmitter<ServerEvents> {
   private state = ServerStatus.Offline;
   private process?: ChildProcess;
   private players = new Map<string, Date>();
-  private idleTimer?: NodeJS.Timeout;
+  private readonly idle = new IdleStop({
+    minutes: () => this.Config.TimeoutTime,
+    idle: () => this.state === ServerStatus.Online && this.players.size === 0,
+    tell: (description) => this.notify(description),
+    stop: () => void this.stop(),
+  });
   private killTimer?: NodeJS.Timeout;
-  private updateSender?: Updater;
+  private updateSender?: Pick<Updater, "send">;
   private exited?: Promise<void>;
   private readonly saving = new WorldSave((command) => this.write(command));
   /** Why a world cannot be started now, if it cannot. */
   public blocked?: (world: string) => string | undefined;
   private readonly answers = new ServerAnswers((command) => this.command(command));
   private resolveExit?: () => void;
+  private readonly pidFile: PidFile;
+  /** The bot exits: a server started now would be left running. */
+  private closing = false;
+  /** What the running process went through, to know if it leaves a good world. */
+  private ready = false;
+  private crashed = false;
   private worldId = "";
   /** The jar the next process runs, and the java running it. */
   private jarFile = "";
@@ -86,6 +98,7 @@ class Server extends EventEmitter<ServerEvents> {
   ) {
     super();
     this.Config = config;
+    this.pidFile = new PidFile(path.join(config.Directory, "server.pid"));
     this.logger.log(`Server in ${this.Config.Directory}, worlds in ${this.Config.WorldPath}`);
     const left = this.leftRunning();
     if (left) this.logger.warn(`The server of the last run is still running (pid ${left})`);
@@ -97,7 +110,7 @@ class Server extends EventEmitter<ServerEvents> {
    */
   async start(): Promise<ServerStatus> {
     const { state } = this;
-    if (state !== ServerStatus.Offline) return state;
+    if (state !== ServerStatus.Offline || this.closing) return state;
     const guildId = this.guildId;
     const blocked = guildId
       ? this.blocked?.(this.worldId)
@@ -114,7 +127,7 @@ class Server extends EventEmitter<ServerEvents> {
       if (left) {
         throw new Error(
           `the server of the last run is still running (pid ${left}), stop it first, ` +
-            `or delete ${this.pidFile} if it is not java`
+            `or delete ${this.pidFile.path} if it is not java`
         );
       }
       this.Config.prepare(guildId);
@@ -137,7 +150,12 @@ class Server extends EventEmitter<ServerEvents> {
       return this.state;
     }
 
-    this.spawnServer();
+    try {
+      this.spawnServer();
+    } catch (error) {
+      this.logger.error(error, "Cannot spawn the server");
+      this.setState(ServerStatus.Offline, `Cannot start the server: ${(error as Error).message}`);
+    }
     return this.state;
   }
 
@@ -149,7 +167,7 @@ class Server extends EventEmitter<ServerEvents> {
     if (this.state === ServerStatus.Offline || this.state === ServerStatus.Stopping) return this.state;
 
     this.setState(ServerStatus.Stopping);
-    this.clearIdleTimer();
+    this.idle.clear();
     if (!this.process) return this.state; // Still preparing
 
     // The server saves its world as it stops
@@ -160,7 +178,7 @@ class Server extends EventEmitter<ServerEvents> {
         `Server did not stop in ${this.Config.StopTimeout} seconds, killing it`
       );
       this.process?.kill();
-    }, this.Config.StopTimeout * 1000);
+    }, Math.min(this.Config.StopTimeout * 1000, MAX_DELAY));
     return this.state;
   }
 
@@ -168,9 +186,10 @@ class Server extends EventEmitter<ServerEvents> {
    * Stop the server and wait until it is closed, before the bot exits.
    */
   async shutdown() {
-    if (!this.process) return;
+    this.closing = true;
+    // Also stops a start still preparing, which has no process yet
     await this.stop();
-    await this.exited;
+    if (this.process) await this.exited;
   }
 
   get online() {
@@ -262,7 +281,7 @@ class Server extends EventEmitter<ServerEvents> {
     }
   }
 
-  set updater(updater: Updater) {
+  set updater(updater: Pick<Updater, "send">) {
     this.updateSender = updater;
   }
 
@@ -310,27 +329,11 @@ class Server extends EventEmitter<ServerEvents> {
     return this.Config.Address;
   }
 
-  private get pidFile() {
-    return path.join(this.Config.Directory, "server.pid");
-  }
-
   /**
    * The pid of the server started by a bot that was killed, if it still runs.
    */
   leftRunning(): number | undefined {
-    if (this.process || !fs.existsSync(this.pidFile)) return undefined;
-    const pid = Number(fs.readFileSync(this.pidFile, "utf8"));
-    if (pid > 0) {
-      try {
-        process.kill(pid, 0);
-        return pid;
-      } catch (error) {
-        // It runs, but as another user
-        if ((error as NodeJS.ErrnoException).code === "EPERM") return pid;
-      }
-    }
-    fs.rmSync(this.pidFile, { force: true });
-    return undefined;
+    return this.process ? undefined : this.pidFile.running();
   }
 
   private spawnServer() {
@@ -339,13 +342,8 @@ class Server extends EventEmitter<ServerEvents> {
       cwd: this.Config.serverDir(world.guildId),
     });
     this.process = child;
-    // Kept while it runs, to find it if the bot is killed
-    if (child.pid) fs.writeFileSync(this.pidFile, String(child.pid));
-    try {
-      this.remember?.(this.worldId);
-    } catch (error) {
-      this.logger.error(error, `Cannot remember ${this.worldId} as the last world`);
-    }
+    this.ready = false;
+    this.crashed = false;
     this.exited = new Promise((resolve) => (this.resolveExit = resolve));
 
     // Read whole lines: a chunk of output may end in the middle of one
@@ -362,6 +360,18 @@ class Server extends EventEmitter<ServerEvents> {
     // Emitted when java cannot be started, e.g. it is not installed.
     child.on("error", (error) => this.onError(child, error));
     child.on("close", (code, signal) => this.onClose(child, code, signal));
+
+    // Once it is followed: neither must leave a running server the bot cannot stop
+    try {
+      if (child.pid) this.pidFile.write(child.pid);
+    } catch (error) {
+      this.logger.error(error, "Cannot keep the pid of the server, it will not be found if the bot is killed");
+    }
+    try {
+      this.remember?.(this.worldId);
+    } catch (error) {
+      this.logger.error(error, `Cannot remember ${this.worldId} as the last world`);
+    }
   }
 
   private onLine(line: string) {
@@ -373,9 +383,10 @@ class Server extends EventEmitter<ServerEvents> {
     const event = parseLine(line);
     switch (event?.type) {
       case "done":
+        this.ready = true;
         if (this.state !== ServerStatus.Starting) return;
         this.setState(ServerStatus.Online, "Server starts successfully");
-        this.checkIdle();
+        this.idle.check();
         break;
       case "saved":
         this.saving.saved();
@@ -387,16 +398,19 @@ class Server extends EventEmitter<ServerEvents> {
         // Maybe by a player, not by the bot
         this.saving.stop();
         break;
+      case "crash":
+        this.crashed = true;
+        break;
       case "join":
         this.players.set(event.player, new Date());
         this.notify(`${event.player} joined the game`);
-        this.checkIdle();
+        this.idle.check();
         this.emit("game", event);
         break;
       case "leave":
         this.players.delete(event.player);
         this.notify(`${event.player} left the game`);
-        this.checkIdle();
+        this.idle.check();
         this.emit("game", event);
         break;
       case "chat":
@@ -411,10 +425,21 @@ class Server extends EventEmitter<ServerEvents> {
 
   private onClose(child: ChildProcess, code: number | null, signal: NodeJS.Signals | null) {
     if (this.process !== child) return;
-    fs.rmSync(this.pidFile, { force: true });
+    const asked = this.state === ServerStatus.Stopping;
     this.reset();
+    try {
+      this.pidFile.remove();
+    } catch (error) {
+      // Harmless: its pid no longer runs, which the next start finds out
+      this.logger.error(error, "Cannot remove the pid file of the stopped server");
+    }
 
-    if (code === 0) {
+    // Minecraft also ends with 0 after a crash, or a world it cannot load
+    if (code === 0 && this.crashed) {
+      this.notify("Server stops after a crash, see its log");
+    } else if (code === 0 && !this.ready && !asked) {
+      this.notify("Server stops before it was ready, see its log");
+    } else if (code === 0) {
       this.logger.log("Server stopped");
       this.notify("Server stops successfully");
     } else {
@@ -423,7 +448,7 @@ class Server extends EventEmitter<ServerEvents> {
       this.notify(`Server stops unexpectedly (${reason})`);
     }
     // A crash may leave a damaged world, which must not replace a good backup
-    if (code === 0) this.emit("stopped", this.worldId);
+    if (code === 0 && this.ready && !this.crashed) this.emit("stopped", this.worldId);
   }
 
   private onError(child: ChildProcess, error: Error) {
@@ -433,30 +458,6 @@ class Server extends EventEmitter<ServerEvents> {
     child.kill();
     this.reset();
     this.notify(`Server encounters error: ${error.message}`);
-  }
-
-  /**
-   * Stop the server after some time without players.
-   */
-  private checkIdle() {
-    const timeout = this.Config.TimeoutTime;
-    if (this.state !== ServerStatus.Online || timeout <= 0) return;
-
-    if (this.players.size > 0) {
-      this.clearIdleTimer();
-    } else if (!this.idleTimer) {
-      this.notify(`Server has no player playing, close in ${timeout} minutes`);
-      this.idleTimer = setTimeout(() => {
-        this.idleTimer = undefined;
-        this.notify("Server is stopping due to no player playing");
-        this.stop();
-      }, timeout * 60000);
-    }
-  }
-
-  private clearIdleTimer() {
-    clearTimeout(this.idleTimer);
-    this.idleTimer = undefined;
   }
 
   private write(text: string): boolean {
@@ -486,7 +487,7 @@ class Server extends EventEmitter<ServerEvents> {
     this.saving.stop();
     this.answers.stop();
     this.players.clear();
-    this.clearIdleTimer();
+    this.idle.clear();
     clearTimeout(this.killTimer);
     this.killTimer = undefined;
     this.resolveExit?.();

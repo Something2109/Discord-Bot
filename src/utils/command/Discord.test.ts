@@ -118,7 +118,10 @@ describe("runComponent", () => {
       path.join(group, "voice.js"),
       `exports.default = {
         name: "voice", description: "Needs voice",
-        before: async (context) => context.options.ok ? undefined : "Join a voice channel first",
+        before: async (context) => {
+          await new Promise((resolve) => setTimeout(resolve, globalThis.__slowCheck ?? 0));
+          return context.options.ok ? undefined : "Join a voice channel first";
+        },
         options: [{ name: "ok", description: "", type: "boolean" }],
         run: () => ({ description: "Played", onSent: (message) => globalThis.__sentMessages.push(message) }),
       };`
@@ -164,6 +167,10 @@ describe("runComponent", () => {
       reply: async (message: any) => log.push({ type: "reply", message }),
       deferUpdate: async () => log.push({ type: "deferUpdate", message: undefined }),
       deferReply: async () => log.push({ type: "deferReply", message: undefined }),
+      followUp: async (message: any) => {
+        log.push({ type: "followUp", message });
+        return { id: "message-2" };
+      },
       editReply: async (message: any) => {
         log.push({ type: "editReply", message });
         return { id: "message-1" };
@@ -227,6 +234,24 @@ describe("runComponent", () => {
     assert.deepEqual(log.map((entry) => entry.type), ["reply"]);
     assert.equal(log[0].message.flags, 64);
     assert.equal(log[0].message.embeds[0].description, "Join a voice channel first");
+  });
+
+  it("answers in time when the check is slow, like joining a voice channel", async () => {
+    (globalThis as any).__slowCheck = 40;
+    try {
+      const run = async (line: string, newMessage = false) => {
+        const { interaction, log } = click(encodeId(0, line, newMessage));
+        await runComponent(interaction, 5);
+        return log;
+      };
+      const refused = await run("panel voice");
+      assert.deepEqual(refused.map((entry) => entry.type), ["deferUpdate", "followUp"]);
+      assert.equal(refused[1].message.flags, 64);
+      assert.deepEqual((await run("panel voice true")).map((entry) => entry.type), ["deferUpdate", "editReply"]);
+      assert.deepEqual((await run("panel voice true", true)).map((entry) => entry.type), ["deferUpdate", "followUp"]);
+    } finally {
+      delete (globalThis as any).__slowCheck;
+    }
   });
 
   it("gives the edited message to the reply asking for it", async () => {

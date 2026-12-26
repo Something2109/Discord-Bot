@@ -66,6 +66,31 @@ describe("importJson", () => {
     assert.ok(fs.existsSync(path.join(root, "333")));
   });
 
+  it("imports a guild once, even when its backup folder is taken", () => {
+    write("json-backup/111", "old.json", []);
+    write("111", "banned-word.json", [{ word: "bad", list: [{ id: "u1", count: 3 }] }]);
+    write("222", "warning-sentence.json", ["Watch it"]);
+
+    for (let start = 0; start < 3; start++) importJson(store, root);
+
+    assert.deepEqual(new WordList(store, "111").ranking("bad"), [{ id: "u1", count: 3 }]);
+    assert.deepEqual([...store.guildIds].sort(), ["111", "222"]);
+    assert.ok(fs.existsSync(path.join(root, "json-backup", "111", "old.json")));
+    assert.ok(fs.existsSync(path.join(root, "json-backup", "111-2", "banned-word.json")));
+  });
+
+  it("imports nothing of a folder it cannot move, and tries again", () => {
+    write("111", "banned-word.json", [{ word: "bad", list: [{ id: "u1", count: 3 }] }]);
+    // A file where the backup folder goes
+    fs.writeFileSync(path.join(root, "json-backup"), "");
+    importJson(store, root);
+    assert.deepEqual(store.guildIds, []);
+
+    fs.rmSync(path.join(root, "json-backup"));
+    importJson(store, root);
+    assert.deepEqual(new WordList(store, "111").ranking("bad"), [{ id: "u1", count: 3 }]);
+  });
+
   it("only takes the folders named like a guild id", () => {
     write("not-a-guild", "warning-sentence.json", ["x"]);
     importJson(store, root);

@@ -4,9 +4,11 @@ import { RuleStore } from "../command/Rules";
 import { ChatLinkStore, chatLinks } from "./ChatLinks";
 import { sqliteRules } from "./SqliteRules";
 import { Logger } from "../Logger";
+import { DatabaseBackups } from "./DatabaseBackups";
 import { GuildData } from "./GuildData";
 import { importJson } from "./JsonImport";
-import { SqliteStore } from "./Store";
+import { PlaySessions } from "./PlaySessions";
+import { SqliteStore, VERSION } from "./Store";
 import { SqliteLastWorlds } from "./LastWorlds";
 import { LegacyWorlds } from "./LegacyWorlds";
 
@@ -26,9 +28,21 @@ class Database {
     return this.list!;
   }
 
+  private static get file() {
+    return path.join(this.path, "bot.sqlite");
+  }
+
+  /**
+   * The copies of the database, in database/backups.
+   */
+  static get backups() {
+    return new DatabaseBackups(this.file);
+  }
+
   private static get store() {
     if (!this.sqlite) {
-      this.sqlite = new SqliteStore(path.join(this.path, "bot.sqlite"));
+      this.backups.beforeOpen(VERSION);
+      this.sqlite = new SqliteStore(this.file);
       // The data of the old json database, if any, is moved in once
       importJson(this.sqlite, this.path);
     }
@@ -47,6 +61,13 @@ class Database {
    */
   static get lastWorlds() {
     return new SqliteLastWorlds(this.store);
+  }
+
+  /**
+   * When the players were in the Minecraft worlds.
+   */
+  static get playSessions() {
+    return new PlaySessions(this.store);
   }
 
   /**

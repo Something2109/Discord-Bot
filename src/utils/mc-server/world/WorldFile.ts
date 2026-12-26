@@ -44,6 +44,12 @@ export const readWorldFile = (worldDir: string): { meta: WorldMeta; error?: stri
   return dropped.length ? { meta, error: `${WORLD_FILE} has an invalid ${dropped.join(", ")}` } : { meta };
 };
 
+/** Why a value cannot be written: the file would be read back as broken, and the world could not start. */
+export const tooLong = (change: Pick<WorldMeta, "name" | "description">): string | undefined => {
+  const key = (["name", "description"] as const).find((name) => (change[name]?.length ?? 0) > LIMITS[name]);
+  return key && `The ${key} of a world has at most ${LIMITS[key]} characters`;
+};
+
 export const writeWorldFile = (worldDir: string, change: WorldMeta): void => {
   const { meta } = readWorldFile(worldDir);
   fs.writeFileSync(path.join(worldDir, WORLD_FILE), `${JSON.stringify({ ...meta, ...change }, null, 2)}\n`);

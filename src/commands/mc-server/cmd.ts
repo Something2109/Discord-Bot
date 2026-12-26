@@ -14,6 +14,8 @@ export default defineCommand<{ command: string }>({
       name: "command",
       description: `The command, on Discord only: ${DISCORD_HELP}`,
       required: true,
+      // Like the JSON of tellraw
+      raw: true,
     },
   ],
   permission: "ManageGuild",

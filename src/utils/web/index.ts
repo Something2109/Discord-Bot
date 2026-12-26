@@ -6,7 +6,7 @@ import { DiscordInfo } from "../discord/DiscordInfo";
 import { guildTargets, nameTargets } from "../discord/targets";
 import { images } from "../images/ImageStore";
 import { Logger } from "../Logger";
-import { server, whitelist, worlds } from "../mc-server/instance";
+import { playTimes, server, whitelist, worlds } from "../mc-server/instance";
 import { ServerStatus } from "../mc-server/Server";
 import { versionTable } from "../mc-server/versionTable";
 import { MusicManager } from "../music/MusicManager";
@@ -49,6 +49,7 @@ function startWebPanel(client: Client) {
       words: guildId ? wordState(discord, client, guildId) : undefined,
       server: await serverState(),
       whitelist: guildId ? whitelist.info(guildId) : undefined,
+      players: guildId ? playTimes.list(guildId) : undefined,
       worlds: worldState(),
     }),
   });

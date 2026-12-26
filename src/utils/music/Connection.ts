@@ -47,14 +47,16 @@ class Connection {
    * @param channel The channel the user is in.
    */
   private joinVoice(channel: VoiceBasedChannel) {
-    this.connection = joinVoiceChannel({
+    const connection = joinVoiceChannel({
       channelId: channel.id,
       guildId: channel.guildId,
       adapterCreator: channel.guild.voiceAdapterCreator,
     });
-    this.connection.on("error", this.onError.bind(this));
-    this.connection.on("stateChange", this.onStageChange.bind(this));
-    this.connection.on(Status.Disconnected, this.onDisconnected.bind(this));
+    connection.on("error", (error) => this.onError(connection, error));
+    connection.on("stateChange", this.onStageChange.bind(this));
+    connection.on(Status.Disconnected, () => this.onDisconnected(connection));
+    this.connection = connection;
+    return connection;
   }
 
   /**
@@ -71,21 +73,26 @@ class Connection {
   /**
    * Function executed when connection is disconnected.
    */
-  private async onDisconnected() {
+  private async onDisconnected(connection: VoiceConnection) {
     try {
       await Promise.race([
-        entersState(this.connection!, Status.Signalling, 5_000),
-        entersState(this.connection!, Status.Connecting, 5_000),
+        entersState(connection, Status.Signalling, 5_000),
+        entersState(connection, Status.Connecting, 5_000),
       ]);
     } catch (error) {
       this.logger.error(error);
-      await this.leave();
+      this.leaveIf(connection);
     }
   }
 
-  private async onError(error: Error) {
+  private onError(connection: VoiceConnection, error: Error) {
     this.logger.error(error);
-    this.leave();
+    this.leaveIf(connection);
+  }
+
+  /** Leave unless the bot joined another channel since. */
+  private leaveIf(connection: VoiceConnection) {
+    if (this.connection === connection) this.leave();
   }
 
   /**
@@ -115,21 +122,27 @@ class Connection {
     const problem = joinProblem(channel);
     if (problem) return problem;
 
-    this.connection ??= getVoiceConnection(channel.guildId);
-    if (!this.connection) {
-      this.joinVoice(channel);
-    } else if (channel.id !== this.connection.joinConfig.channelId) {
+    // Discord destroys it by itself, like when the bot is kicked
+    if (this.connection?.state.status === Status.Destroyed) this.connection = undefined;
+    let connection = this.connection ?? getVoiceConnection(channel.guildId);
+    if (!connection) {
+      connection = this.joinVoice(channel);
+    } else if (channel.id !== connection.joinConfig.channelId) {
       this.subscription?.unsubscribe();
-      this.connection.destroy();
-      this.joinVoice(channel);
+      connection.destroy();
+      connection = this.joinVoice(channel);
     }
+    this.connection = connection;
 
     try {
-      await entersState(this.connection!, Status.Ready, this.readyTime);
+      await entersState(connection, Status.Ready, this.readyTime);
     } catch (error) {
+      if (this.connection && this.connection !== connection) {
+        return `The bot was sent to another voice channel than <#${channel.id}>`;
+      }
       // A connection that never gets ready would be taken for one that plays
       this.logger.error(error, `Discord did not let the bot into ${channel.name}`);
-      this.leave();
+      this.leaveIf(connection);
       return `Cannot connect to <#${channel.id}>: Discord did not let the bot in, check its permissions there`;
     }
     this.logger.log(`Connected to ${channel.name}`);
@@ -146,8 +159,10 @@ class Connection {
     this.subscription?.unsubscribe();
     this.subscription = undefined;
 
-    this.connection?.destroy();
+    const { connection } = this;
     this.connection = undefined;
+    // Destroying it twice throws
+    if (connection && connection.state.status !== Status.Destroyed) connection.destroy();
 
     this.logger.log("Left the current voice channel");
   }

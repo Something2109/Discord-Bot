@@ -5,6 +5,8 @@ import ConsoleLineInterface from "../logging/Console";
 import { Logger } from "../Logger";
 import { Updater } from "../Updater";
 import { ChatBridge } from "./ChatBridge";
+import { guildUpdates } from "./guildUpdates";
+import { PlayTimes } from "./PlayTimes";
 import { Server } from "./Server";
 import { ServerBackups } from "./ServerBackups";
 import { ServerConfig } from "./ServerConfig";
@@ -31,7 +33,8 @@ const whitelist = new Whitelist(server);
  * Where the server sends its updates, the channel that last started or stopped it.
  */
 const serverUpdater = new Updater(PANEL_TITLE);
-server.updater = serverUpdater;
+const updates = guildUpdates(serverUpdater, (guildId) => worlds.canUse(guildId, server.world));
+server.updater = updates;
 const moveLogger = new Logger("MCW");
 
 /**
@@ -110,8 +113,12 @@ server.blocked = (world) => (worlds.isBusy(world) ? `the world ${world} is being
 /** The panels of the server on Discord, kept up to date. */
 const serverPanel = new ServerPanel(server, worlds, PANEL_TITLE);
 
-const backups = new ServerBackups(server, worlds, config, (description) => serverUpdater.send({ description }));
+const backups = new ServerBackups(server, worlds, config, (description) => updates.send({ description }));
 setInterval(() => void backups.tick(), 60000).unref();
+
+/** How long the players play in the worlds of each guild. */
+const playTimes = new PlayTimes(server, () => Database.playSessions);
+setInterval(() => playTimes.update(), 60000).unref();
 
 let discord: Client | undefined;
 
@@ -150,6 +157,7 @@ export {
   chatBridge,
   connectChat,
   moveOldWorldsOnce,
+  playTimes,
   server,
   serverPanel,
   serverUpdater,

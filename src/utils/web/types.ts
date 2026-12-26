@@ -73,7 +73,8 @@ export type MusicInfo = {
   playing?: SongInfo;
   /** How far the song playing is, in seconds. */
   position?: number;
-  queue: SongInfo[];
+  /** The id finds a song after the queue moved. */
+  queue: (SongInfo & { id: number })[];
   voiceChannel?: string;
   updatesChannel?: string;
 };
@@ -242,6 +243,14 @@ export type LogChunk = {
   last: number;
 };
 
+/** How long a player played in the worlds of a server, in seconds. */
+export type PlayerStats = Record<Period, number> & {
+  player: string;
+  /** As text, now or a minute ago for who plays. */
+  lastOnline: string;
+  online: boolean;
+};
+
 export type PanelState = {
   bot?: string;
   guilds: GuildInfo[];
@@ -254,5 +263,7 @@ export type PanelState = {
   server: ServerInfo;
   /** The whitelist of the chosen server. */
   whitelist?: WhitelistInfo;
+  /** Who played in the worlds of the chosen server, the most first. */
+  players?: PlayerStats[];
   worlds: WorldInfo[];
 };

@@ -168,6 +168,19 @@ describe("WorldService", () => {
     assert.equal(worlds.backups(`${G1}/a`).length, 1);
   });
 
+  it("refuses to give a world the backups another one left", async () => {
+    makeWorld(`${G1}/a`);
+    makeWorld(`${G2}/a`);
+    await worlds.backup(`${G2}/a`, 5);
+    // Deleted by hand, or by a version of the bot that left the backups
+    fs.rmSync(path.join(root, G2, "a"), { recursive: true });
+
+    assert.match(String(worlds.move(`${G1}/a`, G2)), /backups of another world/);
+    assert.match(String(worlds.create(G2, "a")), /backups of another world/);
+    assert.ok(worlds.get(`${G1}/a`));
+    assert.equal(worlds.get(`${G2}/a`), undefined);
+  });
+
   it("refuses to move a running world, or onto a folder the guild already has", () => {
     makeWorld(`${G1}/a`);
     makeWorld(`${G1}/b`);
@@ -287,6 +300,36 @@ describe("WorldService", () => {
     assert.equal(worlds.get(`${G1}/w1`), undefined);
     assert.deepEqual(worlds.list(), []);
     assert.match(String(worlds.trash(`${G1}/w1`)), /No world/);
+  });
+
+  it("moves the backups of a world to the trash with it", async () => {
+    makeWorld(`${G1}/a`);
+    await worlds.backup(`${G1}/a`, 5);
+    const { movedTo } = worlds.trash(`${G1}/a`) as { movedTo: string };
+
+    assert.equal(fs.readdirSync(`${movedTo}-backups`).length, 1);
+    assert.ok(worlds.create(G1, "a") instanceof Object);
+    assert.deepEqual(worlds.backups(`${G1}/a`), []);
+  });
+
+  it("refuses to trash a world while a server the bot does not control runs", () => {
+    makeWorld(`${G1}/a`);
+    worlds = new WorldService(root, undefined, () => 42);
+    assert.match(String(worlds.trash(`${G1}/a`)), /pid 42/);
+    assert.ok(worlds.get(`${G1}/a`));
+  });
+
+  it("refuses a name or a description its file cannot hold", () => {
+    makeWorld(`${G1}/a`);
+    assert.match(String(worlds.rename(`${G1}/a`, "n".repeat(101))), /at most 100/);
+    assert.match(String(worlds.describe(`${G1}/a`, "d".repeat(1001))), /at most 1000/);
+    assert.match(String(worlds.create(G1, "b", "n".repeat(101))), /at most 100/);
+    assert.equal(worlds.get(`${G1}/b`), undefined);
+    assert.equal(worlds.fileError(`${G1}/a`), undefined);
+
+    assert.equal(worlds.rename(`${G1}/a`, "n".repeat(100)), undefined);
+    assert.equal(worlds.describe(`${G1}/a`, "d".repeat(1000)), undefined);
+    assert.equal(worlds.fileError(`${G1}/a`), undefined);
   });
 
   it("measures the size of a world", () => {

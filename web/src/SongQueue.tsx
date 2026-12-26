@@ -1,4 +1,4 @@
-import type { SongInfo } from "../../src/utils/web/types";
+import type { MusicInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
 import { DataTable } from "./DataTable";
 import { duration } from "./song";
@@ -6,18 +6,17 @@ import { SongArt } from "./SongArt";
 import { columnsOf } from "./table";
 import type { Send } from "./useCommand";
 
-type SongQueueProps = { songs: SongInfo[]; busy: boolean; send: Send };
-type Queued = SongInfo & { position: number };
+type SongQueueProps = { songs: MusicInfo["queue"]; busy: boolean; send: Send };
+type Queued = MusicInfo["queue"][number] & { position: number };
 
 const column = columnsOf<Queued>();
 
 export function SongQueue({ songs, busy, send }: SongQueueProps) {
-  // The commands take the position in the queue, not the row of a page
   const queued = songs.map((song, i) => ({ ...song, position: i + 1 }));
   const total = songs.reduce((sum, song) => sum + (song.length ?? 0), 0);
 
-  const remove = ({ position, title }: Queued) => {
-    if (confirm(`Remove ${title} from the queue?`)) send(COMMANDS.music.remove, String(position));
+  const remove = ({ id, title }: Queued) => {
+    if (confirm(`Remove ${title} from the queue?`)) send(COMMANDS.music.remove, `#${id}`);
   };
 
   const columns = [
@@ -70,8 +69,7 @@ export function SongQueue({ songs, busy, send }: SongQueueProps) {
         label="queue"
         data={queued}
         columns={columns}
-        // Two songs of the queue can be the same link
-        rowId={(song) => String(song.position)}
+        rowId={(song) => String(song.id)}
         empty="The queue is empty."
         searchText={(song) => song.title}
         pageSize={20}

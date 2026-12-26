@@ -44,6 +44,11 @@ type OptionSpec = {
   type?: OptionType;
   required?: boolean;
   /**
+   * Only for the last option, a string: taken from a typed line as it is,
+   * for a text whose quotes and spaces mean something.
+   */
+  raw?: boolean;
+  /**
    * Suggest values while the user types: the Discord autocomplete,
    * and the Tab completion in the console. Only for string options.
    */

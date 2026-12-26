@@ -54,9 +54,17 @@ function importGuild(store: SqliteStore, guildId: string, folder: string) {
   }
 }
 
+/** The place of the folder of a guild in the backup, beside the one already there if any. */
+function freePlace(backup: string, guildId: string) {
+  let place = path.join(backup, guildId);
+  for (let copy = 2; fs.existsSync(place); copy++) place = path.join(backup, `${guildId}-${copy}`);
+  return place;
+}
+
 /**
  * Move the guild folders of the old json database into the sqlite file,
- * once: each imported folder is moved to "json-backup" to keep a copy.
+ * once: each imported folder is moved to "json-backup" to keep a copy. A folder
+ * that cannot move is not imported, as the next start would add its counts again.
  * @param store The sqlite store.
  * @param basePath The database folder, where the guild folders are.
  */
@@ -74,6 +82,8 @@ function importJson(store: SqliteStore, basePath: string) {
     try {
       store.db.exec("BEGIN");
       importGuild(store, guildId, folder);
+      fs.mkdirSync(backup, { recursive: true });
+      fs.renameSync(folder, freePlace(backup, guildId));
       store.db.exec("COMMIT");
     } catch (error) {
       store.db.exec("ROLLBACK");
@@ -81,8 +91,6 @@ function importJson(store: SqliteStore, basePath: string) {
       continue;
     }
 
-    fs.mkdirSync(backup, { recursive: true });
-    fs.renameSync(folder, path.join(backup, guildId));
     logger.log(`Imported the json data of the guild ${guildId} into sqlite`);
   }
 }

@@ -5,6 +5,7 @@ export const PAGES = [
   { path: "/minecraft/status", group: "Minecraft", label: "Status", icon: "server" },
   { path: "/minecraft/console", group: "Minecraft", label: "Console", icon: "terminal" },
   { path: "/minecraft/whitelist", group: "Minecraft", label: "Whitelist", icon: "shield" },
+  { path: "/minecraft/players", group: "Minecraft", label: "Players", icon: "chart" },
   { path: "/minecraft/worlds", group: "Minecraft", label: "Worlds", icon: "globe" },
   { path: "/minecraft/version", group: "Minecraft", label: "Version", icon: "tag" },
   { path: "/minecraft/settings", group: "Minecraft", label: "Settings", icon: "sliders" },

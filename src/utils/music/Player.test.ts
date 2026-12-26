@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { AudioPlayerStatus } from "@discordjs/voice";
 import { Readable } from "node:stream";
+import { setTimeout as sleep } from "node:timers/promises";
 import { Updater } from "../Updater";
 import { Player } from "./Player";
 
@@ -112,11 +113,152 @@ describe("Player", () => {
     );
   });
 
+  describe("audio that fails once it is there, like a refused download", () => {
+    let loads: number;
+    const refused = () => {
+      loads = 0;
+      return new Player({
+        find: async () => [],
+        stream: async () => {
+          loads++;
+          const stream = new Readable({ read() {} });
+          setImmediate(() => stream.destroy(new Error("Status code: 403")));
+          return { stream, opus: true };
+        },
+      });
+    };
+    /** Until it gives up, then long enough to see that it tries no more. */
+    const stopped = async (player: Player) => {
+      for (let i = 0; i < 100 && player.current; i++) await sleep(20);
+      await sleep(50);
+    };
+    const songs = Array.from({ length: 10 }, (_, i) => ({ url: `https://youtu.be/${i}`, title: `Song ${i}` }));
+
+    it("stops looping it after 3 failures in a row", async () => {
+      const player = refused();
+      player.loop();
+      player.enqueue(songs.slice(0, 1));
+      await stopped(player);
+      assert.equal(loads, 3);
+      assert.equal(player.current, undefined);
+    });
+
+    it("keeps the rest of the queue after 3 failures in a row", async () => {
+      const player = refused();
+      player.enqueue(songs);
+      await stopped(player);
+      assert.equal(loads, 3);
+      assert.equal(player.list.length, 7);
+    });
+  });
+
+  it("skips the asked number of songs, and removes only from positions of the queue", () => {
+    const player = new Player({ find: async () => [], stream: () => new Promise(() => {}) });
+    player.enqueue(["A", "B", "C", "D"].map((title) => ({ url: title, title })));
+
+    assert.deepEqual(player.skip(1).map((song) => song.title), ["A"]);
+    assert.equal(player.current?.title, "B");
+    assert.deepEqual(player.remove(0, null), []);
+    assert.deepEqual(player.remove(-1, 1), []);
+    assert.equal(player.list.length, 2);
+    assert.deepEqual(player.skip(2).map((song) => song.title), ["B", "C"]);
+  });
+
+  it("removes the chosen song after the queue moved or was shuffled, and only once", () => {
+    const player = new Player({ find: async () => [], stream: () => new Promise(() => {}) });
+    const same = { url: "same", title: "Same" };
+    player.enqueue([same, { url: "b", title: "B" }, same, { url: "c", title: "C" }, same]);
+    const { id } = player.list.find((song) => song.title === "C")!;
+
+    player.skip(null);
+    player.shuffle();
+    assert.equal(player.list[player.positionOf(id)! - 1].title, "C");
+    assert.deepEqual(player.remove(player.positionOf(id)!, null).map((song) => song.title), ["C"]);
+    assert.equal(player.positionOf(id), undefined);
+    // The same link more than once is still more than one song
+    assert.equal(new Set(player.list.map((song) => song.id)).size, player.list.length);
+  });
+
+  it("turns the loop off when stopped", () => {
+    const player = new Player();
+    player.loop();
+    player.stop();
+    assert.equal(player.isLooping, false);
+  });
+
+  it("skips a song whose audio is still buffering", () => {
+    const player = new Player({ find: async () => [], stream: () => new Promise(() => {}) });
+    player.enqueue(["A", "B"].map((title) => ({ url: title, title })));
+    (player as any).starting = undefined;
+    const resource = { silencePaddingFrames: 5, silenceRemaining: -1, playStream: new Readable({ read() {} }) };
+    (player as any).state = {
+      status: AudioPlayerStatus.Buffering,
+      resource,
+      onReadableCallback() {},
+      onFailureCallback() {},
+      onStreamError() {},
+    };
+    player.skip(null);
+    assert.equal(player.current?.title, "B");
+  });
+
+  describe("skipping while looping", () => {
+    const songs = ["A", "B", "C"].map((title) => ({ url: `https://youtu.be/${title}`, title }));
+    let player: Player;
+
+    beforeEach(() => {
+      player = new Player({ find: async () => [], stream: () => new Promise(() => {}) });
+      player.enqueue(songs);
+      player.loop();
+    });
+
+    /** Fake the audio of the current song, as if it had loaded. */
+    const playing = () => {
+      (player as any).starting = undefined;
+      const resource = { silencePaddingFrames: 5, silenceRemaining: -1, playStream: new Readable({ read() {} }) };
+      (player as any).state = { status: AudioPlayerStatus.Playing, resource, onStreamError() {} };
+    };
+    const end = () => ((player as any).state = { status: AudioPlayerStatus.Idle });
+
+    it("moves to the next song and loops that one", () => {
+      playing();
+      player.skip(null);
+      end();
+      assert.equal(player.current?.title, "B");
+      assert.equal(player.isLooping, true);
+
+      playing();
+      end();
+      assert.equal(player.current?.title, "B", "a song that ends by itself is looped");
+    });
+
+    it("moves on from a song that loads or is paused", () => {
+      player.skip(null);
+      assert.equal(player.current?.title, "B");
+
+      playing();
+      player.pause();
+      player.skip(null);
+      assert.equal(player.current?.title, "C");
+    });
+
+    it("plays nothing after the last song, and loops the next one added", () => {
+      player.skip(3);
+      assert.equal(player.current?.title, undefined);
+      player.skip(null);
+
+      player.enqueue([songs[0]]);
+      playing();
+      end();
+      assert.equal(player.current?.title, "A");
+    });
+  });
+
   it("shuffles the queue once, keeping the song playing and every song", () => {
     const player = new Player();
     const queue = Array.from({ length: 50 }, (_, i) => ({ url: `https://youtu.be/${i}`, title: `Song ${i}` }));
     (player as any).playing = { url: "https://youtu.be/a", title: "A" };
-    player.list.push(...queue);
+    player.list.push(...queue.map((song, id) => ({ ...song, id })));
 
     assert.equal(player.shuffle(), 50);
     assert.equal(player.current?.title, "A");

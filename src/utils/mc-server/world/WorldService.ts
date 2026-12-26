@@ -4,7 +4,7 @@ import type { WorldInfo } from "../../web/types";
 import { SaveError, SaveWorld } from "../WorldSave";
 import { isServerFile } from "./guildFolder";
 import { WorldBackups } from "./WorldBackups";
-import { readWorldFile, WORLD_FILE, writeWorldFile } from "./WorldFile";
+import { readWorldFile, tooLong, WORLD_FILE, writeWorldFile } from "./WorldFile";
 import { GUILD_FOLDER, isGuildId, parseWorldId, worldId } from "./worldId";
 
 type World = Omit<WorldInfo, "modified" | "backups" | "fileError"> & {
@@ -193,12 +193,21 @@ class WorldService {
       });
   }
 
-  rename(id: string, name: string) {
-    writeWorldFile(this.mustPlace(id).dir, { name });
+  /** @returns Why it is refused, if it is. */
+  rename(id: string, name: string): string | undefined {
+    return this.write(id, { name });
   }
 
-  describe(id: string, description: string) {
-    writeWorldFile(this.mustPlace(id).dir, { description });
+  /** @returns Why it is refused, if it is. */
+  describe(id: string, description: string): string | undefined {
+    return this.write(id, { description });
+  }
+
+  private write(id: string, change: { name?: string; description?: string }) {
+    const { dir } = this.mustPlace(id);
+    const refused = tooLong(change);
+    if (!refused) writeWorldFile(dir, change);
+    return refused;
   }
 
   setVersion(id: string, version: string) {
@@ -238,8 +247,13 @@ class WorldService {
     if (!guildId && isGuildId(folder)) return "A world not in a server cannot be named like a server id";
     if (guildId && isServerFile(folder)) return `The name ${folder} is used by the server, choose another one`;
 
+    const refused = tooLong({ name });
+    if (refused) return refused;
+
     const place = this.mustPlace(worldId(guildId, folder));
     if (fs.existsSync(place.dir)) return `The folder ${folder} already exists`;
+    const left = this.leftBackups(place);
+    if (left) return left;
 
     // What it copies has the names of the server files, which no world has
     if (guildId) this.prepareGuild?.(guildId);
@@ -273,37 +287,56 @@ class WorldService {
     if (fs.existsSync(to.dir)) {
       return `${guildId ? `The server ${guildId}` : "The root"} already has a world in the folder ${from.folder}`;
     }
+    const left = this.leftBackups(to);
+    if (left) return left;
 
     // What it copies has the names of the server files, which no world has
     if (guildId) this.prepareGuild?.(guildId);
     fs.mkdirSync(to.parent, { recursive: true });
     fs.renameSync(from.dir, to.dir);
 
-    const copies = path.join(from.parent, BACKUPS, from.folder);
-    if (fs.existsSync(copies)) {
-      try {
-        fs.mkdirSync(path.join(to.parent, BACKUPS), { recursive: true });
-        fs.renameSync(copies, path.join(to.parent, BACKUPS, from.folder));
-      } catch (error) {
-        // The world already moved: say where each part is, to finish by hand
-        const reason = (error as Error).message;
-        throw new Error(`the world moved to ${to.dir}, but its backups stayed in ${copies}: ${reason}`);
-      }
-    }
+    this.moveBackups(from, to.dir, path.join(to.parent, BACKUPS, to.folder));
     return this.get(targetId)!;
   }
 
+  /** Move the backups of a world after it. */
+  private moveBackups(from: Place, movedTo: string, target: string) {
+    const copies = path.join(from.parent, BACKUPS, from.folder);
+    if (!fs.existsSync(copies)) return;
+    try {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      // Windows does not rename onto a folder, even an empty one
+      if (fs.existsSync(target)) fs.rmdirSync(target);
+      fs.renameSync(copies, target);
+    } catch (error) {
+      // The world already moved: say where each part is, to finish by hand
+      const reason = (error as Error).message;
+      throw new Error(`the world moved to ${movedTo}, but its backups stayed in ${copies}: ${reason}`);
+    }
+  }
+
+  /** Why no world can come to a place holding the backups of another one, which would be taken for its own. */
+  private leftBackups({ parent, folder }: Place): string | undefined {
+    const copies = path.join(parent, BACKUPS, folder);
+    if (!fs.existsSync(copies) || fs.readdirSync(copies).length === 0) return undefined;
+    return `The backups of another world are still in ${copies}, move that folder away first`;
+  }
+
   /**
-   * Move a world to the trash folder of its guild, never deleting it.
+   * Move a world and its backups to the trash folder of its guild, never deleting them.
    * @returns Where it was moved, or the reason it cannot be.
    */
   trash(id: string): { movedTo?: string } | string {
     const place = this.place(id);
     if (!place || !fs.existsSync(place.dir)) return `No world ${id}`;
+    const pid = this.orphan();
+    if (pid) return `A server the bot does not control is running (pid ${pid}), stop it first`;
     if (this.runningWorld() === id) return "Stop the server before removing the world it runs";
     if (this.isBusy(id)) return `The world ${id} is being copied, try again in a moment`;
 
-    return { movedTo: this.moveToTrash(place) };
+    const movedTo = this.moveToTrash(place);
+    if (movedTo) this.moveBackups(place, movedTo, `${movedTo}-backups`);
+    return { movedTo };
   }
 
   /** @returns Where the world was moved, undefined without its folder. */
@@ -404,13 +437,39 @@ class WorldService {
     if (!this.backups(id).some((backup) => backup.id === backupId)) return `There is no backup ${backupId} of ${id}`;
 
     return this.hold(id, async () => {
-      // Copied first, so a failed copy leaves the world as it is
       const ready = path.join(place.parent, `.restoring-${place.folder}`);
-      await new WorldBackups(place.parent).extract(place.folder, backupId, ready);
-      const movedTo = this.moveToTrash(place);
-      await fs.promises.rename(ready, place.dir);
-      return { movedTo };
+      // Only a copy of a backup, left by a restore cut off: nothing is renamed onto it
+      const drop = () => fs.promises.rm(ready, { recursive: true, force: true });
+      await drop();
+
+      let movedTo: string | undefined;
+      try {
+        // Copied first, so a failed copy leaves the world as it is
+        await new WorldBackups(place.parent).extract(place.folder, backupId, ready);
+        // A backup older than the file has no version: the world would start on the newest one, for good
+        const file = path.join(place.dir, WORLD_FILE);
+        if (fs.existsSync(file) && !fs.existsSync(path.join(ready, WORLD_FILE))) {
+          fs.copyFileSync(file, path.join(ready, WORLD_FILE));
+        }
+        movedTo = this.moveToTrash(place);
+        await fs.promises.rename(ready, place.dir);
+        return { movedTo };
+      } catch (error) {
+        if (movedTo) this.putBack(movedTo, place.dir, error as Error);
+        await drop();
+        throw error;
+      }
     });
+  }
+
+  /** Put back the world a failed restore had moved to the trash. */
+  private putBack(movedTo: string, dir: string, cause: Error) {
+    try {
+      fs.renameSync(movedTo, dir);
+    } catch (error) {
+      const reason = `${cause.message}; ${(error as Error).message}`;
+      throw new Error(`the restore failed and the world stayed in ${movedTo}, move it back to ${dir}: ${reason}`);
+    }
   }
 
   /**

@@ -206,14 +206,19 @@ function componentLine(
   return { line, newMessage: action.newMessage };
 }
 
+/** How long a check may take before the click is acknowledged: Discord drops it after 3 seconds. */
+const SLOW_CHECK = 1500;
+
 /**
  * Run the command of a clicked button or a chosen menu value, as if the
  * user had typed it. The result replaces the message of the component,
  * or comes as a new message if the component asks for it.
+ * @param slowCheck How long the check may take before the click is acknowledged, shorter in the tests.
  * @returns False if the component was not made by the commands.
  */
 async function runComponent(
-  interaction: ButtonInteraction | StringSelectMenuInteraction
+  interaction: ButtonInteraction | StringSelectMenuInteraction,
+  slowCheck = SLOW_CHECK
 ) {
   const action = componentLine(interaction);
   if (!action) return false;
@@ -252,22 +257,35 @@ async function runComponent(
   // A check refusing, like a user out of the voice channel, is told to the
   // user who clicked, instead of replacing the message of everyone
   const run = command as Runnable;
-  const checked = await run.before?.(context);
+  let acknowledged: Promise<unknown> | undefined;
+  const timer = setTimeout(() => {
+    acknowledged = interaction.deferUpdate();
+    // Thrown by the await below, once the check is done
+    acknowledged.catch(() => undefined);
+  }, slowCheck);
+  let checked: Result | void;
+  try {
+    checked = await run.before?.(context);
+  } finally {
+    clearTimeout(timer);
+  }
+  await acknowledged;
+
   if (checked) {
-    const message = render(checked, title);
-    await interaction.reply({
-      content: message.content,
-      embeds: message.embeds,
-      flags: MessageFlags.Ephemeral,
-    });
+    const { content, embeds } = render(checked, title);
+    const refusal = { content, embeds, flags: MessageFlags.Ephemeral } as const;
+    await (acknowledged ? interaction.followUp(refusal) : interaction.reply(refusal));
     return true;
   }
 
-  if (action.newMessage) await interaction.deferReply();
-  else await interaction.deferUpdate();
+  if (!acknowledged) await (action.newMessage ? interaction.deferReply() : interaction.deferUpdate());
 
   const result = await run.run(context);
   const message = render(result, title);
+  if (acknowledged && action.newMessage) {
+    sent(result, await interaction.followUp(message));
+    return true;
+  }
   const edited = await interaction.editReply({
     // Clear what the new message does not have
     content: message.content ?? null,

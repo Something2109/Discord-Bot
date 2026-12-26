@@ -70,6 +70,25 @@ export const MC_SERVER_HELP: GroupHelp = {
         ].join("\n"),
       },
     },
+    stats: {
+      summary: { vi: "Xem ai chơi nhiều nhất", en: "See who played the most" },
+      details: {
+        vi: [
+          "- `stats`: 10 người chơi nhiều nhất tuần này (từ thứ Hai), tháng này và từ trước đến nay.",
+          "- `stats player:<tên>`: giờ chơi, thứ hạng và lần cuối online của một người.",
+          "",
+          "Chỉ tính các world của server Discord này, từ khi bot có lệnh này.",
+          "Tính theo tên trong game: ai đổi tên thì được tính như người mới.",
+        ].join("\n"),
+        en: [
+          "- `stats`: the 10 who played the most this week (from Monday), this month and of all time.",
+          "- `stats player:<name>`: the play time, the rank and the last time online of a player.",
+          "",
+          "Only the worlds of this Discord server count, since the bot has this command.",
+          "The times go by the name in the game: a player with a new name counts as a new one.",
+        ].join("\n"),
+      },
+    },
     chat: {
       summary: { vi: "Nối chat trong game với một kênh", en: "Share the chat of the game with a channel" },
       details: {

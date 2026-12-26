@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+/** The user_version after the last step of migrate, raised with each new step. */
+const VERSION = 15;
+
 /**
  * The sqlite file shared by all the guilds.
  * Every guild owns its rows by the guild id, and removing a guild
@@ -351,6 +354,25 @@ class SqliteStore {
         COMMIT;
       `);
     }
+
+    if (user_version < 15) {
+      // Version 15: when each player was in a world of a guild, in milliseconds.
+      // No reference to guild, like the last world.
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS play_session (
+          id INTEGER PRIMARY KEY,
+          guild_id TEXT NOT NULL,
+          folder TEXT NOT NULL,
+          player TEXT NOT NULL,
+          start_time INTEGER NOT NULL,
+          end_time INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS play_session_guild ON play_session (guild_id);
+        PRAGMA user_version = 15;
+        COMMIT;
+      `);
+    }
   }
 
   get guildIds(): string[] {
@@ -381,4 +403,4 @@ class SqliteStore {
   }
 }
 
-export { SqliteStore };
+export { VERSION, SqliteStore };

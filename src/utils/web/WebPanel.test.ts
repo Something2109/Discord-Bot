@@ -84,6 +84,14 @@ describe("WebPanel", () => {
     assert.equal((await request("/api/images/cat.png", { token: "" })).status, 401);
   });
 
+  it("does not log a secret setting", async () => {
+    const body = { line: "config set", args: ["web.token", "my-new-password"] };
+    assert.equal((await request("/api/command", { token: TOKEN, body })).status, 200);
+    assert.equal(audits.length, 1);
+    assert.match(audits[0], /config set.*web\.token/);
+    assert.doesNotMatch(audits[0], /my-new-password/);
+  });
+
   it("logs a failed command and keeps its inner error from the page", async () => {
     failures.length = 0;
     const response = await request("/api/command", { token: TOKEN, body: { line: "crash" } });

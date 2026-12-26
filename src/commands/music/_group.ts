@@ -147,7 +147,7 @@ export function queuePage(player: Player, wanted = 1): Reply {
     select: {
       placeholder: "Remove a song",
       command: "music remove",
-      choices: fields.map(({ name }, index) => ({ name, value: String(start + index + 1) })),
+      choices: fields.map(({ name }, index) => ({ name, value: `#${queue[start + index].id}` })),
     },
   };
 }

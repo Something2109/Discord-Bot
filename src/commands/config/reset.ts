@@ -6,7 +6,7 @@ export default defineCommand<{ name: string }>({
   description: "Go back to the .env value of a setting",
   options: [{ name: "name", description: "The setting, like mc.timeout", required: true }],
   surfaces: ["cli", "web"],
-  run({ options }) {
-    return config.reset(options.name) ?? `${options.name} is back to ${config.get(options.name)}`;
+  run({ options, source }) {
+    return config.reset(options.name, source) ?? `${options.name} is back to ${config.get(options.name)}`;
   },
 });

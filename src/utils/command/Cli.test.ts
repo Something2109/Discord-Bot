@@ -166,6 +166,15 @@ describe("Cli", () => {
           run: (context) => context.source + " in " + context.guildId,
         };`
       );
+      const raw = `exports.default = {
+        name: "raw", description: "",
+        options: [{ name: "command", description: "", required: true, raw: true }],
+        run: ({ options }) => "<" + options.command + ">",
+      };`;
+      fs.writeFileSync(path.join(folder, "raw.js"), raw);
+      fs.mkdirSync(path.join(folder, "sub"));
+      fs.writeFileSync(path.join(folder, "sub", "_group.js"), 'exports.default = { description: "Sub" };');
+      fs.writeFileSync(path.join(folder, "sub", "raw.js"), raw);
       CommandRegistry.use(folder);
       CommandRegistry.initiate();
     });
@@ -174,6 +183,18 @@ describe("Cli", () => {
     it("runs the commands of every surface, as the web", async () => {
       assert.equal(await runLine("whoami", "web", "g1"), "web in g1");
       assert.equal(await runLine("whoami", "web"), "Choose a server first");
+    });
+
+    it("gives a raw option as it is typed, with its quotes and spaces", async () => {
+      const typed = `tellraw @a {"text":"two  words, it's"}`;
+      assert.equal(await runLine(`raw ${typed}`, "web"), `<${typed}>`);
+      assert.equal(await runLine(`  raw   ${typed}  `, "web"), `<${typed}>`);
+      assert.equal(await runLine("sub raw say raw", "web"), "<say raw>");
+      // Quoted whole, as the other options may be
+      assert.equal(await runLine('raw "say hello  there"', "web"), "<say hello  there>");
+      // The page sends it apart from the line
+      assert.equal(await runLine("raw", "web", undefined, [typed]), `<${typed}>`);
+      assert.match(String(await runLine("raw", "web")), /Missing the option <command>/);
     });
 
     it("cannot run the commands kept for the console", async () => {

@@ -24,7 +24,8 @@ export default defineCommand<{ world: string; description: string }>({
     const broken = worlds.cannotWrite(world);
     if (broken) return broken;
 
-    worlds.describe(world.id, context.options.description);
-    return `Changed the description of ${world.name}`;
+    return (
+      worlds.describe(world.id, context.options.description) ?? `Changed the description of ${world.name}`
+    );
   },
 });

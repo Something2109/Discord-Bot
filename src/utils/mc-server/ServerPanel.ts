@@ -75,7 +75,7 @@ class ServerPanel {
 
   constructor(
     private readonly server: Pick<Server, "status" | "world" | "address" | "playerList" | "on">,
-    private readonly worlds: Pick<WorldService, "get" | "list">,
+    private readonly worlds: Pick<WorldService, "canUse" | "choose" | "get" | "list">,
     private readonly title: string
   ) {
     server.on("change", () => (this.refreshing = this.refresh()));
@@ -87,19 +87,37 @@ class ServerPanel {
    * @param scope Who sees it: a guild is only offered its worlds.
    */
   async reply(description: string, scope: WorldScope): Promise<Reply> {
+    const panel = await this.build(description, scope);
+    return { ...panel, onSent: (message) => this.sent.set(message.channelId, { message, scope }) };
+  }
+
+  private async build(description: string, scope: WorldScope): Promise<Reply> {
     const { server, worlds } = this;
-    const panel = buildServerPanel(description, {
-      status: await server.status(),
-      world: worlds.get(server.world)?.name,
+    const status = await server.status();
+    const guildId = guildScope(scope);
+    const own = guildId === undefined || worlds.canUse(guildId, server.world);
+    // The world and players of a guild are not shown to another one
+    if (!own && status !== ServerStatus.Offline) {
+      return {
+        description,
+        fields: [{ name: "Status", value: "🔒 Used by another server" }],
+        buttons: [{ label: "🔄 Refresh", command: "mc-server status" }],
+      };
+    }
+
+    // The one the start button takes, when the last one is of another guild
+    const world = own ? worlds.get(server.world) : worlds.choose(server.world, guildId);
+    return buildServerPanel(description, {
+      status,
+      world: typeof world === "object" ? world.name : undefined,
       address: server.address,
       players: server.playerList,
       worlds: worlds
-        .list(guildScope(scope))
+        .list(guildId)
         // A world not in a guild cannot be started
         .filter((item) => item.guild)
         .map((item) => ({ name: item.name, value: item.id })),
     });
-    return { ...panel, onSent: (message) => this.sent.set(message.channelId, { message, scope }) };
   }
 
   /** Wait for the last refresh, before the bot exits. */

@@ -6,7 +6,7 @@ import { chatLinks } from "./ChatLinks";
 import { WordList } from "./Lists";
 import { PlaylistList } from "./Playlists";
 import { ReplyChances } from "./ReplyChances";
-import { SqliteStore } from "./Store";
+import { SqliteStore, VERSION } from "./Store";
 
 describe("SqliteStore", () => {
   let folder: string;
@@ -33,7 +33,7 @@ describe("SqliteStore", () => {
       assert.deepEqual(new WordList(store, "g1").wordList(), [
         { word: "bad", count: 3, anywhere: false, disguised: false, lookalike: false },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
     } finally {
       store.db.close();
     }
@@ -55,7 +55,7 @@ describe("SqliteStore", () => {
     try {
       assert.equal(new WordList(store, "g1").find("bad"), "bad");
       assert.equal(new PlaylistList(store, "g1").save("mix", [{ url: "https://youtu.be/a", title: "A" }]), undefined);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
     } finally {
       store.db.close();
     }
@@ -144,7 +144,7 @@ describe("SqliteStore", () => {
       assert.deepEqual(store.db.prepare("SELECT code, enabled FROM command_rule").all().map((row) => ({ ...row })), [
         { code: "word-ranking.cooldown.*", enabled: 0 },
       ]);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
     } finally {
       store.db.close();
     }
@@ -174,7 +174,7 @@ describe("SqliteStore", () => {
       ]);
       const table = store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'word_reply_chance'").get();
       assert.equal(table, undefined);
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
     } finally {
       store.db.close();
     }
@@ -193,7 +193,7 @@ describe("SqliteStore", () => {
         guild_id: "",
         world: "w1",
       });
-      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, 14);
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
     } finally {
       store.db.close();
     }

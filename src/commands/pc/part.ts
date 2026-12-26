@@ -1,6 +1,8 @@
-import { AutocompleteQuery, Choice, defineCommand } from "../../utils/command/Command";
+import { time, TimestampStyles } from "discord.js";
+import { AutocompleteQuery, Choice, Context, defineCommand } from "../../utils/command/Command";
 import { pcBuilder } from "../../utils/pc-builder";
-import { PRODUCTS, PcBuilderError } from "../../utils/pc-builder/PcBuilder";
+import { Offer, PRODUCTS, PcBuilderError, Prices } from "../../utils/pc-builder/PcBuilder";
+import { money } from "../../utils/pc-builder/prices";
 import { detailedSpecs } from "../../utils/pc-builder/specs";
 import { cut } from "../../utils/Updater";
 import { nameStyle, orWhyNot, partChoices, readPartValue } from "./_group";
@@ -9,7 +11,8 @@ import { nameStyle, orWhyNot, partChoices, readPartValue } from "./_group";
 const SUGGEST_TIMEOUT = 2000;
 
 /** Discord refuses a message over 6000 characters, and a part has up to 8 groups. */
-const MAX_GROUP = 600;
+const MAX_GROUP = 550;
+const MAX_PRICES = 800;
 
 async function suggest({ typed }: AutocompleteQuery): Promise<Choice[]> {
   const q = typed.trim();
@@ -22,9 +25,32 @@ async function suggest({ typed }: AutocompleteQuery): Promise<Choice[]> {
   }
 }
 
+function offerLine({ retailer, price, link, inStock, date }: Offer, { source }: Pick<Context, "source">) {
+  // A bracket would end the link of Discord
+  const address = new URL(link).href.replaceAll("(", "%28").replaceAll(")", "%29");
+  const [shop, when] =
+    source === "discord"
+      ? [`[${retailer.replace(/[[\]]/g, "")}](${address})`, time(date, TimestampStyles.RelativeTime)]
+      : [`${retailer} (${link})`, date.toLocaleDateString()];
+  return `${shop}: ${money(price)} · ${when}${inStock ? "" : " · out of stock or an old price"}`;
+}
+
+function priceField(id: string, prices: Prices, context: Pick<Context, "source">) {
+  if (prices === undefined) return [];
+  if (typeof prices === "string") return [{ name: "The prices could not be read", value: prices }];
+  const lines = (prices[id] ?? []).map((offer) => offerLine(offer, context));
+  // Only whole lines, as a link cut in the middle is unreadable
+  let value = "";
+  for (const line of lines) {
+    if (value.length + line.length >= MAX_PRICES) break;
+    value += `${line}\n`;
+  }
+  return [{ name: "Prices", value: value.trimEnd() || "No shop is known to sell it" }];
+}
+
 export default defineCommand<{ part: string }>({
   name: "part",
-  description: "Show the specifications of a PC part",
+  description: "Show the specifications and prices of a PC part",
   options: [
     { name: "part", description: "Type a part of its name, then pick it", required: true, autocomplete: suggest },
   ],
@@ -48,6 +74,7 @@ export default defineCommand<{ part: string }>({
       }
 
       const part = await pcBuilder.part(wanted.product, wanted.id);
+      const prices = await pcBuilder.prices([part.id]);
       const about: unknown[] = [PRODUCTS[part.part], part.brand, part.series];
       const specs = detailedSpecs(part);
       return {
@@ -58,7 +85,10 @@ export default defineCommand<{ part: string }>({
         ].join("\n"),
         // The page of its brand, which the catalog may not have
         url: typeof part.url === "string" && /^https?:\/\//.test(part.url) ? part.url : undefined,
-        fields: specs.map(({ name, lines }) => ({ name, value: cut(lines.join("\n"), MAX_GROUP) })),
+        fields: [
+          ...priceField(part.id, prices, context),
+          ...specs.map(({ name, lines }) => ({ name, value: cut(lines.join("\n"), MAX_GROUP) })),
+        ],
       };
     }),
 });

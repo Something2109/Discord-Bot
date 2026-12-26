@@ -25,7 +25,7 @@ export function SongQueue({ songs, busy, send }: SongQueueProps) {
       header: "Song",
       cell: ({ row: { original } }) => (
         <div className="flex items-center gap-3">
-          <SongArt url={original.url} />
+          <SongArt song={original} />
           <a className="min-w-0 text-text [overflow-wrap:anywhere]" href={original.url} target="_blank" rel="noreferrer">
             {original.title}
           </a>

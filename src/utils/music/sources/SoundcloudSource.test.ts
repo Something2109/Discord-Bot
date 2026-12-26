@@ -81,6 +81,24 @@ describe("SoundcloudSource", () => {
     assert.deepEqual(songs, [{ url: "https://soundcloud.com/artist/song", title: "song", length: 185 }]);
   });
 
+  it("gives the cover of a track in a size to show, or the picture of its artist", async () => {
+    const { get } = soundcloud.tracks;
+    const pictureOf = async (artwork_url: string | null, avatar_url: string) => {
+      soundcloud.tracks.get = async () => track("song", { artwork_url, user: { avatar_url } } as never);
+      return (await source.find("https://soundcloud.com/artist/song"))[0].picture;
+    };
+    try {
+      const cover = "https://i1.sndcdn.com/artworks-large-1-large.png";
+      const artist = "https://i1.sndcdn.com/avatars-2-large.jpg";
+      assert.equal(await pictureOf(cover, artist), "https://i1.sndcdn.com/artworks-large-1-t300x300.png");
+      assert.equal(await pictureOf(null, artist), "https://i1.sndcdn.com/avatars-2-t300x300.jpg");
+      // The grey head of an artist without a picture says nothing
+      assert.equal(await pictureOf(null, "https://a1.sndcdn.com/images/default_avatar_large.png"), undefined);
+    } finally {
+      soundcloud.tracks.get = get;
+    }
+  });
+
   it("follows a short link of the app to its track", async () => {
     await source.find("https://on.soundcloud.com/AbC12");
     assert.deepEqual(asked, ["follow https://on.soundcloud.com/AbC12", "track https://soundcloud.com/artist/shared"]);

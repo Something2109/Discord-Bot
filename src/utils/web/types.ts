@@ -55,6 +55,8 @@ export type SongInfo = {
   title: string;
   /** In seconds. */
   length?: number;
+  /** The address of its cover, missing for a YouTube video as its link tells it. */
+  picture?: string;
 };
 
 /** A saved playlist of a server. */

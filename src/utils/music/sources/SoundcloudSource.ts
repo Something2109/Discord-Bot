@@ -106,11 +106,21 @@ function unplayable(track: SoundcloudTrack): string | undefined {
   if (track.streamable === false) return "cannot be played outside SoundCloud";
 }
 
+/** The cover of the track, else the picture of its artist like on SoundCloud, large enough for the panel. */
+function pictureOf({ artwork_url, user }: SoundcloudTrack): string | undefined {
+  const picture = artwork_url || user?.avatar_url;
+  // Only the host of uploaded pictures: the one of an artist without any is on another
+  if (!picture?.startsWith("https://i1.sndcdn.com/")) return undefined;
+  return picture.replace(/-large(\.\w+)$/, "-t300x300$1");
+}
+
 function info(track: SoundcloudTrack): AudioInfo {
+  const picture = pictureOf(track);
   return {
     url: track.permalink_url,
     title: track.title,
     length: Math.round((track.full_duration || track.duration) / 1000),
+    ...(picture && { picture }),
   };
 }
 

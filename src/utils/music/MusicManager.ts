@@ -71,9 +71,9 @@ class GuildMusic {
 }
 
 /** A song as shown outside the player. */
-function song({ url, title, length }: AudioInfo) {
+function song({ url, title, length, picture }: AudioInfo) {
   // YouTube gives the length as text in some replies
-  return { url, title, length: Number(length) || undefined };
+  return { url, title, length: Number(length) || undefined, picture };
 }
 
 /**

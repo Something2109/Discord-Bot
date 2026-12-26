@@ -50,7 +50,11 @@ describe("PlaySessions", () => {
     try {
       const old = new SqliteStore(file);
       new SqliteLastWorlds(old).set("", `${G1}/survival`);
-      old.db.exec("DROP TABLE play_session; PRAGMA user_version = 14;");
+      old.db.exec(`
+        DROP TABLE play_session;
+        ALTER TABLE playlist_song DROP COLUMN picture;
+        PRAGMA user_version = 14;
+      `);
       old.db.close();
 
       const store = new SqliteStore(file);

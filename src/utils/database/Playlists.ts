@@ -40,7 +40,7 @@ class PlaylistList {
     if (this.find(name) === undefined) return undefined;
     return this.store.db
       .prepare(
-        `SELECT s.url, s.title, s.length FROM playlist_song s
+        `SELECT s.url, s.title, s.length, s.picture FROM playlist_song s
          JOIN playlist p ON p.id = s.playlist_id
          WHERE p.guild_id = ? AND p.name = ? ORDER BY s.position`
       )
@@ -49,6 +49,7 @@ class PlaylistList {
         url: row.url as string,
         title: row.title as string,
         length: (row.length as number | null) ?? undefined,
+        picture: (row.picture as string | null) ?? undefined,
       }));
   }
 
@@ -76,10 +77,12 @@ class PlaylistList {
         .prepare("INSERT INTO playlist (guild_id, name) VALUES (?, ?)")
         .run(this.guildId, saved);
       const add = this.store.db.prepare(
-        "INSERT INTO playlist_song (playlist_id, position, url, title, length) VALUES (?, ?, ?, ?, ?)"
+        "INSERT INTO playlist_song (playlist_id, position, url, title, length, picture) VALUES (?, ?, ?, ?, ?, ?)"
       );
       // YouTube gives the length as text in some replies
-      songs.forEach((song, i) => add.run(lastInsertRowid, i, song.url, song.title, Number(song.length) || null));
+      songs.forEach(({ url, title, length, picture }, i) =>
+        add.run(lastInsertRowid, i, url, title, Number(length) || null, picture ?? null)
+      );
       this.store.db.exec("COMMIT");
     } catch (error) {
       this.store.db.exec("ROLLBACK");

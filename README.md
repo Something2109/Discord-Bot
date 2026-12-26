@@ -13,6 +13,7 @@
 - Choosing a time to play with `/mc-server plan new 20:00` (or `20h30`, or `28/12 20:00`, in the time zone of the computer running the bot): people join with a button, and at that time the bot starts the server and tags them in the channel. `plan list` shows the plans to come, and `plan cancel` cancels one, for who made it or Manage Server. A plan nobody joins starts nothing, and one the bot missed by more than 30 minutes does not start the server.
 - Sharing the chat of the game with a Discord channel: `/mc-server chat true` in the channel, `false` to stop, with Manage Server. The channel sees what the players write, who joins, leaves, dies and makes an advancement (the messages of vanilla Minecraft, unless the game rules of the world hide them), and everyone who can write in the channel talks to the players, even out of the whitelist. It works while the server runs a world the Discord server is allowed to use.
 - Posting a summary of the week in a channel, every Monday from 9:00 in the time zone of the computer running the bot: who played and who died the most in the Minecraft worlds of the server, the songs played the most and who said the most tracked words, from Monday to Sunday. `/summary on` in the channel starts it from the next Monday and `/summary off` stops it, both with Manage Server; `/summary show` shows the last week at any time. If the bot was off at that time, it posts once it is back. Nobody is pinged, and a week with nothing to tell is skipped.
+- Looking up PC parts of [PC Builder](#pc-builder), a separate project, with the `/pc` commands: `/pc search 5600X` finds the parts by name, of one kind with `product`, `/pc part` shows the specifications of one, and `/pc build` shows the parts of a build shared with a link and their compatibility problems.
 
 ## Install
 
@@ -161,6 +162,12 @@ Set `BACKUP_DIR` in `.env`, or `config set backup.dir <folder>` in the console, 
 An old copy is only removed once newer ones replace it, so a world deleted, moved to another Discord server or lost with its disk keeps its last copies, to remove by hand. A backup made while the bot stops is copied at its next start. A problem, like a full disk, is in the log of the bot, which tries again. As a Windows service, the system account may not see the drive letters of your own account, like the ones of the network or Google Drive.
 
 To restore a world from a copy, put its folder back in `<MC_WORLD_DIR>/<server id>/.backups/<world>/` and use `world restore`. For the database, follow the steps of its backups.
+
+## PC Builder
+
+The `/pc` commands ask the API of a running PC Builder. Set `PC_API` in `.env`, or `config set pc.api <address>` in the console, to its address: `http://localhost:5000/api` for its backend on the same computer. Without it, or while PC Builder is turned off, only these commands stop working, and they tell why.
+
+`/pc build` takes a link made with the Share button of PC Builder, or the id at its end. The bot only reads the id and always asks the address of the setting, never the one of the link. The catalog has no price.
 
 ## Tests
 

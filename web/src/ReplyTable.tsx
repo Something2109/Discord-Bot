@@ -27,7 +27,7 @@ export function ReplyTable({ replies, images, busy, isTicked, onTick, send }: Re
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
-    await send(COMMANDS.reply.add, sentence.trim(), image);
+    if (!(await send(COMMANDS.reply.add, sentence.trim(), image))) return;
     setSentence("");
     setImage("");
   };

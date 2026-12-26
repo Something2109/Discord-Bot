@@ -9,8 +9,7 @@ export function SeekBar({ position, length, busy, send }: SeekBarProps) {
   const seek = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    await send(COMMANDS.music.seek, String(new FormData(form).get("time")).trim());
-    form.reset();
+    if (await send(COMMANDS.music.seek, String(new FormData(form).get("time")).trim())) form.reset();
   };
 
   // A song just started is at 0, which has no text

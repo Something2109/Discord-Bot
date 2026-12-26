@@ -17,13 +17,11 @@ export function WordLimits({ cooldown, exempt, exemptable }: WordLimitsProps) {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    await send(COMMANDS.wordLimits.cooldown, seconds);
-    setSeconds("");
+    if (await send(COMMANDS.wordLimits.cooldown, seconds)) setSeconds("");
   };
   const add = async (event: FormEvent) => {
     event.preventDefault();
-    await send(COMMANDS.wordLimits.exempt, target);
-    setTarget("");
+    if (await send(COMMANDS.wordLimits.exempt, target)) setTarget("");
   };
   const remove = ({ id, name }: Target) => {
     if (confirm(`Count ${name} again?`)) send(COMMANDS.wordLimits.count, id);

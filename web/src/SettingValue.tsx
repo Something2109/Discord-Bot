@@ -7,7 +7,7 @@ type SettingValueProps = { setting: SettingInfo; busy: boolean; send: Send };
 
 export function SettingValue({ setting, busy, send }: SettingValueProps) {
   const [value, setValue] = useState(setting.value === "not set" ? "" : setting.value);
-  if (!setting.live) return <span className="font-mono text-sm">{setting.value}</span>;
+  if (!setting.live || setting.consoleOnly) return <span className="font-mono text-sm">{setting.value}</span>;
 
   const save = (event: FormEvent) => {
     event.preventDefault();

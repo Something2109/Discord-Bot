@@ -13,8 +13,7 @@ export function ServerConsole({ running }: ServerConsoleProps) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!line.trim()) return;
-    await send(COMMANDS.server.console, line.trim());
-    setLine("");
+    if (await send(COMMANDS.server.console, line.trim())) setLine("");
   };
 
   return (

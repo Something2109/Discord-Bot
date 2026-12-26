@@ -18,19 +18,21 @@ const MATCHES: [keyof WordOptions, string][] = [
   ["disguised", "Disguised"],
   ["lookalike", "Lookalike"],
 ];
+const NO_MATCH: WordOptions = { anywhere: false, disguised: false, lookalike: false };
 const column = columnsOf<TrackedWord>();
 
 export function WordTable({ words, busy, isTicked, onTick, send }: WordTableProps) {
   const [word, setWord] = useState("");
-  const [options, setOptions] = useState<WordOptions>({ anywhere: false, disguised: false, lookalike: false });
+  const [options, setOptions] = useState(NO_MATCH);
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
     if (!word.trim()) return;
     const { anywhere, disguised, lookalike } = options;
-    await send(COMMANDS.word.add, word.trim(), String(anywhere), String(disguised), String(lookalike));
+    const values = [anywhere, disguised, lookalike].map(String);
+    if (!(await send(COMMANDS.word.add, word.trim(), ...values))) return;
     setWord("");
-    setOptions({ anywhere: false, disguised: false, lookalike: false });
+    setOptions(NO_MATCH);
   };
   const setMatch = (item: TrackedWord, change: Partial<WordOptions>) => {
     const { anywhere, disguised, lookalike } = { ...item, ...change };

@@ -36,6 +36,15 @@ describe("sections of the panel", () => {
       assert.match(text(), /Steve_2 can join/);
     });
 
+    it("keeps the typed player when the command failed", async () => {
+      result = new Error("The bot is stopping");
+      await drawIn({ run }, <Whitelist whitelist={whitelist} running />);
+      await fill(field("Player to add"), "Steve_2");
+      await click(button("Add"));
+      assert.match(text(), /The bot is stopping/);
+      assert.equal(field("Player to add").value, "Steve_2");
+    });
+
     it("turns off only after a yes", async () => {
       await drawIn({ run }, <Whitelist whitelist={whitelist} running />);
       const asked = answer(false);
@@ -109,6 +118,7 @@ describe("sections of the panel", () => {
       value: "10",
       source: "env",
       live: true,
+      consoleOnly: false,
       ...change,
     });
 
@@ -128,6 +138,22 @@ describe("sections of the panel", () => {
       await drawIn({ run }, <Settings settings={settings} />);
       assert.match(text(), /mc\.dir.*Only in \.env/);
       assert.doesNotMatch(text(), /web\.token/);
+      assert.equal(document.querySelector("form"), null);
+    });
+  });
+
+  describe("Settings kept for the console", () => {
+    it("shows the value without a way to change it, and where to", async () => {
+      const java: SettingInfo = {
+        name: "mc.java",
+        description: "The Java",
+        value: "java",
+        source: "set",
+        live: true,
+        consoleOnly: true,
+      };
+      await drawIn({ run }, <Settings settings={[java]} />);
+      assert.match(text(), /mc\.java.*Only in the console/);
       assert.equal(document.querySelector("form"), null);
     });
   });
@@ -153,6 +179,17 @@ describe("sections of the panel", () => {
       await click(button("▶ Resume"));
       await click(button("🔁 Loop off"));
       assert.deepEqual(sent, [["music pause"], ["music unloop"], ["music unpause"], ["music loop"]]);
+    });
+
+    it("keeps the typed song and time when the command failed", async () => {
+      result = new Error("The bot is stopping");
+      await drawIn({ run }, page(music));
+      for (const [label, value, name] of [["Song", "lofi", "Add"], ["Seek to", "1:30", "Seek"]]) {
+        await fill(field(label), value);
+        await click(button(name));
+        assert.equal(field(label).value, value);
+      }
+      assert.equal(sent.length, 2);
     });
 
     it("removes the clicked song, whatever its place by then", async () => {

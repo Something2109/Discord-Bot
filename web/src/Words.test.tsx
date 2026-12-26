@@ -118,8 +118,11 @@ describe("Words", () => {
       await open("words", words({ words: [] }), { run });
       assert.match(text(), /No tracked word/);
       await fill(field("New word"), "bad");
+      await click(box("Match disguised"));
       await click(button("Add word"));
       assert.match(text(), /word-ranking word add: The bot is stopping/);
+      assert.equal(field("New word").value, "bad", "what is typed can be sent again");
+      assert.equal(box("Match disguised").checked, true);
     });
   });
 

@@ -10,6 +10,11 @@ type SettingsProps = { settings: SettingInfo[] };
 const SOURCES: Record<SettingInfo["source"], string> = { default: "Default", env: ".env", set: "Set here" };
 const column = columnsOf<SettingInfo>();
 
+const sourceText = ({ live, consoleOnly, source }: SettingInfo) => {
+  if (!live) return "Only in .env";
+  return consoleOnly ? "Only in the console" : SOURCES[source];
+};
+
 export function Settings({ settings }: SettingsProps) {
   const { result, busy, send } = useCommand();
   // The bot token and the panel itself are not settings of the server
@@ -36,9 +41,7 @@ export function Settings({ settings }: SettingsProps) {
     column.accessor("source", {
       header: "From",
       cell: ({ row: { original } }) => (
-        <span className="muted text-sm whitespace-nowrap">
-          {original.live ? SOURCES[original.source] : "Only in .env"}
-        </span>
+        <span className="muted text-sm whitespace-nowrap">{sourceText(original)}</span>
       ),
     }),
   ];

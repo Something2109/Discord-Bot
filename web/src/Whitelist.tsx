@@ -26,8 +26,7 @@ export function Whitelist({ whitelist, running }: WhitelistProps) {
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
-    await send(COMMANDS.whitelist.add, name.trim());
-    setName("");
+    if (await send(COMMANDS.whitelist.add, name.trim())) setName("");
   };
   const turn = () => {
     if (!enabled) return send(COMMANDS.whitelist.on);

@@ -23,8 +23,7 @@ export function Music({ music, playlists, guild, channels }: MusicProps) {
     const form = event.currentTarget;
     const song = String(new FormData(form).get("song")).trim();
     if (!song) return;
-    await send(COMMANDS.music.add, song);
-    form.reset();
+    if (await send(COMMANDS.music.add, song)) form.reset();
   };
 
   // The queue is listed above, so only the sentence of the reply is shown

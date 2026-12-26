@@ -24,7 +24,12 @@ export function VoiceBar({ current, connected, channels, busy, send }: VoiceBarP
       <span className="grow">{connected ? `In ${current ?? "a voice channel"}` : "Not in a voice channel"}</span>
       {target ? (
         <>
-          <select aria-label="Voice channel" value={target.id} disabled={busy} onChange={(e) => setChosen(e.target.value)}>
+          <select
+            aria-label="Voice channel"
+            value={target.id}
+            disabled={busy}
+            onChange={(e) => setChosen(e.target.value)}
+          >
             {channels.map((channel) => (
               <option key={channel.id} value={channel.id}>
                 {channel.name} ({channel.members.length})

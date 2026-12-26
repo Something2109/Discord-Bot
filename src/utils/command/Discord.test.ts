@@ -275,7 +275,10 @@ describe("runComponent", () => {
       // The roles replace the ManageGuild permission of the command
       rules = [{ code: "panel.*", roles: ["dj"] }];
       assert.equal(await answer("panel admin", { roles: ["dj"] }), "Admin done");
-      assert.match(await answer("panel admin", { permissions: PermissionFlagsBits.ManageGuild }), /needs one of the roles <@&dj>/);
+      assert.match(
+        await answer("panel admin", { permissions: PermissionFlagsBits.ManageGuild }),
+        /needs one of the roles <@&dj>/
+      );
       assert.equal(await answer("panel admin", { permissions: PermissionFlagsBits.Administrator }), "Admin done");
     } finally {
       CommandRules.store = undefined;

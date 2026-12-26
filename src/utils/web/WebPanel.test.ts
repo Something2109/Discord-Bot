@@ -156,8 +156,16 @@ describe("WebPanel", () => {
   });
 
   it("only opens to the local network and Tailscale", () => {
-    for (const ip of ["127.0.0.1", "::1", "::ffff:192.168.1.20", "10.0.0.5", "172.20.1.1", "100.101.102.103", "fd7a:115c::1"])
-      assert.equal(isLocalAddress(ip), true, ip);
+    const local = [
+      "127.0.0.1",
+      "::1",
+      "::ffff:192.168.1.20",
+      "10.0.0.5",
+      "172.20.1.1",
+      "100.101.102.103",
+      "fd7a:115c::1",
+    ];
+    for (const ip of local) assert.equal(isLocalAddress(ip), true, ip);
     for (const ip of ["8.8.8.8", "172.32.0.1", "100.128.0.1", "::ffff:1.1.1.1", "2001:4860::8888", ""])
       assert.equal(isLocalAddress(ip), false, ip);
   });

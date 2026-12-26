@@ -84,9 +84,15 @@ function createWebPanel({ token, state, run, log, versions, images, knowsGuild, 
       return;
     }
     res.set({
-      "Content-Security-Policy":
-        "default-src 'none'; script-src 'self'; style-src 'self'; " +
-        "img-src https://cdn.discordapp.com https://i.ytimg.com https://i1.sndcdn.com blob:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'",
+      "Content-Security-Policy": [
+        "default-src 'none'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "img-src https://cdn.discordapp.com https://i.ytimg.com https://i1.sndcdn.com blob:",
+        "connect-src 'self'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+      ].join("; "),
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
       "Cache-Control": "no-store",

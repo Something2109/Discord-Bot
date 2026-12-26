@@ -28,7 +28,13 @@ describe("Player seek", () => {
     // Plays for real without a voice connection, except reading the audio
     AudioPlayer.prototype.play = function (this: AudioPlayer) {
       played++;
-      const resource = { playbackDuration: 0, readable: true, silencePaddingFrames: 5, silenceRemaining: -1, playStream: new Readable({ read() {} }) };
+      const resource = {
+        playbackDuration: 0,
+        readable: true,
+        silencePaddingFrames: 5,
+        silenceRemaining: -1,
+        playStream: new Readable({ read() {} }),
+      };
       (this as any).state = { status: AudioPlayerStatus.Playing, resource, onStreamError() {} };
     };
     player = new Player();

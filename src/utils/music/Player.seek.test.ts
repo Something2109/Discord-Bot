@@ -64,6 +64,16 @@ describe("Player seek", () => {
     assert.deepEqual(sent, []);
   });
 
+  it("keeps the song when the new audio is empty", async () => {
+    const seeking = player.seek(90);
+    await tick();
+    sources[0].stream.push(HEADER);
+    sources[0].stream.push(null);
+    await assert.rejects(seeking);
+    assert.equal(played, 0);
+    assert.equal(player.current?.title, "A");
+  });
+
   it("refuses a time past the end", async () => {
     (player as any).playing.length = "61";
     await assert.rejects(player.seek(61), /1:01/);

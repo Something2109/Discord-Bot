@@ -125,6 +125,33 @@ describe("SoundcloudSource", () => {
     assert.match((await failed).message, /FFmpeg stopped \(1\): Server returned 403 Forbidden/);
   });
 
+  it("fails the stream when FFmpeg closed its output first, as it does", async () => {
+    const { stream } = await source.stream({ url: "https://soundcloud.com/artist/song", title: "song" });
+    const failed = new Promise<Error>((resolve, reject) => {
+      stream.on("error", resolve);
+      stream.on("end", () => reject(new Error("ended as if it was whole")));
+    });
+    stream.resume();
+    child.stdout.end();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    child.emit("close", 1);
+    assert.match((await failed).message, /FFmpeg stopped \(1\)/);
+  });
+
+  it("ends the stream with FFmpeg", async () => {
+    const { stream } = await source.stream({ url: "https://soundcloud.com/artist/song", title: "song" });
+    const ended = new Promise((resolve) => stream.on("end", resolve));
+    const read: Buffer[] = [];
+    stream.on("data", (chunk) => read.push(chunk));
+    child.stdout.end("audio");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    child.exitCode = 0;
+    child.emit("close", 0);
+    await ended;
+    assert.equal(Buffer.concat(read).toString(), "audio");
+    assert.equal(child.killed, false);
+  });
+
   it("refuses a track without any stream", async () => {
     streamLink = null;
     await assert.rejects(source.stream({ url: "https://soundcloud.com/artist/song", title: "song" }), /no stream/);

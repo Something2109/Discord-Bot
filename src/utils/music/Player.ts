@@ -1,5 +1,6 @@
 import {
   AudioPlayer,
+  AudioPlayerError,
   AudioResource,
   createAudioResource,
   StreamType,
@@ -16,6 +17,9 @@ import { formatTime } from "./time";
 
 /** What the player uses of the sources of songs, faked in the tests. */
 type Library = Pick<MusicLibrary, "find" | "stream">;
+
+/** A song failing sooner than this counts as one that could not be played, in milliseconds. */
+const PLAYED_TIME = 5000;
 
 /** Songs failing to load in a row before the queue waits, like when YouTube cannot be reached. */
 const MAX_FAILURES = 3;
@@ -34,8 +38,14 @@ class Player extends AudioPlayer {
   private offset = 0;
   /** True until the audio of a seek plays: the song was announced already. */
   private silent = false;
+  /** True until the song skipped ends, so the loop does not play it again. */
+  private skipping = false;
   /** How many songs in a row could not be loaded. */
   private failures = 0;
+  /** The audio of the song failed, so its end is not a success. */
+  private errored = false;
+  /** The bot left: nothing plays any more, not even what is still searched. */
+  private closed = false;
   private queue: Array<AudioInfo>;
   private updateSender?: Updater;
   private logger: Logger;
@@ -44,7 +54,7 @@ class Player extends AudioPlayer {
     super();
 
     this.on("stateChange", this.onStageChange)
-      .on("error", this.onError)
+      .on("error", this.onAudioError)
       .on(Status.Idle, this.onIdle)
       .on(Status.Playing, this.onPlaying);
     this.looping = false;
@@ -68,6 +78,13 @@ class Player extends AudioPlayer {
     );
   }
 
+  /** The audio failed after it was there, like a refused download, whose stream only fails once read. */
+  private onAudioError(error: AudioPlayerError) {
+    this.errored = true;
+    this.failures = error.resource.playbackDuration < PLAYED_TIME ? this.failures + 1 : 0;
+    this.onError(error);
+  }
+
   /**
    * Function executed when error happened.
    * @param error the player error.
@@ -83,12 +100,17 @@ class Player extends AudioPlayer {
    * Function executed when the player changes to idle state.
    */
   private onIdle() {
-    if (this.looping) {
-      this.play();
-    } else {
-      this.playing = this.queue.shift();
-      this.play();
+    if (!this.errored) this.failures = 0;
+    this.errored = false;
+    if (this.failures >= MAX_FAILURES) {
+      this.failures = 0;
+      this.skipping = false;
+      this.playing = undefined;
+      return;
     }
+    if (!this.looping || this.skipping) this.playing = this.queue.shift();
+    this.skipping = false;
+    this.play();
   }
 
   /**
@@ -156,7 +178,6 @@ class Player extends AudioPlayer {
       this.drop(audio.stream);
       return;
     }
-    this.failures = 0;
     try {
       const resource = this.resource(audio.stream, audio.opus);
       this.starting = undefined;
@@ -219,6 +240,8 @@ class Player extends AudioPlayer {
       // The header of the file comes before the audio is asked for, so only
       // the first packet to play tells that the seek worked
       await once(resource.playStream, "readable");
+      // Also told at the end of an audio without any
+      if (resource.playStream.readableLength === 0) throw new Error("there is no audio from there");
       if (this.seeking !== seeking) throw new Error("the song changed or was paused while the audio was loading");
       this.playResource(resource, seconds);
     } catch (error) {
@@ -254,8 +277,12 @@ class Player extends AudioPlayer {
     return this.library.find(text);
   }
 
-  /** Add songs at the end of the queue, and play the first if nothing plays. */
+  /**
+   * Add songs at the end of the queue, and play the first if nothing plays.
+   * @throws When the bot left while the songs were searched.
+   */
   public enqueue(songs: AudioInfo[]) {
+    if (this.closed) throw new Error("the bot left the voice channel");
     this.queue = this.queue.concat(songs);
     if (!this.playing) {
       this.playing = this.queue.shift();
@@ -271,6 +298,8 @@ class Player extends AudioPlayer {
    * @returns the audio info of the song removed from the queue or undefined.
    */
   public remove(position: number, number: number | null): AudioInfo[] {
+    // Counted from the end by splice
+    if (position < 1) return [];
     if (!number || number < 1) {
       number = 1;
     }
@@ -304,7 +333,7 @@ class Player extends AudioPlayer {
   }
 
   /**
-   * Skip the playing song and next song in the queue.
+   * Skip the playing song and next song in the queue. A loop goes on with the song after them.
    * @param number The number of the song to be skipped.
    * @returns The audio info of the skipped song.
    */
@@ -312,18 +341,21 @@ class Player extends AudioPlayer {
     const result = [];
     if (this.playing) {
       result.push(this.playing);
-      if (number) {
+      if (number && number > 1) {
         result.push(...this.remove(1, number - 1));
       }
     }
     this.seeking = undefined;
     const loading = this.starting !== undefined;
-    // A paused player never plays the silence it would end the song with
-    super.stop(this.isPaused);
+    this.skipping = true;
+    // Only a playing player plays the silence it would end the song with
+    const ending = super.stop(this.state.status !== Status.Playing);
     // Skipped while loading: the player is idle, so no event moves on
     if (loading) {
       this.starting = undefined;
       this.onIdle();
+    } else if (!ending) {
+      this.skipping = false;
     }
 
     this.logger.log(`Skipped ${result.length} songs from playing`);
@@ -335,12 +367,19 @@ class Player extends AudioPlayer {
    */
   public stop() {
     this.clearqueue();
+    this.looping = false;
     this.playing = undefined;
     this.starting = undefined;
     this.seeking = undefined;
 
     this.logger.log(`Stopped the player`);
     return super.stop(true);
+  }
+
+  /** Stop for good, when the bot leaves. */
+  public close() {
+    this.closed = true;
+    this.stop();
   }
 
   /**

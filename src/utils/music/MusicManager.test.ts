@@ -20,6 +20,23 @@ describe("MusicManager state", () => {
     assert.equal(state.voiceChannelId, undefined);
   });
 
+  it("plays nothing found once the bot left", async () => {
+    const { player } = MusicManager.get("g-state");
+    let loads = 0;
+    let found = (_songs: { url: string; title: string }[]) => {};
+    (player as any).library = {
+      find: () => new Promise((resolve) => (found = resolve)),
+      stream: () => (loads++, new Promise(() => {})),
+    };
+    const adding = player.add("words");
+    MusicManager.destroy("g-state");
+    found([{ url: "https://youtu.be/a", title: "A" }]);
+
+    await assert.rejects(adding, /left the voice channel/);
+    assert.equal(loads, 0);
+    assert.equal(player.current, undefined);
+  });
+
   it("gives how far the song is, in whole seconds", () => {
     const { player } = MusicManager.get("g-state");
     Object.defineProperty(player, "position", { value: 90.7 });

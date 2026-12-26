@@ -1,4 +1,5 @@
 import { ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { PassThrough } from "node:stream";
 import ffmpegPath from "ffmpeg-static";
 import Soundcloud, { SoundcloudTrack } from "soundcloud.ts";
 import { Audio, AudioInfo, MusicSource } from "./MusicSource";
@@ -115,17 +116,20 @@ function info(track: SoundcloudTrack): AudioInfo {
 
 /** The output of FFmpeg, stopping FFmpeg when it is no longer read, like a skipped song. */
 function piped(child: ChildProcessWithoutNullStreams) {
-  const { stdout } = child;
+  // The output of FFmpeg ends before its code is known, so its end alone does not end the audio
+  const audio = new PassThrough();
+  child.stdout.pipe(audio, { end: false });
   let told = "";
   child.stderr.on("data", (chunk: Buffer) => (told = `${told}${chunk}`.slice(-500)));
-  child.on("error", (error) => stdout.destroy(error));
+  child.on("error", (error) => audio.destroy(error));
   child.on("close", (code) => {
-    if (code) stdout.destroy(new Error(`FFmpeg stopped (${code}): ${told.trim() || "no reason given"}`));
+    if (code === 0) audio.end();
+    else audio.destroy(new Error(`FFmpeg stopped (${code}): ${told.trim() || "no reason given"}`));
   });
-  stdout.on("close", () => {
+  audio.on("close", () => {
     if (child.exitCode === null) child.kill();
   });
-  return stdout;
+  return audio;
 }
 
 export { SoundcloudSource, SoundcloudClient };

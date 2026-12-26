@@ -23,8 +23,7 @@ class GuildMusic {
    * Stop the player, clear its queue and leave the voice channel.
    */
   leave() {
-    this.player.stop();
-    this.player.unloop();
+    this.player.close();
     this.connection.leave();
   }
 }

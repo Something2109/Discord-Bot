@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { setImmediate as tick } from "node:timers/promises";
-import { ServerStatus } from "./Server";
+import { PlayerInfo, ServerStatus } from "./Server";
 import { ServerPanel, ServerState, buildServerPanel } from "./ServerPanel";
 
 describe("buildServerPanel", () => {
@@ -73,11 +73,13 @@ describe("ServerPanel", () => {
     state = ServerStatus.Online;
     world = "survival";
     address = undefined;
-    playerList = [];
+    playerList: PlayerInfo[] = [];
     status = async () => this.state;
   }
   const worlds = {
-    get: () => undefined,
+    choose: (_last: string, guildId?: string) => worlds.list(guildId)[0],
+    canUse: (guildId: string, id: string) => worlds.list(guildId).some((world) => world.id === id),
+    get: (id: string) => worlds.list().find((world) => world.id === id),
     list: (guildId?: string) =>
       [
         { name: "Survival", id: "survival", status: "ready", guild: "g1" },
@@ -118,6 +120,27 @@ describe("ServerPanel", () => {
       const text = JSON.stringify(edits[channel][0].components);
       assert.ok(text.includes(world), channel);
     }
+  });
+
+  it("tells a guild nothing of the world and players of another one", async () => {
+    await send("c1", "g1");
+    await send("c2", "g2");
+    server.world = "survival";
+    server.state = ServerStatus.Online;
+    server.playerList = [{ name: "Steve", time: new Date() }];
+    server.emit("change");
+    await panel.settled();
+
+    assert.match(JSON.stringify(edits.c1[0]), /Survival.*Steve/);
+    assert.doesNotMatch(JSON.stringify(edits.c2[0]), /survival|Steve|mc-server stop/i);
+    assert.match(JSON.stringify(edits.c2[0]), /another server/);
+
+    server.state = ServerStatus.Offline;
+    server.playerList = [];
+    server.emit("change");
+    await panel.settled();
+    assert.doesNotMatch(JSON.stringify(edits.c2[1]), /survival/i);
+    assert.match(JSON.stringify(edits.c2[1].embeds), /Creative/);
   });
 
   it("stops updating a panel it cannot edit, not the others", async () => {

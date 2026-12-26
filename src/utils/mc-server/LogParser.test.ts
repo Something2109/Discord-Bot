@@ -47,6 +47,15 @@ describe("parseLine", () => {
     );
   });
 
+  it("finds a player joining over IPv6, whose address has brackets too", () => {
+    assert.deepEqual(
+      parseLine(
+        "[12:00:00] [Server thread/INFO]: Steve[/[fd7a:115c:a1e0:0:0:0:0:1]:50343] logged in with entity id 1"
+      ),
+      { type: "join", player: "Steve" }
+    );
+  });
+
   it("reads the chat of the players", () => {
     const chat = { type: "chat", player: "Steve", text: "hi <Alex> [x]: y" };
     assert.deepEqual(parseLine(vanilla("<Steve> hi <Alex> [x]: y")), chat);

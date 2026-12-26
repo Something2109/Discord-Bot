@@ -18,9 +18,30 @@ describe("Server", () => {
     await server.start();
     h.child.close(1);
     await server.start();
+    h.child.print('Done (1s)! For help, type "help"');
+    await tick();
     h.child.close(0);
 
     assert.deepEqual(stopped, [SURVIVAL]);
+  });
+
+  it("does not take a failed start or a crash ending with code 0 for a clean stop", async () => {
+    const server = h.makeServer();
+    const stopped: string[] = [];
+    server.on("stopped", (world) => stopped.push(world));
+
+    await server.start();
+    h.child.close(0);
+    assert.ok(h.updates.includes("Server stops before it was ready, see its log"));
+
+    await server.start();
+    h.child.print('Done (1s)! For help, type "help"');
+    h.child.print("Encountered an unexpected exception");
+    await tick();
+    h.child.close(0);
+    assert.ok(h.updates.includes("Server stops after a crash, see its log"));
+    assert.deepEqual(stopped, []);
+    assert.ok(!h.updates.includes("Server stops successfully"));
   });
 
   it("tells each change of status once it is the new one", async () => {
@@ -256,6 +277,56 @@ describe("Server", () => {
     assert.equal(await server.status(), ServerStatus.Stopping);
     assert.deepEqual(h.child.input, ["stop"]);
     assert.ok(h.updates.includes("Server is stopping due to no player playing"));
+  });
+
+  it("stays on when the timeout is turned off while it counts down", async () => {
+    const env: Record<string, string> = { MC_TIMEOUT: "0.001" };
+    const server = h.makeServer(env);
+    await server.start();
+    h.child.print('Done (1s)! For help, type "help"');
+    await tick();
+    (server as any).Config = Object.create((server as any).Config, { TimeoutTime: { value: 0 } });
+    await sleep(120);
+    assert.equal(await server.status(), ServerStatus.Online);
+  });
+
+  it("does not stop at once with a timeout longer than a timer can wait", async () => {
+    const server = h.makeServer({ MC_TIMEOUT: "50000" });
+    await server.start();
+    h.child.print('Done (1s)! For help, type "help"');
+    await sleep(50);
+    assert.equal(await server.status(), ServerStatus.Online);
+  });
+
+  it("does not start once the bot exits, nor finish a start being prepared", async () => {
+    const server = h.makeServer();
+    const starting = server.start();
+    await server.shutdown();
+    assert.equal(await starting, ServerStatus.Offline);
+    assert.equal(await server.start(), ServerStatus.Offline);
+    assert.equal(h.started.length, 0);
+  });
+
+  it("runs and stops as usual when its pid cannot be kept", async () => {
+    const server = h.makeServer();
+    // A folder where the file goes
+    fs.mkdirSync(path.join(h.root, "server", "server.pid"));
+    (server as any).leftRunning = () => undefined;
+    assert.equal(await server.start(), ServerStatus.Starting);
+    h.child.print('Done (1s)! For help, type "help"');
+    await tick();
+    assert.equal(await server.status(), ServerStatus.Online);
+    h.child.close(0);
+    assert.equal(await server.status(), ServerStatus.Offline);
+  });
+
+  it("is offline again when java cannot be spawned", async () => {
+    const server = h.makeServer();
+    (server as any).spawner = () => {
+      throw new Error("bad argument");
+    };
+    assert.equal(await server.start(), ServerStatus.Offline);
+    assert.ok(h.updates.includes("Cannot start the server: bad argument"));
   });
 
   it("never stops by itself with a timeout of 0", async () => {

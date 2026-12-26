@@ -6,6 +6,7 @@ type ServerEvent =
   | { type: "saved" }
   | { type: "save-off" }
   | { type: "stopping" }
+  | { type: "crash" }
   | { type: "join"; player: string }
   | { type: "leave"; player: string }
   | { type: "chat"; player: string; text: string }
@@ -19,10 +20,12 @@ const DONE = /^Done \([\d.,]+m?s\)! For help, type "help"/;
 const SAVED = /^Saved the (?:game|world)$/;
 const SAVE_OFF = /^(?:Automatic saving is now disabled|Saving is already turned off|Turned off world auto-saving)$/;
 const STOPPING = /^Stopping (?:the )?server$/;
+const CRASH = /^(?:Encountered an unexpected exception|This crash report has been saved to)/;
 // Player names: 3 to 16 letters, digits and _, and . for Bedrock players.
 // Read from the lines the server writes itself, not from "joined the game",
-// which 26.x logs as "System chat: ..." like any message made by /tellraw
-const JOIN = /^([\w.]{1,16})\[[^\]]*\] logged in with entity id \d+/;
+// which 26.x logs as "System chat: ..." like any message made by /tellraw.
+// An IPv6 address has brackets too
+const JOIN = /^([\w.]{1,16})\[.*?\] logged in with entity id \d+/;
 const LEAVE = /^([\w.]{1,16}) lost connection: /;
 // The name has the prefix of the team, if any
 const CHAT = /^(?:\[Not Secure\] )?<([^<>]{1,64})> (.+)$/s;
@@ -62,6 +65,7 @@ function parseLine(line: string): ServerEvent | undefined {
   if (SAVED.test(message)) return { type: "saved" };
   if (SAVE_OFF.test(message)) return { type: "save-off" };
   if (STOPPING.test(message)) return { type: "stopping" };
+  if (CRASH.test(message)) return { type: "crash" };
 
   const join = message.match(JOIN);
   if (join) return { type: "join", player: join[1] };

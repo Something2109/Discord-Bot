@@ -45,8 +45,9 @@ export const MUSIC_HELP: GroupHelp = {
           "- Một link SoundCloud: một bài, hoặc các bài của một set (`/sets/`), kể cả link `on.soundcloud.com` " +
             "của app. Bài chỉ dành cho Go+ hoặc bị chặn ở quốc gia này bị bỏ qua.",
           "- Một link file âm thanh: `.mp3`, `.ogg`, `.opus`, `.m4a`, `.aac`, `.flac`, `.wav` hoặc `.webm`, " +
-            "kể cả link của file gửi trên Discord. " +
-            "Link Discord hết hạn sau một thời gian, nên không hợp để lưu vào playlist.",
+            "kể cả link của file gửi trên Discord.",
+          "- Một file trên máy bạn: đính kèm vào ô `file`, chỉ trên Discord. " +
+            "File gửi trên Discord hết hạn sau một thời gian, nên không hợp để lưu vào playlist.",
           "- Từ khoá: tìm trên YouTube và thêm kết quả đầu tiên phát được.",
           "Bot đang không phát gì thì bài đầu được phát ngay.",
           "",
@@ -74,8 +75,9 @@ export const MUSIC_HELP: GroupHelp = {
           "- A SoundCloud link: a track, or the tracks of a set (`/sets/`), the `on.soundcloud.com` links of the " +
             "app too. Tracks only for Go+ or blocked in this country are left out.",
           "- A link of an audio file: `.mp3`, `.ogg`, `.opus`, `.m4a`, `.aac`, `.flac`, `.wav` or `.webm`, " +
-            "also the one of a file sent on Discord. " +
-            "A Discord link expires after a while, so it is not one to save in a playlist.",
+            "also the one of a file sent on Discord.",
+          "- A file of your device: attach it to the `file` option, only on Discord. " +
+            "A file sent on Discord expires after a while, so it is not one to save in a playlist.",
           "- Keywords: searches YouTube and adds the first result that can be played.",
           "When nothing plays, the first song plays at once.",
           "",

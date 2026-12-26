@@ -6,10 +6,12 @@ import { Collection } from "discord.js";
 import {
   CliContext,
   completeCli,
+  help,
   readOptions,
   runCliCommand,
   runLine,
   tokenize,
+  usage,
 } from "./Cli";
 import { CommandRegistry } from "./Registry";
 
@@ -74,6 +76,18 @@ describe("Cli", () => {
         readOptions([{ name: "b", description: "", type: "boolean" }], ["maybe"]),
         "The option <b> must be true or false"
       );
+    });
+
+    it("leaves an attached file to Discord, the words left going to the option before it", () => {
+      const options = [
+        { name: "url", description: "The link" },
+        { name: "file", description: "The file", type: "attachment" as const },
+      ];
+      assert.deepEqual(readOptions(options, ["never", "gonna", "give"]), { url: "never gonna give" });
+
+      const command = { name: "add", description: "Add", options, run: () => "" };
+      assert.equal(usage(command), "add [url]");
+      assert.equal(help(command), "add [url]: Add\n\turl: The link");
     });
 
     it("leaves out the optional options not given", () => {

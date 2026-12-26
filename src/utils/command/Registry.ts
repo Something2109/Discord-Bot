@@ -268,6 +268,9 @@ class CommandRegistry {
         case "user":
           builder.addUserOption(base);
           break;
+        case "attachment":
+          builder.addAttachmentOption(base);
+          break;
       }
     }
   }

@@ -1,6 +1,7 @@
 import { escapeMarkdown, userMention } from "discord.js";
 import type { Reply } from "../command/Command";
 import { Database } from "../database/Database";
+import { linkedNames } from "../mc-server/linkedNames";
 import { playTime } from "../mc-server/playTime";
 import { dayKey } from "../words/period";
 
@@ -21,7 +22,7 @@ const addDays = (date: Date, days: number) =>
  */
 function describeWeek(guildId: string, monday: Date, markdown = true): Reply | undefined {
   const start = addDays(monday, -7);
-  const nameOf = (name: string) => (markdown ? escapeMarkdown(name) : name);
+  const nameOf = linkedNames(guildId, markdown);
   const players = Database.playSessions
     .between(guildId, start.getTime(), monday.getTime())
     .map(({ player, time }) => `${nameOf(player)}: ${playTime(time / 1000)}`);
@@ -33,7 +34,8 @@ function describeWeek(guildId: string, monday: Date, markdown = true): Reply | u
   );
   const songs = Database.songPlays
     .songs(guildId, SHOWN, start.getTime(), monday.getTime())
-    .map(({ title, count }) => `${nameOf(title.slice(0, MAX_TITLE))}: ${count}`);
+    .map(({ title, count }) => ({ title: title.slice(0, MAX_TITLE), count }))
+    .map(({ title, count }) => `${markdown ? escapeMarkdown(title) : title}: ${count}`);
   const fields = [
     { name: "Played Minecraft the most", value: top(players) },
     { name: "Died the most", value: top(deaths) },

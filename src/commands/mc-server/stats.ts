@@ -1,5 +1,6 @@
-import { escapeMarkdown, time, TimestampStyles } from "discord.js";
+import { time, TimestampStyles } from "discord.js";
 import { defineCommand } from "../../utils/command/Command";
+import { linkedNames } from "../../utils/mc-server/linkedNames";
 import { playTime } from "../../utils/mc-server/playTime";
 import type { Period, PlayerStats } from "../../utils/web/types";
 import { playTimes } from "./_group";
@@ -31,7 +32,8 @@ export default defineCommand<{ player?: string }>({
   guild: true,
   run({ guildId, options, source }) {
     const players = playTimes.list(guildId);
-    const nameOf = ({ player }: PlayerStats) => (source === "discord" ? escapeMarkdown(player) : player);
+    const write = linkedNames(guildId, source === "discord");
+    const nameOf = ({ player }: PlayerStats) => write(player);
 
     const asked = options.player?.trim();
     if (asked) {

@@ -100,10 +100,12 @@ The bot runs the server as a child process. It knows the server is ready, and wh
 
 The version of the server is managed with the `mc-version` commands, downloading from the official version list of Mojang:
 
-- `mc-version current`: the installed version, the latest release, and the Java version found and needed.
+- `mc-version current [world]`: the version of a world, the latest release, and the Java version found and needed.
 - `mc-version list [snapshots]`: the 20 newest releases, or all versions with snapshots.
-- `mc-version install <version>`, `mc-version update`: install a version or the latest release, while the server is offline. They need Manage Server on Discord. Going back to an older version is only allowed from the console, since Minecraft cannot load a world saved by a newer version.
+- `mc-version install <version> [world]`, `mc-version update [world]`: put a world on a version or the latest release, while the server does not run it. They need Manage Server on Discord. Going back to an older version is only allowed from the console, since Minecraft cannot load a world saved by a newer version.
 - `mc-version cached`, `mc-version remove <version>`: console only, list the downloaded versions and delete one to free space.
+
+Each world keeps its own version, set to the latest release at its first start. Without `world`, these commands take the last world started in that Discord server, or its only one.
 
 Each version is downloaded once into `<MC_DIR>/versions/<version>/`, so switching back to it needs no download, not even Mojang. Its SHA-1 is checked before use, and a damaged jar is downloaded again. A jar set in `MC_DIR` (like Paper or Fabric) is used as it is and never changed.
 
@@ -117,19 +119,19 @@ Who can join is managed with the `mc-whitelist` commands, and in the web panel:
 - `mc-whitelist add <name>`, `mc-whitelist remove <name>`, `mc-whitelist on`: need Manage Server on Discord, and the server online with a world of that Discord server. They tell the real answer of the server.
 - `mc-whitelist off`: only from the console and the web panel.
 
-Minecraft keeps the whitelist off by default: until it is turned on, everyone can join. It is one list for all the worlds and Discord servers. Operators always get in, and a player removed while playing is not kicked, unless `enforce-whitelist` is set in `server.properties`.
+Minecraft keeps the whitelist off by default: until it is turned on, everyone can join. Each Discord server has its own list, with its own operators and bans, shared by all its worlds. Operators always get in, and a player removed while playing is not kicked, unless `enforce-whitelist` is set in `server.properties`.
 
 ## Minecraft worlds
 
-The world folders in `MC_WORLD_DIR` are the worlds of the server: a folder with a `level.dat` is a world, an empty folder a new world the server generates on its first start. The bot saves a name, a description and the servers allowed to start each world, managed with the `world` commands:
+Each Discord server has a folder named by its id in `MC_WORLD_DIR`, and each folder in it is a world of that Discord server: with a `level.dat` it is an existing world, empty a new one the server generates on its first start. The version, name and description of a world are in its `bot-world.json`, so they follow it when it is copied, moved or restored. The worlds are managed with the `world` commands:
 
 - `world list`, `world info <world>`: everyone. On Discord, members see the worlds of their server and admins see all of them.
 - `world rename <world> <name>`, `world describe <world> <description>`: needs Manage Server on Discord, only for the worlds of that server.
-- `world allow <world>`, `world deny <world>`: needs Manage Server. On Discord a server can only take a world no other server uses; sharing a world is done from the console.
+- `world move <world> <guild>`: console and web panel only. Moves a world and its backups to another Discord server, while it does not run. An old world directly in `MC_WORLD_DIR`, in no Discord server, needs it before it can start.
 - `world backup <world>`, `world restore <world> <backup>`: need Manage Server on Discord, only for the worlds of that server. A world can be backed up while the server runs it, but the server must be stopped to restore it. Restoring moves the current world to `.trash` first. `world backups <world>` lists them.
-- `world new <folder> [name]`, `world delete <world>`: console only. Deleting moves the folder to `.trash` in the world directory.
+- `world new <guild> <folder> [name]`, `world delete <world>`: console only. Deleting moves the world and its backups to `.trash` in the folder of the Discord server.
 
-When the server stops cleanly, the bot backs up the world it ran, and keeps the newest `MC_BACKUPS` (5) of each world, or `config set mc.backups`; 0 only backs up by hand. While someone plays, it also backs up the running world every `MC_BACKUP_INTERVAL` (30) minutes, or `config set mc.backup_interval`, 0 to never, and keeps the 3 newest of these apart from the others. Backups are whole copies in `.backups` in the world directory: each takes the size of the world, and they do not protect against losing the disk.
+When the server stops cleanly, the bot backs up the world it ran, and keeps the newest `MC_BACKUPS` (5) of each world, or `config set mc.backups`; 0 only backs up by hand. While someone plays, it also backs up the running world every `MC_BACKUP_INTERVAL` (30) minutes, or `config set mc.backup_interval`, 0 to never, and keeps the 3 newest of these apart from the others. Backups are whole copies in `.backups` in the folder of the Discord server: each takes the size of the world, and they do not protect against losing the disk.
 
 The world names are suggested while typing: the Discord autocomplete, and the Tab key in the console.
 

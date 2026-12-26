@@ -18,9 +18,14 @@ export default defineCommand<{ world: string }>({
     const world = worlds.find(options.world);
     if (typeof world === "string") return world;
 
-    const result = worlds.trash(world.id);
+    let result: ReturnType<typeof worlds.trash>;
+    try {
+      result = worlds.trash(world.id);
+    } catch (error) {
+      return `Cannot delete ${world.name}: ${(error as Error).message}`;
+    }
     if (typeof result === "string") return result;
 
-    return `Moved ${world.name} to ${result.movedTo}`;
+    return `Moved ${world.name} and its backups to ${result.movedTo}`;
   },
 });

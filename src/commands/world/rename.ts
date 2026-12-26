@@ -20,7 +20,6 @@ export default defineCommand<{ world: string; name: string }>({
     const broken = worlds.cannotWrite(world);
     if (broken) return broken;
 
-    worlds.rename(world.id, context.options.name);
-    return `Renamed ${world.name} to ${context.options.name}`;
+    return worlds.rename(world.id, context.options.name) ?? `Renamed ${world.name} to ${context.options.name}`;
   },
 });

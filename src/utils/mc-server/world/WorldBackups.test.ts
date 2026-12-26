@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { SaveError } from "../WorldSave";
+import { readWorldFile, writeWorldFile } from "./WorldFile";
 import { WorldService } from "./WorldService";
 
 describe("World backups", () => {
@@ -59,6 +60,44 @@ describe("World backups", () => {
     assert.equal(read(), "first");
     assert.equal(fs.readFileSync(path.join(result.movedTo!, "level.dat"), "utf8"), "griefed");
     assert.equal(worlds.backups("survival").length, 1);
+  });
+
+  it("keeps the file of the world when the backup is older than it", async () => {
+    await worlds.backup("survival", 5);
+    await tick();
+    const dir = path.join(root, "survival");
+    writeWorldFile(dir, { name: "Main", version: "1.20.1" });
+    await worlds.backup("survival", 5);
+    writeWorldFile(dir, { version: "1.21.4" });
+    const [withFile, without] = worlds.backups("survival");
+
+    await worlds.restore("survival", without.id);
+    assert.deepEqual(readWorldFile(dir).meta, { name: "Main", version: "1.21.4" });
+    await worlds.restore("survival", withFile.id);
+    assert.equal(readWorldFile(dir).meta.version, "1.20.1", "the version the backup was saved with");
+  });
+
+  it("puts the world back when a restore fails, and can restore it again", async () => {
+    await worlds.backup("survival", 5);
+    const [{ id }] = worlds.backups("survival");
+    save("second");
+    const { rename } = fs.promises;
+    fs.promises.rename = async (from, to) => {
+      if (to === path.join(root, "survival")) throw new Error("EPERM");
+      return rename(from, to);
+    };
+    try {
+      await assert.rejects(worlds.restore("survival", id), /EPERM/);
+    } finally {
+      fs.promises.rename = rename;
+    }
+    assert.equal(read(), "second");
+
+    // Left by a bot killed during a restore
+    fs.mkdirSync(path.join(root, ".restoring-survival"));
+    fs.writeFileSync(path.join(root, ".restoring-survival", "level.dat"), "half");
+    assert.equal(typeof (await worlds.restore("survival", id)), "object");
+    assert.equal(read(), "first");
   });
 
   it("restores a world whose folder is gone", async () => {

@@ -262,6 +262,7 @@ class Config {
         value: show(setting, value),
         source,
         live: !!setting.live,
+        consoleOnly: !!setting.consoleOnly,
       };
     });
   }

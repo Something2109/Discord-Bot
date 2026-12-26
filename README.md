@@ -173,7 +173,7 @@ The `/pc` commands ask the API of a running PC Builder. Set `PC_API` in `.env`, 
 
 ## Tests
 
-Run `npm test` to compile the bot and run the tests. GitHub Actions runs them on every push, on Windows and Linux with Node 22.22.2 and 24.
+Run `npm test` to check the web panel with ESLint (`npm run lint`), compile the bot and run the tests. GitHub Actions runs them on every push, on Windows and Linux with Node 22.22.2 and 24.
 
 ## Web panel
 

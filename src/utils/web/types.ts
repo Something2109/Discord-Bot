@@ -193,6 +193,8 @@ export type SettingInfo = {
   source: "default" | "env" | "set";
   /** Changed without restarting the bot. */
   live: boolean;
+  /** Changed only from the console of the bot, never from the panel. */
+  consoleOnly: boolean;
 };
 
 export type ServerInfo = {

@@ -12,7 +12,7 @@ import { formatTime } from "../../utils/music/time";
 import { voiceRefusal } from "../../utils/music/voiceRule";
 
 export default defineGroup({
-  description: "Play music from YouTube and SoundCloud",
+  description: "Play music from YouTube, SoundCloud and audio files",
   title: "Music Player",
 });
 

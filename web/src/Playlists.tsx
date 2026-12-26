@@ -40,7 +40,7 @@ export function Playlists({ playlists, busy, send }: PlaylistsProps) {
           className="grow"
           name="link"
           aria-label="Playlist link"
-          placeholder="YouTube or SoundCloud link, or empty to save the queue"
+          placeholder="YouTube, SoundCloud or .mp3 link, or empty to save the queue"
           autoComplete="off"
           maxLength={300}
           disabled={busy}

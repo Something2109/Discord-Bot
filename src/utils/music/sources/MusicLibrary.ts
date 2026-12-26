@@ -1,3 +1,4 @@
+import { FileSource } from "./FileSource";
 import { Audio, AudioInfo, MusicSource } from "./MusicSource";
 import { SoundcloudSource } from "./SoundcloudSource";
 import { YoutubeSource } from "./YoutubeSource";
@@ -39,6 +40,6 @@ class MusicLibrary {
 }
 
 /** The sources of the bot, the first that searches taking the words. */
-const musicLibrary = new MusicLibrary([new YoutubeSource(), new SoundcloudSource()]);
+const musicLibrary = new MusicLibrary([new YoutubeSource(), new SoundcloudSource(), new FileSource()]);
 
 export { MusicLibrary, musicLibrary };

@@ -11,6 +11,7 @@ import { ConsoleClient } from "./utils/ConsoleClient";
 import { Logger } from "./utils/Logger";
 import { moveOldWorldsOnce } from "./utils/mc-server/instance";
 import { MusicManager } from "./utils/music/MusicManager";
+import { warmUpSoundcloud } from "./utils/music/sources/SoundcloudSource";
 import { startWebPanel } from "./utils/web";
 
 const processLogger = new Logger("PRC");
@@ -65,6 +66,7 @@ const client = new CustomClient({
 
 client.initiateEvent();
 startWebPanel(client);
+void warmUpSoundcloud();
 
 const console = new ConsoleClient(client);
 ConsoleLineInterface.addCommandListener(console.execute.bind(console));

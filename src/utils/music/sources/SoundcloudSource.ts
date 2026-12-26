@@ -1,4 +1,5 @@
 import Soundcloud, { SoundcloudTrack } from "soundcloud.ts";
+import { Logger } from "../../Logger";
 import { piped, Spawner, spawnFfmpeg, toOpus } from "./ffmpeg";
 import { Audio, AudioInfo, MusicSource } from "./MusicSource";
 
@@ -17,9 +18,25 @@ const LINK = /^(https?:\/\/)?(((www|m)\.)?soundcloud\.com\/[^/?#\s]+\/[^?#\s]+|o
 let shared: Soundcloud | undefined;
 
 /** One client for every player: it finds the client id of SoundCloud once. */
-function client(): SoundcloudClient {
+function client(): Soundcloud {
   shared ??= new Soundcloud();
   return shared;
+}
+
+/**
+ * Find the client id of SoundCloud while the bot starts: it reads the scripts of the site one by one,
+ * which takes seconds the first song would otherwise wait.
+ * A failure is only logged, as the first song asks for the id again.
+ */
+async function warmUpSoundcloud(
+  find: () => Promise<string> = () => client().api.getClientId(),
+  log: Pick<Logger, "error"> = new Logger("SCD")
+): Promise<void> {
+  try {
+    await find();
+  } catch (error) {
+    log.error(error, "Cannot reach SoundCloud yet, the first song tries again");
+  }
 }
 
 /** The app shares links of on.soundcloud.com, opening the page of the track. */
@@ -106,4 +123,4 @@ function info(track: SoundcloudTrack): AudioInfo {
   };
 }
 
-export { SoundcloudSource, SoundcloudClient };
+export { SoundcloudSource, SoundcloudClient, warmUpSoundcloud };

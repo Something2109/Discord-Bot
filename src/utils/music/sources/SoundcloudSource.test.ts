@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import type { SoundcloudTrack } from "soundcloud.ts";
-import { SoundcloudClient, SoundcloudSource } from "./SoundcloudSource";
+import { SoundcloudClient, SoundcloudSource, warmUpSoundcloud } from "./SoundcloudSource";
 
 const track = (title: string, more: Partial<SoundcloudTrack> = {}) =>
   ({
@@ -174,5 +174,26 @@ describe("SoundcloudSource", () => {
     streamLink = null;
     await assert.rejects(source.stream({ url: "https://soundcloud.com/artist/song", title: "song" }), /no stream/);
     assert.deepEqual(spawned, []);
+  });
+});
+
+describe("warmUpSoundcloud", () => {
+  it("finds the client id once, before the first song", async () => {
+    let asked = 0;
+    const errors: unknown[] = [];
+    await warmUpSoundcloud(async () => (asked++, "id"), { error: (error) => errors.push(error) });
+    assert.equal(asked, 1);
+    assert.deepEqual(errors, []);
+  });
+
+  it("logs that SoundCloud cannot be reached, without failing the start of the bot", async () => {
+    const errors: [unknown, string | undefined][] = [];
+    const down = async () => {
+      throw new Error("fetch failed");
+    };
+    await warmUpSoundcloud(down, { error: (error, context) => errors.push([error, context]) });
+    assert.equal(errors.length, 1);
+    assert.match(String(errors[0][0]), /fetch failed/);
+    assert.match(errors[0][1] ?? "", /first song/);
   });
 });

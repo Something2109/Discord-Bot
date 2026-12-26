@@ -14,6 +14,7 @@ describe("WebPanel", () => {
   const ran: [string, string | undefined][] = [];
   const audits: string[] = [];
   const failures: unknown[] = [];
+  let values: string[] | undefined;
   const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "panel-"));
 
@@ -23,7 +24,9 @@ describe("WebPanel", () => {
       log: (after) => ({ lines: [{ id: after + 1, text: "line" }], last: after + 1 }),
       versions: async () => ({ versions: [{ id: "1.21.4", type: "release", downloaded: { size: 50 } }] }),
       images: new ImageStore(folder),
-      run: async (line, guildId) => {
+      run: async (line, guildId, args) => {
+        values = args;
+        if (line === "discord") throw Object.assign(new Error("Missing Access to secret"), { status: 403 });
         if (line === "crash") throw new Error("ENOENT C:/secret/folder");
         ran.push([line, guildId]);
         return { description: `Ran ${line}`, buttons: [{ label: "Stop", command: "mc-server stop" }] };
@@ -102,6 +105,56 @@ describe("WebPanel", () => {
     assert.match(String(failures[0]), /C:\/secret\/folder/);
   });
 
+  it("logs an error of Discord too, which has a status like the one of a bad request", async () => {
+    failures.length = 0;
+    const response = await request("/api/command", { token: TOKEN, body: { line: "discord" } });
+    assert.equal(response.status, 500);
+    assert.doesNotMatch(await response.text(), /secret/);
+    assert.equal(failures.length, 1);
+  });
+
+  it("tells the page about its own bad request, without logging it", async () => {
+    failures.length = 0;
+    const send = (body: string) =>
+      fetch(`${base}/api/command`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+        body,
+      });
+    assert.equal((await send("{not json")).status, 400);
+    assert.equal((await send(JSON.stringify({ line: "x".repeat(200_000) }))).status, 413);
+    assert.equal((await request("/api/images/%zz", { token: TOKEN })).status, 400);
+    assert.deepEqual(failures, []);
+  });
+
+  it("says how to build a missing page, and not where it is", async () => {
+    const { existsSync } = fs;
+    failures.length = 0;
+    fs.existsSync = () => false;
+    try {
+      const response = await request("/music");
+      const text = await response.text();
+      assert.equal(response.status, 503);
+      assert.match(text, /npm run compile/);
+      assert.doesNotMatch(text, /public|dist/);
+      assert.equal(failures.length, 1);
+    } finally {
+      fs.existsSync = existsSync;
+    }
+  });
+
+  it("takes values as long as the ones of Discord, like many words to bind", async () => {
+    const words = Array.from({ length: 200 }, (_, i) => `từ khóa ${i}`).join(",");
+    const run = (args: string[]) =>
+      request("/api/command", { token: TOKEN, body: { line: "word-ranking bound add", args } });
+    assert.equal((await run([words, "1,2"])).status, 200);
+    assert.deepEqual(values, [words, "1,2"]);
+
+    const refused = await run(["x".repeat(6001)]);
+    assert.equal(refused.status, 400);
+    assert.match((await refused.json()).error, /too long/);
+  });
+
   it("only opens to the local network and Tailscale", () => {
     for (const ip of ["127.0.0.1", "::1", "::ffff:192.168.1.20", "10.0.0.5", "172.20.1.1", "100.101.102.103", "fd7a:115c::1"])
       assert.equal(isLocalAddress(ip), true, ip);
@@ -149,7 +202,7 @@ describe("WebPanel", () => {
     const cases: [unknown, number][] = [
       [{ line: "music skip", guild: "other" }, 404],
       [{ line: "  " }, 400],
-      [{ line: "x".repeat(301) }, 400],
+      [{ line: "x".repeat(6001) }, 400],
       [{ guild: "g1" }, 400],
     ];
     for (const [body, status] of cases) {

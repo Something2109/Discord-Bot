@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
 import express, { NextFunction, Request, Response } from "express";
 import { Result } from "../command/Command";
@@ -30,6 +31,9 @@ type PanelOptions = {
 const MAX_FAILURES = 5;
 const LOCK_TIME = 60_000;
 
+/** The longest line and value of a command, as long as an option on Discord. */
+const MAX_VALUE = 6000;
+
 /**
  * Loopback, private ranges, link-local and the 100.64.0.0/10 range of Tailscale.
  */
@@ -45,6 +49,17 @@ function isLocalAddress(address = "") {
     (a === 169 && b === 254) ||
     (a === 100 && b >= 64 && b <= 127)
   );
+}
+
+/**
+ * True for an error of reading the request, whose reason is for who sent it. An error of a command
+ * may have a status too, like the ones of Discord, but it goes to the log.
+ */
+function isBadRequest(error: unknown): error is Error & { status: number } {
+  if (!(error instanceof Error) || !("status" in error)) return false;
+  // An address that cannot be decoded, else a body refused by express.json or express.raw
+  if (error instanceof URIError) return true;
+  return "type" in error && /^(entity|encoding|charset|request)\./.test(String(error.type));
 }
 
 function sameToken(given: string, token: string) {
@@ -100,7 +115,7 @@ function createWebPanel({ token, state, run, log, versions, images, knowsGuild, 
     failures.set(ip, { count, until: Date.now() + LOCK_TIME });
     res.status(401).json({ error: "Wrong token" });
   });
-  api.use(express.json({ limit: "4kb" }));
+  api.use(express.json({ limit: "128kb" }));
 
   /** The guild of the request, refused if the bot is not in it. */
   const guildOf = (value: unknown) =>
@@ -135,16 +150,16 @@ function createWebPanel({ token, state, run, log, versions, images, knowsGuild, 
     const line = req.body?.line;
     const guildId = guildOf(req.body?.guild);
     const args: unknown = req.body?.args ?? [];
-    if (typeof line !== "string" || !line.trim() || line.length > 300) {
+    if (typeof line !== "string" || !line.trim()) {
       res.status(400).json({ error: "No command given" });
       return;
     }
-    if (
-      !Array.isArray(args) ||
-      args.length > 5 ||
-      args.some((arg) => typeof arg !== "string" || arg.length > 300)
-    ) {
+    if (!Array.isArray(args) || args.length > 5 || args.some((arg) => typeof arg !== "string")) {
       res.status(400).json({ error: "Bad command values" });
+      return;
+    }
+    if ([line, ...args].some((text) => text.length > MAX_VALUE)) {
+      res.status(400).json({ error: `The command is too long, each value takes at most ${MAX_VALUE} characters` });
       return;
     }
     if (guildId && !knowsGuild(guildId)) {
@@ -184,12 +199,15 @@ function createWebPanel({ token, state, run, log, versions, images, knowsGuild, 
 
   app.use("/api", api);
   // Each page of the app has its own address, which reloads to the same app
-  app.get(/^\/(?!api(\/|$))/, (_req, res) => res.sendFile(path.join(page, "index.html"), { dotfiles: "allow" }));
+  app.get(/^\/(?!api(\/|$))/, (_req, res) => {
+    const index = path.join(page, "index.html");
+    if (fs.existsSync(index)) return res.sendFile(index, { dotfiles: "allow" });
+    fail?.(new Error(`There is no ${index}, run "npm run compile"`));
+    res.status(503).send('The page of the panel is not built, run "npm run compile"');
+  });
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    // A bad request, like a body too large, is the fault of the page and says nothing of the computer
-    const status = (error as { status?: unknown })?.status;
-    if (typeof status === "number" && status >= 400 && status < 500) {
-      res.status(status).json({ error: error instanceof Error ? error.message : "Bad request" });
+    if (isBadRequest(error)) {
+      res.status(error.status).json({ error: error.message });
       return;
     }
     fail?.(error);

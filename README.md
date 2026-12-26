@@ -80,7 +80,7 @@ Discord lets a server limit only a whole slash command, like `/music`, from Serv
 
 Each command has a code: `music.skip`, a whole group `music.*`, or every command `*`. The closest code wins, so `music.*` can be off while `music.list` is on.
 
-- `permission list`: every code and what applies to it in this server.
+- `permission list`: every code and what applies to it in this server, in pages on Discord.
 - `permission disable <code>`, `permission enable <code>`: a command turned off is hidden from the slash commands of the server, and its old buttons are refused.
 - `permission roles <code> <roles>`: like `permission roles mc-server.cmd @Mod, @Admin`. Only these roles (and the administrators) can run it, in place of its usual permission. `everyone` goes back to the usual permission.
 - `permission reset <code>`: remove the rule of the code.

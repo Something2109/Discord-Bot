@@ -26,6 +26,23 @@ export type Part = { id: string; part: Product; name: string } & Record<string, 
 
 export type BuildIssue = { message: string; severity: string };
 
+/** A shop selling a part. */
+export type Offer = {
+  retailer: string;
+  price: number;
+  link: string;
+  /** False too when the price was not read again for long. */
+  inStock: boolean;
+  /** When the price was read. */
+  date: Date;
+};
+
+/** By the id of the part, those nobody sells left out. */
+export type Offers = Record<string, Offer[]>;
+
+/** The offers, why they could not be read, or nothing when this PC Builder has no prices. */
+export type Prices = Offers | string | undefined;
+
 export type SharedBuild = {
   name: string;
   updatedAt: Date;
@@ -35,11 +52,12 @@ export type SharedBuild = {
   missing: number;
   /** The problems found, or why they could not be looked for. */
   issues: BuildIssue[] | string;
+  prices: Prices;
 };
 
 /** What went wrong with PC Builder, to tell as it is. */
 export class PcBuilderError extends Error {
-  constructor(message: string, readonly cause?: unknown) {
+  constructor(message: string, readonly cause?: unknown, readonly status?: number) {
     super(message);
   }
 }
@@ -82,13 +100,33 @@ export class PcBuilder {
       parts.push(...found);
       ids[product] = Array.isArray(value) ? found.map(({ id }) => id) : found[0].id;
     }
+    const [issues, prices] = await Promise.all([this.issues(ids), this.prices(parts.map(({ id }) => id))]);
     return {
       name: build.name,
       updatedAt,
       parts,
       missing: Number(build.missing) || 0,
-      issues: await this.issues(ids),
+      issues,
+      prices,
     };
+  }
+
+  /** Where the parts are sold: they are worth showing even without it. */
+  async prices(ids: string[]): Promise<Prices> {
+    if (ids.length === 0) return {};
+    try {
+      const offers = record(await this.json(`/retail/offers?parts=${[...new Set(ids)].join(",")}`));
+      return Object.fromEntries(
+        Object.entries(offers).map(([id, list]) => {
+          if (!Array.isArray(list)) throw unexpected();
+          return [id, list.map(readOffer)];
+        })
+      );
+    } catch (error) {
+      if (!(error instanceof PcBuilderError)) throw error;
+      // An older PC Builder does not have the address
+      return error.status === 404 ? undefined : error.message;
+    }
   }
 
   /** The parts are worth showing even when they cannot be checked. */
@@ -139,7 +177,9 @@ export class PcBuilder {
     }
     if (response.ok) return response;
     throw new PcBuilderError(
-      (await refusal(response)) ?? `PC Builder answered with the error ${response.status}`
+      (await refusal(response)) ?? `PC Builder answered with the error ${response.status}`,
+      undefined,
+      response.status
     );
   }
 }
@@ -167,6 +207,22 @@ async function readJson(response: Response): Promise<unknown> {
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw unexpected();
   return value as Record<string, unknown>;
+}
+
+function readOffer(value: unknown): Offer {
+  const { retailer, price, link, availability, updatedAt } = record(value);
+  const date = new Date(String(updatedAt));
+  if (
+    typeof retailer !== "string" ||
+    typeof price !== "number" ||
+    typeof link !== "string" ||
+    !/^https?:\/\//.test(link) ||
+    !URL.canParse(link) ||
+    Number.isNaN(date.getTime())
+  ) {
+    throw unexpected();
+  }
+  return { retailer, price, link, inStock: availability === true, date };
 }
 
 function readPart(value: unknown): Part {

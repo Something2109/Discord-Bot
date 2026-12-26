@@ -143,6 +143,35 @@ describe("pc", () => {
     assert.match((await suggest("ryz"))[0].name, /not connected/);
   });
 
+  const offer = (price: number, availability = true, link = "https://shop.example/a_(b)") => ({
+    ...{ retailer: "shop", name: "x", price, link, availability, updatedAt: "2026-12-26T15:45:02.000Z" },
+  });
+
+  it("shows the prices of a part, and tells when there is none or they cannot be read", async () => {
+    answers[`/part/cpu/${CPU}`] = { body: cpu };
+    const fields = async (body: unknown, status = 200) => {
+      answers["/retail/offers"] = { status, body };
+      return (await reply(part, { part: `cpu/${CPU}` })).fields!;
+    };
+    assert.deepEqual(await fields({ [CPU]: [offer(3100000), offer(2000000, false)] }), [
+      {
+        name: "Prices",
+        value:
+          "[shop](https://shop.example/a_%28b%29): 3.100.000 ₫ · <t:1798299902:R>\n" +
+          "[shop](https://shop.example/a_%28b%29): 2.000.000 ₫ · <t:1798299902:R> · out of stock or an old price",
+      },
+    ]);
+    assert.match((await fields({}))[0].value, /No shop is known/);
+    assert.match((await fields({ message: "Broken" }, 500))[0].value, /Broken/);
+    assert.match((await fields({ [CPU]: [offer(1, true, "javascript:alert(1)")] }))[0].value, /does not understand/);
+    assert.deepEqual(await fields({ message: "Cannot GET" }, 404), []);
+
+    const long = Array.from({ length: 20 }, () => offer(1, true, `https://shop.example/${"x".repeat(200)}`));
+    const { value } = (await fields({ [CPU]: long }))[0];
+    assert.ok(value.length <= 800);
+    for (const line of value.split("\n")) assert.match(line, /:R>$/);
+  });
+
   describe("build", () => {
     beforeEach(() => {
       answers[`/saved-build/shared/${SHARE}`] = {
@@ -170,6 +199,27 @@ describe("pc", () => {
       ]);
       assert.equal(shown.select!.choices.length, 2);
       assert.deepEqual(posted, { cpu: CPU, ram: [RAM, RAM] });
+    });
+
+    it("adds up the cheapest shops in stock, and tells what the total leaves out", async () => {
+      answers["/build/validate"] = { body: { issues: [] } };
+      const price = async (offers: object, missing = 0) => {
+        (answers[`/saved-build/shared/${SHARE}`].body as { missing: number }).missing = missing;
+        answers["/retail/offers"] = { body: offers };
+        return (await reply(build, { link: SHARE })).fields!;
+      };
+      const all = await price({ [CPU]: [offer(5), offer(3000000), offer(1, false)], [RAM]: [offer(1000)] });
+      assert.equal(all[0].value, "Ryzen\\_5 5600 · 5 ₫");
+      assert.equal(all[1].value, "2 × Fury 16GB · 1.000 ₫ each");
+      assert.equal(all[2].name, "💰 2.005 ₫");
+      assert.doesNotMatch(all[2].value, /higher/);
+      assert.ok(asked.some((url) => url.endsWith(`/retail/offers?parts=${CPU},${RAM}`)));
+
+      const some = await price({ [CPU]: [offer(5)], [RAM]: [offer(9, false)] }, 1);
+      assert.equal(some[1].value, "2 × Fury 16GB");
+      assert.equal(some[2].name, "💰 At least 5 ₫");
+      assert.match(some[2].value, /3 of the parts have no price/);
+      assert.equal((await price({}))[2].name, "💰 No price");
     });
 
     it("tells apart a build without problem and one not checked", async () => {

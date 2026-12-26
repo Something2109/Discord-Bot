@@ -1,8 +1,10 @@
 import { FormEvent, useState } from "react";
 import type { Target, WordsInfo } from "../../src/utils/web/types";
+import { actionsColumn } from "./actionsColumn";
 import { COMMANDS } from "./commands";
 import { DataTable } from "./DataTable";
 import { Result } from "./Result";
+import { Select } from "./Select";
 import { columnsOf } from "./table";
 import { useCommand } from "./useCommand";
 
@@ -43,16 +45,11 @@ export function WordLimits({ cooldown, exempt, exemptable }: WordLimitsProps) {
       enableSorting: true,
       cell: ({ getValue }) => <span className="muted">{getValue() === "role" ? "Role" : "Channel"}</span>,
     }),
-    column.display({
-      id: "remove",
-      header: () => <span className="sr-only">Count again</span>,
-      meta: { align: "right" },
-      cell: ({ row: { original } }) => (
-        <button className="danger" disabled={busy} onClick={() => remove(original)}>
-          Count again
-        </button>
-      ),
-    }),
+    actionsColumn<Target>("Count again", (item) => (
+      <button className="danger" disabled={busy} onClick={() => remove(item)}>
+        Count again
+      </button>
+    )),
   ];
 
   return (
@@ -90,21 +87,16 @@ export function WordLimits({ cooldown, exempt, exemptable }: WordLimitsProps) {
         empty="Every channel and role is counted."
       />
       <form className="row mt-3" onSubmit={add}>
-        <select
+        <Select
           className="grow"
-          aria-label="Channel or role not to count"
+          label="Channel or role not to count"
+          none="Channel or role"
+          options={exemptable.map((item) => ({ value: item.id, label: item.name }))}
           required
           value={target}
           disabled={busy}
-          onChange={(e) => setTarget(e.target.value)}
-        >
-          <option value="">Channel or role</option>
-          {exemptable.map((item) => (
-            <option key={item.kind + item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
+          onChange={setTarget}
+        />
         <button className="primary" disabled={busy}>
           Stop counting
         </button>

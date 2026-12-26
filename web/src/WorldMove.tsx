@@ -1,6 +1,8 @@
-import { FormEvent, useState } from "react";
+import { FormEvent } from "react";
 import type { GuildInfo, WorldInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
+import { Select } from "./Select";
+import { useChosen } from "./useChosen";
 import type { Send } from "./useCommand";
 
 type WorldMoveProps = {
@@ -11,10 +13,8 @@ type WorldMoveProps = {
 };
 
 export function WorldMove({ world, guilds, busy, send }: WorldMoveProps) {
-  const [chosen, setChosen] = useState("");
   const targets = guilds.filter((guild) => guild.id !== world.guild);
-  // The first until another is chosen, or once the chosen one is gone
-  const target = targets.find((guild) => guild.id === chosen) ?? targets[0];
+  const [target, choose] = useChosen(targets);
   if (!target) return null;
 
   const move = (event: FormEvent) => {
@@ -26,19 +26,14 @@ export function WorldMove({ world, guilds, busy, send }: WorldMoveProps) {
 
   return (
     <form className="row" onSubmit={move}>
-      <select
+      <Select
         className="grow"
-        aria-label={"Server to move " + world.id + " to"}
+        label={`Server to move ${world.id} to`}
+        options={targets.map((guild) => ({ value: guild.id, label: guild.name }))}
         value={target.id}
         disabled={busy}
-        onChange={(e) => setChosen(e.target.value)}
-      >
-        {targets.map((guild) => (
-          <option key={guild.id} value={guild.id}>
-            {guild.name}
-          </option>
-        ))}
-      </select>
+        onChange={choose}
+      />
       <button disabled={busy}>Move</button>
     </form>
   );

@@ -1,4 +1,6 @@
 import type { PlayerStats } from "../../src/utils/web/types";
+import { Badge } from "./Badge";
+import { ChooseServer } from "./ChooseServer";
 import { DataTable } from "./DataTable";
 import { playTime } from "./playTime";
 import { columnsOf } from "./table";
@@ -14,9 +16,7 @@ const columns = [
     cell: ({ row: { original } }) => (
       <span>
         <strong>{original.player}</strong>
-        {original.online && (
-          <span className="ml-2 rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">Playing</span>
-        )}
+        {original.online && <Badge tone="success">Playing</Badge>}
       </span>
     ),
   }),
@@ -50,7 +50,7 @@ export function Players({ players }: PlayersProps) {
           pageSize={20}
         />
       ) : (
-        <p className="muted">Choose a server to see its players.</p>
+        <ChooseServer what="players" />
       )}
     </section>
   );

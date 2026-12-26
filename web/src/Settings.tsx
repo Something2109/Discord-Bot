@@ -1,6 +1,6 @@
 import type { SettingInfo } from "../../src/utils/web/types";
+import { CommandSection } from "./CommandSection";
 import { DataTable } from "./DataTable";
-import { Result } from "./Result";
 import { SettingValue } from "./SettingValue";
 import { columnsOf } from "./table";
 import { useCommand } from "./useCommand";
@@ -47,8 +47,7 @@ export function Settings({ settings }: SettingsProps) {
   ];
 
   return (
-    <section>
-      <h2>Server settings</h2>
+    <CommandSection title="Server settings" result={result} busy={busy} send={send}>
       <DataTable
         label="server settings"
         data={minecraft}
@@ -57,7 +56,6 @@ export function Settings({ settings }: SettingsProps) {
         empty="No setting of the server."
         searchText={(setting) => `${setting.name} ${setting.description}`}
       />
-      <Result result={result} busy={busy} onCommand={send} />
-    </section>
+    </CommandSection>
   );
 }

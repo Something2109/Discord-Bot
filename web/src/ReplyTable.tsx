@@ -1,14 +1,14 @@
 import { FormEvent, useState } from "react";
-import type { ReplyInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
 import { DataTable } from "./DataTable";
 import { ImageSelect } from "./ImageSelect";
+import type { NumberedReply } from "./replies";
 import { ReplyEditor } from "./ReplyEditor";
 import { columnsOf } from "./table";
 import type { Send } from "./useCommand";
 
 type ReplyTableProps = {
-  replies: ReplyInfo[];
+  replies: NumberedReply[];
   images: string[];
   busy: boolean;
   isTicked: (id: number) => boolean;
@@ -16,14 +16,11 @@ type ReplyTableProps = {
   send: Send;
 };
 
-type Numbered = ReplyInfo & { number: number };
-const column = columnsOf<Numbered>();
+const column = columnsOf<NumberedReply>();
 
 export function ReplyTable({ replies, images, busy, isTicked, onTick, send }: ReplyTableProps) {
   const [sentence, setSentence] = useState("");
   const [image, setImage] = useState("");
-  // Numbered before a search, the commands take the numbers of the whole list
-  const numbered = replies.map((reply, i) => ({ ...reply, number: i + 1 }));
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -55,7 +52,6 @@ export function ReplyTable({ replies, images, busy, isTicked, onTick, send }: Re
           // Drawn again when the reply changed on the server
           key={`${original.sentence}/${original.image}`}
           reply={original}
-          number={original.number}
           images={images}
           busy={busy}
           send={send}
@@ -86,7 +82,7 @@ export function ReplyTable({ replies, images, busy, isTicked, onTick, send }: Re
       </form>
       <DataTable
         label="replies"
-        data={numbered}
+        data={replies}
         columns={columns}
         rowId={(reply) => String(reply.id)}
         empty="No reply, the default one is used."

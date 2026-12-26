@@ -1,6 +1,7 @@
 import { useLocation } from "react-router";
 import type { GuildInfo } from "../../src/utils/web/types";
 import { Icon } from "./Icon";
+import { Select } from "./Select";
 import { PAGES } from "./pages";
 
 type HeaderProps = {
@@ -38,7 +39,7 @@ export function Header({ guilds, guild, onGuild, running, onMenu, onSignOut }: H
           {running ? "Minecraft online" : "Minecraft offline"}
         </span>
       )}
-      <label className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         {chosen?.icon ? (
           <img className="size-7 rounded-full" src={chosen.icon} alt="" />
         ) : (
@@ -49,21 +50,16 @@ export function Header({ guilds, guild, onGuild, running, onMenu, onSignOut }: H
             {chosen?.name.charAt(0) ?? "—"}
           </span>
         )}
-        <span className="sr-only">Discord server</span>
-        <select
+        <Select
           className="w-32 min-w-0 sm:w-56"
-          value={guild}
-          onChange={(e) => onGuild(e.target.value)}
+          label="Discord server"
           title="The Discord server the commands act on"
-        >
-          <option value="">No server</option>
-          {guilds.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-      </label>
+          none="No server"
+          options={guilds.map((item) => ({ value: item.id, label: item.name }))}
+          value={guild}
+          onChange={onGuild}
+        />
+      </div>
       <button
         className="border-0 bg-transparent p-1.5 text-muted"
         aria-label="Sign out"

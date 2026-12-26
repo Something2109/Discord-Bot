@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { PanelResult } from "../../src/utils/web/types";
-import { Result } from "./Result";
+import { CommandSection } from "./CommandSection";
 import { useCommand } from "./useCommand";
 
 type MinecraftProps = { state: PanelResult };
@@ -15,10 +15,5 @@ export function Minecraft({ state }: MinecraftProps) {
     setResult(undefined);
   }
 
-  return (
-    <section>
-      <h2>Server status</h2>
-      <Result result={result ?? state} busy={busy} onCommand={send} />
-    </section>
-  );
+  return <CommandSection title="Server status" result={result ?? state} busy={busy} send={send} />;
 }

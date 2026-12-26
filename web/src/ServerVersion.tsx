@@ -3,6 +3,8 @@ import type { ServerInfo, WorldInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
 import { Field } from "./Field";
 import { Result } from "./Result";
+import { Select } from "./Select";
+import { useChosen } from "./useChosen";
 import { useCommand } from "./useCommand";
 import { useVersions } from "./useVersions";
 import { VersionTable } from "./VersionTable";
@@ -12,10 +14,7 @@ type ServerVersionProps = { server: ServerInfo; worlds: WorldInfo[] };
 export function ServerVersion({ server, worlds }: ServerVersionProps) {
   const { result, busy, send } = useCommand();
   const [version, setVersion] = useState("");
-  const [chosen, setChosen] = useState("");
-  // The running world, else the first, until another is chosen or once the chosen one is gone
-  const world =
-    worlds.find((item) => item.id === chosen) ?? worlds.find((item) => item.running) ?? worlds[0];
+  const [world, choose] = useChosen(worlds, worlds.find((item) => item.running) ?? worlds[0]);
   // The bot refuses to change the version of its own jar, so the buttons say it first
   const locked = busy || !world || world.running || !!server.busy || server.custom;
   const named = world ? [world.id] : [];
@@ -44,19 +43,17 @@ export function ServerVersion({ server, worlds }: ServerVersionProps) {
       {worlds.length === 0 && <p className="muted">No world, create one from the bot console.</p>}
       {world && (
         <div className="row">
-          <select
+          <Select
             className="grow"
-            aria-label="World to change the version of"
+            label="World to change the version of"
+            options={worlds.map(({ id, name, running }) => ({
+              value: id,
+              label: `${name} (${id})${running ? " (running)" : ""}`,
+            }))}
             value={world.id}
             disabled={busy}
-            onChange={(e) => setChosen(e.target.value)}
-          >
-            {worlds.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} ({item.id}){item.running ? " (running)" : ""}
-              </option>
-            ))}
-          </select>
+            onChange={choose}
+          />
         </div>
       )}
       <dl className="fields">

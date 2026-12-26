@@ -1,4 +1,5 @@
 import type { MusicInfo } from "../../src/utils/web/types";
+import { actionsColumn } from "./actionsColumn";
 import { COMMANDS } from "./commands";
 import { DataTable } from "./DataTable";
 import { duration } from "./song";
@@ -43,21 +44,11 @@ export function SongQueue({ songs, busy, send }: SongQueueProps) {
       meta: { align: "right" },
       cell: ({ getValue }) => <span className="muted tabular-nums">{getValue()}</span>,
     }),
-    column.display({
-      id: "remove",
-      header: () => <span className="sr-only">Remove</span>,
-      meta: { align: "right" },
-      cell: ({ row: { original } }) => (
-        <button
-          className="danger"
-          aria-label={`Remove ${original.title}`}
-          disabled={busy}
-          onClick={() => remove(original)}
-        >
-          ✕
-        </button>
-      ),
-    }),
+    actionsColumn<Queued>("Remove", (song) => (
+      <button className="danger" aria-label={`Remove ${song.title}`} disabled={busy} onClick={() => remove(song)}>
+        ✕
+      </button>
+    )),
   ];
 
   return (

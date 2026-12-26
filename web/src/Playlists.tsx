@@ -1,5 +1,6 @@
 import { FormEvent } from "react";
 import type { PlaylistInfo } from "../../src/utils/web/types";
+import { actionsColumn } from "./actionsColumn";
 import { COMMANDS } from "./commands";
 import { DataTable } from "./DataTable";
 import { duration } from "./song";
@@ -64,21 +65,16 @@ export function Playlists({ playlists, busy, send }: PlaylistsProps) {
             meta: { align: "right" },
             cell: ({ getValue }) => <span className="muted tabular-nums">{duration(getValue())}</span>,
           }),
-          column.display({
-            id: "actions",
-            header: () => <span className="sr-only">Actions</span>,
-            meta: { align: "right" },
-            cell: ({ row: { original } }) => (
-              <div className="row flex-nowrap justify-end">
-                <button disabled={busy} onClick={() => send(COMMANDS.playlist.play, original.name)}>
-                  Play
-                </button>
-                <button className="danger" disabled={busy} onClick={() => remove(original.name)}>
-                  Remove
-                </button>
-              </div>
-            ),
-          }),
+          actionsColumn<PlaylistInfo>("Actions", ({ name }) => (
+            <>
+              <button disabled={busy} onClick={() => send(COMMANDS.playlist.play, name)}>
+                Play
+              </button>
+              <button className="danger" disabled={busy} onClick={() => remove(name)}>
+                Remove
+              </button>
+            </>
+          )),
         ]}
         rowId={(playlist) => playlist.name}
         empty="No playlist saved."

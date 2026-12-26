@@ -1,3 +1,5 @@
+import { Select } from "./Select";
+
 type ImageSelectProps = {
   images: string[];
   value: string;
@@ -5,15 +7,7 @@ type ImageSelectProps = {
   onChange: (value: string) => void;
 };
 
-export function ImageSelect({ images, value, disabled, onChange }: ImageSelectProps) {
-  return (
-    <select aria-label="Image" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-      <option value="">No image</option>
-      {images.map((name) => (
-        <option key={name} value={name}>
-          {name}
-        </option>
-      ))}
-    </select>
-  );
+export function ImageSelect({ images, ...rest }: ImageSelectProps) {
+  const options = images.map((name) => ({ value: name, label: name }));
+  return <Select label="Image" none="No image" options={options} {...rest} />;
 }

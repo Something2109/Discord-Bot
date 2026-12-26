@@ -1,8 +1,11 @@
 import { useState } from "react";
 import type { GuildInfo, WorldInfo, WorldStatus } from "../../src/utils/web/types";
+import { actionsColumn } from "./actionsColumn";
+import { Badge } from "./Badge";
 import { COMMANDS } from "./commands";
+import { CommandSection } from "./CommandSection";
 import { DataTable } from "./DataTable";
-import { Result } from "./Result";
+import { ErrorText } from "./ErrorText";
 import { columnsOf } from "./table";
 import { useCommand } from "./useCommand";
 import { WorldDetails } from "./WorldDetails";
@@ -31,14 +34,10 @@ export function Worlds({ worlds, guilds, serverRunning }: WorldsProps) {
       cell: ({ row: { original } }) => (
         <div>
           <strong>{original.name}</strong>
-          {original.running && (
-            <span className="ml-2 rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">Running</span>
-          )}
+          {original.running && <Badge tone="success">Running</Badge>}
           <div className="muted text-sm">{original.description || original.folder}</div>
           {original.fileError && (
-            <p className="error text-sm" role="alert">
-              Broken bot-world.json: {original.fileError}
-            </p>
+            <ErrorText className="text-sm">Broken bot-world.json: {original.fileError}</ErrorText>
           )}
         </div>
       ),
@@ -60,39 +59,23 @@ export function Worlds({ worlds, guilds, serverRunning }: WorldsProps) {
         </span>
       ),
     }),
-    column.display({
-      id: "actions",
-      header: () => <span className="sr-only">Actions</span>,
-      meta: { align: "right" },
-      cell: ({ row: { original } }) => (
-        <div className="row flex-nowrap justify-end">
-          <button
-            className="success"
-            disabled={busy || serverRunning}
-            onClick={() => send(COMMANDS.server.start, original.id)}
-          >
-            Start
-          </button>
-          <button
-            disabled={busy || original.status !== "ready"}
-            onClick={() => send(COMMANDS.world.backup, original.id)}
-          >
-            Back up
-          </button>
-          <button
-            aria-expanded={open === original.id}
-            onClick={() => setOpen(open === original.id ? "" : original.id)}
-          >
-            {open === original.id ? "Close" : "Manage"}
-          </button>
-        </div>
-      ),
-    }),
+    actionsColumn<WorldInfo>("Actions", ({ id, status }) => (
+      <>
+        <button className="success" disabled={busy || serverRunning} onClick={() => send(COMMANDS.server.start, id)}>
+          Start
+        </button>
+        <button disabled={busy || status !== "ready"} onClick={() => send(COMMANDS.world.backup, id)}>
+          Back up
+        </button>
+        <button aria-expanded={open === id} onClick={() => setOpen(open === id ? "" : id)}>
+          {open === id ? "Close" : "Manage"}
+        </button>
+      </>
+    )),
   ];
 
   return (
-    <section>
-      <h2>Worlds</h2>
+    <CommandSection title="Worlds" result={result} busy={busy} send={send}>
       <p className="muted text-sm">Worlds are created and deleted from the bot console.</p>
       <DataTable
         label="worlds"
@@ -115,7 +98,6 @@ export function Worlds({ worlds, guilds, serverRunning }: WorldsProps) {
           )
         }
       />
-      <Result result={result} busy={busy} onCommand={send} />
-    </section>
+    </CommandSection>
   );
 }

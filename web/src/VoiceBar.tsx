@@ -1,6 +1,7 @@
-import { useState } from "react";
 import type { VoiceChannelInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
+import { Select } from "./Select";
+import { useChosen } from "./useChosen";
 import type { Send } from "./useCommand";
 
 type VoiceBarProps = {
@@ -12,8 +13,7 @@ type VoiceBarProps = {
 };
 
 export function VoiceBar({ current, connected, channels, busy, send }: VoiceBarProps) {
-  const [chosen, setChosen] = useState("");
-  const target = channels.find((channel) => channel.id === chosen) ?? channels[0];
+  const [target, choose] = useChosen(channels);
 
   const leave = () => {
     if (confirm("Leave the voice channel and clear the queue?")) send(COMMANDS.music.leave);
@@ -24,18 +24,13 @@ export function VoiceBar({ current, connected, channels, busy, send }: VoiceBarP
       <span className="grow">{connected ? `In ${current ?? "a voice channel"}` : "Not in a voice channel"}</span>
       {target ? (
         <>
-          <select
-            aria-label="Voice channel"
+          <Select
+            label="Voice channel"
+            options={channels.map(({ id, name, members }) => ({ value: id, label: `${name} (${members.length})` }))}
             value={target.id}
             disabled={busy}
-            onChange={(e) => setChosen(e.target.value)}
-          >
-            {channels.map((channel) => (
-              <option key={channel.id} value={channel.id}>
-                {channel.name} ({channel.members.length})
-              </option>
-            ))}
-          </select>
+            onChange={choose}
+          />
           <button disabled={busy} onClick={() => send(COMMANDS.music.join, target.id)}>
             Join
           </button>

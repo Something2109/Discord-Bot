@@ -1,16 +1,14 @@
 import { ReactNode, useEffect, useRef } from "react";
-import type { ReplyInfo } from "../../src/utils/web/types";
+import { Chip } from "./Chip";
 import { COMMANDS } from "./commands";
+import type { NumberedReply } from "./replies";
 import type { Send } from "./useCommand";
-
-/** A ticked reply, with its number in reply list, the one the commands take. */
-type TickedReply = Pick<ReplyInfo, "id" | "sentence" | "image"> & { number: number };
 
 type BindModalProps = {
   open: boolean;
   onClose: () => void;
   words: string[];
-  replies: TickedReply[];
+  replies: NumberedReply[];
   busy: boolean;
   send: Send;
   onUntickWord: (word: string) => void;
@@ -20,12 +18,11 @@ type BindModalProps = {
   children: ReactNode;
 };
 
-const CHIP = "flex max-w-full items-center gap-1 rounded-full border border-line bg-raised py-0.5 pr-1 pl-2.5 text-sm";
+const CHIPS = "m-0 flex list-none flex-wrap gap-1.5 p-0";
 const DIALOG = [
   "m-auto w-[min(34rem,calc(100%-2rem))] rounded-xl border border-line bg-panel p-5 text-text",
   "shadow-xl backdrop:bg-black/60",
 ].join(" ");
-const UNTICK = "rounded-full border-0 bg-transparent px-1.5 py-0 text-muted hover:text-text";
 
 export function BindModal(props: BindModalProps) {
   const { open, onClose, words, replies, busy, send, onUntickWord, onUntickReply, onRefused, children } = props;
@@ -69,14 +66,11 @@ export function BindModal(props: BindModalProps) {
 
       <h3 className="mt-4 mb-1.5">Words · {words.length}</h3>
       {words.length ? (
-        <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+        <ul className={CHIPS}>
           {words.map((word) => (
-            <li key={word} className={CHIP}>
+            <Chip key={word} untick={`Untick ${word}`} onUntick={() => onUntickWord(word)}>
               <span className="truncate">{word}</span>
-              <button className={UNTICK} aria-label={`Untick ${word}`} onClick={() => onUntickWord(word)}>
-                ✕
-              </button>
-            </li>
+            </Chip>
           ))}
         </ul>
       ) : (
@@ -85,19 +79,17 @@ export function BindModal(props: BindModalProps) {
 
       <h3 className="mt-4 mb-1.5">Replies · {replies.length}</h3>
       {replies.length ? (
-        <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+        <ul className={CHIPS}>
           {replies.map((reply) => (
-            <li key={reply.id} className={CHIP} title={reply.sentence || reply.image}>
+            <Chip
+              key={reply.id}
+              title={reply.sentence || reply.image}
+              untick={`Untick reply ${reply.number}`}
+              onUntick={() => onUntickReply(reply.id)}
+            >
               <span className="muted">#{reply.number}</span>
               <span className="max-w-52 truncate">{reply.sentence || reply.image || "Empty"}</span>
-              <button
-                className={UNTICK}
-                aria-label={`Untick reply ${reply.number}`}
-                onClick={() => onUntickReply(reply.id)}
-              >
-                ✕
-              </button>
-            </li>
+            </Chip>
           ))}
         </ul>
       ) : (

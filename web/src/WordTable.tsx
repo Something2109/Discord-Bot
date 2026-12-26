@@ -1,7 +1,9 @@
 import { FormEvent, useState } from "react";
 import type { TrackedWord, WordOptions } from "../../src/utils/web/types";
+import { actionsColumn } from "./actionsColumn";
 import { COMMANDS } from "./commands";
 import { DataTable } from "./DataTable";
+import { MatchBoxes } from "./MatchBoxes";
 import { columnsOf } from "./table";
 import type { Send } from "./useCommand";
 
@@ -13,11 +15,6 @@ type WordTableProps = {
   send: Send;
 };
 
-const MATCHES: [keyof WordOptions, string][] = [
-  ["anywhere", "Anywhere"],
-  ["disguised", "Disguised"],
-  ["lookalike", "Lookalike"],
-];
 const NO_MATCH: WordOptions = { anywhere: false, disguised: false, lookalike: false };
 const column = columnsOf<TrackedWord>();
 
@@ -71,35 +68,20 @@ export function WordTable({ words, busy, isTicked, onTick, send }: WordTableProp
       header: "Match",
       cell: ({ row: { original } }) => (
         <div className="row gap-x-3">
-          {MATCHES.map(([key, label]) => (
-            <label key={key} className="flex items-center gap-1.5 text-sm">
-              <input
-                type="checkbox"
-                checked={original[key]}
-                disabled={busy}
-                onChange={(e) => setMatch(original, { [key]: e.target.checked })}
-              />
-              {label}
-            </label>
-          ))}
+          <MatchBoxes options={original} busy={busy} onChange={(change) => setMatch(original, change)} />
         </div>
       ),
     }),
-    column.display({
-      id: "actions",
-      header: () => <span className="sr-only">Actions</span>,
-      meta: { align: "right" },
-      cell: ({ row: { original } }) => (
-        <div className="row flex-nowrap justify-end">
-          <button disabled={busy} onClick={() => rename(original)}>
-            Rename
-          </button>
-          <button className="danger" disabled={busy} onClick={() => remove(original)}>
-            Delete
-          </button>
-        </div>
-      ),
-    }),
+    actionsColumn<TrackedWord>("Actions", (item) => (
+      <>
+        <button disabled={busy} onClick={() => rename(item)}>
+          Rename
+        </button>
+        <button className="danger" disabled={busy} onClick={() => remove(item)}>
+          Delete
+        </button>
+      </>
+    )),
   ];
 
   return (
@@ -117,17 +99,7 @@ export function WordTable({ words, busy, isTicked, onTick, send }: WordTableProp
           disabled={busy}
           onChange={(e) => setWord(e.target.value)}
         />
-        {MATCHES.map(([key, label]) => (
-          <label key={key} className="flex items-center gap-1.5 text-sm">
-            <input
-              type="checkbox"
-              checked={options[key]}
-              disabled={busy}
-              onChange={(e) => setOptions({ ...options, [key]: e.target.checked })}
-            />
-            Match {label.toLowerCase()}
-          </label>
-        ))}
+        <MatchBoxes alone options={options} busy={busy} onChange={(change) => setOptions({ ...options, ...change })} />
         <button disabled={busy}>Add word</button>
       </form>
       <DataTable

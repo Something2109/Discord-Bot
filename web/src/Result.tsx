@@ -1,5 +1,6 @@
 import type { Button, PanelResult } from "../../src/utils/web/types";
 import { Field } from "./Field";
+import { Select } from "./Select";
 
 const quote = (value: string) => (/[\s']/.test(value) ? JSON.stringify(value) : value);
 
@@ -31,19 +32,14 @@ export function Result({ result, busy, onCommand }: ResultProps) {
       )}
       <div className="row">
         {!!select?.choices.length && (
-          <select
-            aria-label={select.placeholder}
+          <Select
+            label={select.placeholder}
+            none={select.placeholder}
+            options={select.choices.map(({ name, value }) => ({ value, label: name }))}
             value=""
             disabled={busy}
-            onChange={(e) => onCommand(select.command + " " + quote(e.target.value))}
-          >
-            <option value="">{select.placeholder}</option>
-            {select.choices.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.name}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => onCommand(select.command + " " + quote(value))}
+          />
         )}
         {buttons?.map((button, i) => (
           <button

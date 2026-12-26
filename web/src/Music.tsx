@@ -1,9 +1,10 @@
 import { FormEvent } from "react";
 import type { MusicInfo, PlaylistInfo, VoiceChannelInfo } from "../../src/utils/web/types";
+import { ChooseServer } from "./ChooseServer";
 import { COMMANDS } from "./commands";
+import { CommandSection } from "./CommandSection";
 import { NowPlaying } from "./NowPlaying";
 import { Playlists } from "./Playlists";
-import { Result } from "./Result";
 import { SongQueue } from "./SongQueue";
 import { useCommand } from "./useCommand";
 import { VoiceBar } from "./VoiceBar";
@@ -30,7 +31,7 @@ export function Music({ music, playlists, guild, channels }: MusicProps) {
   const reply = typeof result === "object" ? result.description : result;
 
   const body = () => {
-    if (!guild) return <p className="muted">Choose a server.</p>;
+    if (!guild) return <ChooseServer what="music" />;
 
     return (
       <>
@@ -70,10 +71,8 @@ export function Music({ music, playlists, guild, channels }: MusicProps) {
   };
 
   return (
-    <section>
-      <h2>Music</h2>
+    <CommandSection title="Music" result={reply} busy={busy} send={send}>
       {body()}
-      <Result result={reply} busy={busy} onCommand={send} />
-    </section>
+    </CommandSection>
   );
 }

@@ -1,5 +1,8 @@
 import type { VersionInfo, VersionList } from "../../src/utils/web/types";
+import { actionsColumn } from "./actionsColumn";
+import { Badge } from "./Badge";
 import { DataTable } from "./DataTable";
+import { ErrorText } from "./ErrorText";
 import { columnsOf } from "./table";
 
 type VersionTableProps = {
@@ -15,13 +18,7 @@ const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(0)} MB`;
 const column = columnsOf<VersionInfo>();
 
 export function VersionTable({ list, error, current, locked, onUse }: VersionTableProps) {
-  if (error) {
-    return (
-      <p className="error" role="alert">
-        Cannot load the versions: {error}
-      </p>
-    );
-  }
+  if (error) return <ErrorText>Cannot load the versions: {error}</ErrorText>;
   if (!list) return <p className="muted">Loading the versions</p>;
 
   const columns = [
@@ -32,9 +29,7 @@ export function VersionTable({ list, error, current, locked, onUse }: VersionTab
         <span className="font-medium">
           {row.original.id}
           {row.original.type !== "release" && <span className="muted"> ({row.original.type})</span>}
-          {row.original.id === current && (
-            <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-xs text-accent">In use</span>
-          )}
+          {row.original.id === current && <Badge tone="accent">In use</Badge>}
         </span>
       ),
     }),
@@ -58,29 +53,16 @@ export function VersionTable({ list, error, current, locked, onUse }: VersionTab
           <span className="muted">No</span>
         ),
     }),
-    column.display({
-      id: "use",
-      header: () => <span className="sr-only">Use</span>,
-      meta: { align: "right" },
-      cell: ({ row: { original } }) => (
-        <button
-          disabled={locked || original.id === current}
-          aria-label={`Use ${original.id}`}
-          onClick={() => onUse(original.id)}
-        >
-          Use
-        </button>
-      ),
-    }),
+    actionsColumn<VersionInfo>("Use", ({ id }) => (
+      <button disabled={locked || id === current} aria-label={`Use ${id}`} onClick={() => onUse(id)}>
+        Use
+      </button>
+    )),
   ];
 
   return (
     <>
-      {list.error && (
-        <p className="error" role="alert">
-          {list.error}. Only the downloaded versions are listed.
-        </p>
-      )}
+      {list.error && <ErrorText>{list.error}. Only the downloaded versions are listed.</ErrorText>}
       <DataTable
         label="versions"
         data={list.versions}

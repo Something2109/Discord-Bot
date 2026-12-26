@@ -1,8 +1,11 @@
 import { FormEvent, useState } from "react";
 import type { WhitelistInfo } from "../../src/utils/web/types";
+import { actionsColumn } from "./actionsColumn";
+import { ChooseServer } from "./ChooseServer";
 import { COMMANDS } from "./commands";
+import { CommandSection } from "./CommandSection";
 import { DataTable } from "./DataTable";
-import { Result } from "./Result";
+import { ErrorText } from "./ErrorText";
 import { columnsOf } from "./table";
 import { useCommand } from "./useCommand";
 
@@ -17,7 +20,7 @@ export function Whitelist({ whitelist, running }: WhitelistProps) {
     return (
       <section>
         <h2>Whitelist</h2>
-        <p className="muted">Choose a server to see its whitelist.</p>
+        <ChooseServer what="whitelist" />
       </section>
     );
   }
@@ -37,8 +40,7 @@ export function Whitelist({ whitelist, running }: WhitelistProps) {
   };
 
   return (
-    <section>
-      <h2>Whitelist</h2>
+    <CommandSection title="Whitelist" result={result} busy={busy} send={send}>
       <div className="row">
         <span className="grow">
           {enabled ? "On: only these players and the operators can join." : "Off: everyone can join."}
@@ -64,27 +66,19 @@ export function Whitelist({ whitelist, running }: WhitelistProps) {
           Add
         </button>
       </form>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {!error && (
+      {error ? (
+        <ErrorText>{error}</ErrorText>
+      ) : (
         <DataTable
           label="whitelisted players"
           data={players.map((name) => ({ name }))}
           columns={[
             column.accessor("name", { header: "Player", enableSorting: true }),
-            column.display({
-              id: "remove",
-              header: () => <span className="sr-only">Remove</span>,
-              meta: { align: "right" },
-              cell: ({ row: { original } }) => (
-                <button className="danger" disabled={locked} onClick={() => remove(original.name)}>
-                  Remove
-                </button>
-              ),
-            }),
+            actionsColumn<{ name: string }>("Remove", (player) => (
+              <button className="danger" disabled={locked} onClick={() => remove(player.name)}>
+                Remove
+              </button>
+            )),
           ]}
           rowId={(player) => player.name}
           empty="No player in the whitelist."
@@ -92,7 +86,6 @@ export function Whitelist({ whitelist, running }: WhitelistProps) {
           pageSize={20}
         />
       )}
-      <Result result={result} busy={busy} onCommand={send} />
-    </section>
+    </CommandSection>
   );
 }

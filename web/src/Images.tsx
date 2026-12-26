@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
+import { actionsColumn } from "./actionsColumn";
 import { COMMANDS } from "./commands";
+import { CommandSection } from "./CommandSection";
 import { DataTable } from "./DataTable";
 import { usePanel } from "./panelContext";
-import { Result } from "./Result";
 import { columnsOf } from "./table";
 import { Thumb } from "./Thumb";
 import { useCommand } from "./useCommand";
@@ -41,8 +42,7 @@ export function Images({ images }: ImagesProps) {
   };
 
   return (
-    <section>
-      <h2>Images</h2>
+    <CommandSection title="Images" result={result} busy={pending} send={send}>
       <div className="row">
         <input
           ref={input}
@@ -61,23 +61,17 @@ export function Images({ images }: ImagesProps) {
         columns={[
           column.display({ id: "preview", header: "Preview", cell: ({ row }) => <Thumb name={row.original.name} /> }),
           column.accessor("name", { header: "Name", enableSorting: true }),
-          column.display({
-            id: "delete",
-            header: () => <span className="sr-only">Delete</span>,
-            meta: { align: "right" },
-            cell: ({ row: { original } }) => (
-              <button className="danger" disabled={pending} onClick={() => remove(original.name)}>
-                Delete
-              </button>
-            ),
-          }),
+          actionsColumn<{ name: string }>("Delete", ({ name }) => (
+            <button className="danger" disabled={pending} onClick={() => remove(name)}>
+              Delete
+            </button>
+          )),
         ]}
         rowId={(image) => image.name}
         empty="No image."
         searchText={(image) => image.name}
         pageSize={10}
       />
-      <Result result={result} busy={pending} onCommand={send} />
-    </section>
+    </CommandSection>
   );
 }

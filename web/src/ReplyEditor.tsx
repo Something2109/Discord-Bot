@@ -1,22 +1,21 @@
 import { useState } from "react";
-import type { ReplyInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
 import { ImageSelect } from "./ImageSelect";
+import type { NumberedReply } from "./replies";
 import { Thumb } from "./Thumb";
 import type { Send } from "./useCommand";
 
 type ReplyEditorProps = {
-  reply: ReplyInfo;
-  /** Its number in reply list, the one the commands take. */
-  number: number;
+  reply: NumberedReply;
   images: string[];
   busy: boolean;
   send: Send;
 };
 
-export function ReplyEditor({ reply, number, images, busy, send }: ReplyEditorProps) {
+export function ReplyEditor({ reply, images, busy, send }: ReplyEditorProps) {
   const [sentence, setSentence] = useState(reply.sentence);
   const [image, setImage] = useState(reply.image);
+  const { number } = reply;
   const changed = sentence.trim() !== reply.sentence || image !== reply.image;
 
   const save = () => send(COMMANDS.reply.edit, String(number), sentence.trim() || "none", image || "none");

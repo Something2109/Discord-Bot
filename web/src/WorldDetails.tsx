@@ -1,6 +1,8 @@
 import { FormEvent, useState } from "react";
 import type { GuildInfo, WorldInfo } from "../../src/utils/web/types";
 import { COMMANDS } from "./commands";
+import { Select } from "./Select";
+import { useChosen } from "./useChosen";
 import type { Command, Send, SendAll } from "./useCommand";
 import { WorldMove } from "./WorldMove";
 
@@ -16,9 +18,8 @@ type WorldDetailsProps = {
 export function WorldDetails({ world, guilds, busy, send, sendAll }: WorldDetailsProps) {
   const [name, setName] = useState(world.name);
   const [description, setDescription] = useState(world.description);
-  const [chosen, setChosen] = useState("");
-  // The newest until another is chosen, or once the chosen one is pruned
-  const backup = world.backups.find((item) => item.id === chosen) ?? world.backups[0];
+  // The newest comes first
+  const [backup, choose] = useChosen(world.backups);
   const changed = name.trim() !== world.name || description.trim() !== world.description;
 
   const save = (event: FormEvent) => {
@@ -32,6 +33,7 @@ export function WorldDetails({ world, guilds, busy, send, sendAll }: WorldDetail
   };
 
   const restore = () => {
+    if (!backup) return;
     const time = new Date(backup.time).toLocaleString();
     if (confirm(`Replace ${world.name} by its backup of ${time}? The current world is moved to the trash.`)) {
       send(COMMANDS.world.restore, world.id, backup.id);
@@ -59,19 +61,17 @@ export function WorldDetails({ world, guilds, busy, send, sendAll }: WorldDetail
       </form>
       {backup ? (
         <div className="row">
-          <select
+          <Select
             className="grow"
-            aria-label={"Backup of " + world.id}
+            label={`Backup of ${world.id}`}
+            options={world.backups.map(({ id, time, auto }) => ({
+              value: id,
+              label: new Date(time).toLocaleString() + (auto ? " (automatic)" : ""),
+            }))}
             value={backup.id}
             disabled={busy}
-            onChange={(e) => setChosen(e.target.value)}
-          >
-            {world.backups.map((item) => (
-              <option key={item.id} value={item.id}>
-                {new Date(item.time).toLocaleString()} {item.auto && "(automatic)"}
-              </option>
-            ))}
-          </select>
+            onChange={choose}
+          />
           <button className="danger" disabled={busy || world.running} onClick={restore}>
             Restore
           </button>

@@ -13,6 +13,7 @@ import {
 } from "./api";
 import { CommandBox } from "./CommandBox";
 import { Discord } from "./Discord";
+import { ErrorText } from "./ErrorText";
 import { Header } from "./Header";
 import { Images } from "./Images";
 import { Minecraft } from "./Minecraft";
@@ -150,9 +151,9 @@ export function App() {
               onSignOut={signOut}
             />
             {loadError && (
-              <p className="error border-b border-danger/30 bg-danger/10 px-4 py-2 text-sm" role="alert">
+              <ErrorText className="border-b border-danger/30 bg-danger/10 px-4 py-2 text-sm">
                 Cannot load from the bot: {loadError}
-              </p>
+              </ErrorText>
             )}
             <main className={MAIN}>
               {!state && !loadError && <p className="muted">Loading</p>}

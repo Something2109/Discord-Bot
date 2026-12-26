@@ -1,4 +1,5 @@
 import { FormEvent } from "react";
+import { ErrorText } from "./ErrorText";
 
 type SignInProps = { error: string; onToken: (token: string) => void };
 
@@ -34,11 +35,7 @@ export function SignIn({ error, onToken }: SignInProps) {
           </label>
           <button className="primary py-2">Open</button>
         </form>
-        {error && (
-          <p className="error mt-3 text-sm" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <ErrorText className="mt-3 text-sm">{error}</ErrorText>}
       </section>
     </main>
   );

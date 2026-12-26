@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { ErrorText } from "./ErrorText";
 import { useServerLog } from "./useServerLog";
 
 export function ServerLog() {
@@ -18,11 +19,7 @@ export function ServerLog() {
 
   return (
     <>
-      {error && (
-        <p className="error" role="alert">
-          Cannot load the log: {error}
-        </p>
-      )}
+      {error && <ErrorText>Cannot load the log: {error}</ErrorText>}
       {!lines && !error && <p className="muted">Loading the log</p>}
       {lines?.length === 0 && <p className="muted">The server has not printed anything since the bot started.</p>}
       {!!lines?.length && (

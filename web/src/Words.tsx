@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Navigate, useParams } from "react-router";
 import type { WordsInfo } from "../../src/utils/web/types";
 import { BindModal } from "./BindModal";
+import { ChooseServer } from "./ChooseServer";
 import { RankingTable } from "./RankingTable";
+import { numberReplies } from "./replies";
 import { ReplyTable } from "./ReplyTable";
 import { Result } from "./Result";
 import { Tabs } from "./Tabs";
@@ -28,11 +30,13 @@ export function Words({ data, images }: WordsProps) {
   const words = useTicked(data?.words.map((item) => item.word) ?? []);
   const replies = useTicked(data?.replies.map((item) => item.id) ?? []);
   const [binding, setBinding] = useState(false);
+  const numbered = numberReplies(data?.replies ?? []);
+  const ticked = numbered.filter((reply) => replies.has(reply.id));
 
   if (!TABS.some((item) => item.to === `${BASE}/${tab}`)) return <Navigate to={TABS[0].to} replace />;
 
   const page = () => {
-    if (!data) return <p className="muted">Choose a server.</p>;
+    if (!data) return <ChooseServer what="tracked words" />;
     switch (tab) {
       case "ranking":
         return <RankingTable rankings={data.rankings} />;
@@ -43,7 +47,7 @@ export function Words({ data, images }: WordsProps) {
       default:
         return (
           <ReplyTable
-            replies={data.replies}
+            replies={numbered}
             images={images}
             busy={busy}
             isTicked={replies.has}
@@ -56,10 +60,6 @@ export function Words({ data, images }: WordsProps) {
   const ticks = data && (tab === "words" || tab === "replies");
   const shown = binding && !!ticks;
   const reply = <Result result={result} busy={busy} onCommand={send} />;
-  // Numbered in the whole list, the numbers the commands take
-  const ticked = (data?.replies ?? []).flatMap((reply, i) =>
-    replies.has(reply.id) ? [{ ...reply, number: i + 1 }] : [],
-  );
 
   return (
     <section>

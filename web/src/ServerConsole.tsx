@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { COMMANDS } from "./commands";
-import { Result } from "./Result";
+import { CommandSection } from "./CommandSection";
 import { ServerLog } from "./ServerLog";
 import { useCommand } from "./useCommand";
 
@@ -17,8 +17,7 @@ export function ServerConsole({ running }: ServerConsoleProps) {
   };
 
   return (
-    <section>
-      <h2>Server console</h2>
+    <CommandSection title="Server console" result={result} busy={busy} send={send}>
       <ServerLog />
       {!running && <p className="muted">The server is stopped, start it to send commands.</p>}
       <form className="row" onSubmit={submit}>
@@ -32,7 +31,6 @@ export function ServerConsole({ running }: ServerConsoleProps) {
         />
         <button disabled={busy || !running}>Send</button>
       </form>
-      <Result result={result} busy={busy} onCommand={send} />
-    </section>
+    </CommandSection>
   );
 }

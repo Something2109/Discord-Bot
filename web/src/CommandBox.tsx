@@ -1,5 +1,5 @@
 import { FormEvent } from "react";
-import { Result } from "./Result";
+import { CommandSection } from "./CommandSection";
 import { useCommand } from "./useCommand";
 
 export function CommandBox() {
@@ -12,8 +12,7 @@ export function CommandBox() {
   };
 
   return (
-    <section>
-      <h2>Command</h2>
+    <CommandSection title="Command" result={result} busy={busy} send={send}>
       <form className="row" onSubmit={submit}>
         <input
           className="grow"
@@ -25,7 +24,6 @@ export function CommandBox() {
         />
         <button disabled={busy}>Run</button>
       </form>
-      <Result result={result} busy={busy} onCommand={send} />
-    </section>
+    </CommandSection>
   );
 }

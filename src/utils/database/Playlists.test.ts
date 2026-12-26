@@ -22,13 +22,13 @@ describe("PlaylistList", () => {
     assert.equal(
       playlists.save(" mix ", [
         { url: "https://youtu.be/b", title: "B", length: text },
-        { url: "https://youtu.be/a", title: "A" },
+        { url: "https://soundcloud.com/x/a", title: "A", picture: "https://i1.sndcdn.com/a.jpg" },
       ]),
       undefined
     );
     assert.deepEqual(playlists.songs("mix"), [
-      { url: "https://youtu.be/b", title: "B", length: 61 },
-      { url: "https://youtu.be/a", title: "A", length: undefined },
+      { url: "https://youtu.be/b", title: "B", length: 61, picture: undefined },
+      { url: "https://soundcloud.com/x/a", title: "A", length: undefined, picture: "https://i1.sndcdn.com/a.jpg" },
     ]);
     assert.deepEqual(playlists.list(), [{ name: "mix", count: 2, length: 61 }]);
   });

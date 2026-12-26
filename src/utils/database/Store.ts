@@ -3,7 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 /** The user_version after the last step of migrate, raised with each new step. */
-const VERSION = 16;
+const VERSION = 17;
 
 /**
  * The sqlite file shared by all the guilds.
@@ -384,6 +384,16 @@ class SqliteStore {
           position INTEGER NOT NULL
         );
         PRAGMA user_version = 16;
+        COMMIT;
+      `);
+    }
+
+    if (user_version < 17) {
+      // Version 17: the cover of a song, when its link does not tell it
+      this.db.exec(`
+        BEGIN;
+        ALTER TABLE playlist_song ADD COLUMN picture TEXT;
+        PRAGMA user_version = 17;
         COMMIT;
       `);
     }

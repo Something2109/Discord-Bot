@@ -23,6 +23,7 @@ describe("SqliteStore", () => {
       ALTER TABLE banned_word DROP COLUMN anywhere;
       ALTER TABLE banned_word DROP COLUMN disguised;
       ALTER TABLE banned_word DROP COLUMN lookalike;
+      ALTER TABLE playlist_song DROP COLUMN picture;
       PRAGMA user_version = 4;
       INSERT INTO banned_word (guild_id, word) VALUES ('g1', 'bad');
       INSERT INTO word_count (guild_id, word, user_id, count) VALUES ('g1', 'bad', 'u1', 3);
@@ -70,6 +71,7 @@ describe("SqliteStore", () => {
     old.db.exec(`
       DROP TABLE chat_link;
       ALTER TABLE banned_word DROP COLUMN lookalike;
+      ALTER TABLE playlist_song DROP COLUMN picture;
       PRAGMA user_version = 6;
     `);
     old.db.close();
@@ -93,6 +95,7 @@ describe("SqliteStore", () => {
       DROP TABLE word_day; DROP TABLE word_rule; DROP TABLE word_exempt;
       INSERT INTO word_count (guild_id, word, user_id, count) VALUES ('g1', 'bad', 'u1', 3);
       ALTER TABLE banned_word DROP COLUMN lookalike;
+      ALTER TABLE playlist_song DROP COLUMN picture;
       PRAGMA user_version = 7;
     `);
     old.db.close();
@@ -114,7 +117,11 @@ describe("SqliteStore", () => {
     const old = new SqliteStore(file);
     old.addGuild("g1");
     new WordList(old, "g1").add("ngốc", { disguised: true });
-    old.db.exec("ALTER TABLE banned_word DROP COLUMN lookalike; PRAGMA user_version = 9;");
+    old.db.exec(`
+      ALTER TABLE banned_word DROP COLUMN lookalike;
+      ALTER TABLE playlist_song DROP COLUMN picture;
+      PRAGMA user_version = 9;
+    `);
     old.db.close();
 
     const store = new SqliteStore(file);
@@ -135,6 +142,7 @@ describe("SqliteStore", () => {
     old.addGuild("g1");
     old.db.exec(`
       DROP TABLE word_cooldown;
+      ALTER TABLE playlist_song DROP COLUMN picture;
       PRAGMA user_version = 10;
       INSERT INTO command_rule (guild_id, code, enabled) VALUES ('g1', 'word-ranking.cooldown', 0);
     `);
@@ -161,6 +169,7 @@ describe("SqliteStore", () => {
       CREATE TABLE word_reply_chance (
         guild_id TEXT NOT NULL, word TEXT NOT NULL, percent INTEGER NOT NULL, PRIMARY KEY (guild_id, word)
       );
+      ALTER TABLE playlist_song DROP COLUMN picture;
       PRAGMA user_version = 12;
       INSERT INTO word_reply_chance (guild_id, word, percent) VALUES ('g1', 'bad', 30);
       INSERT INTO command_rule (guild_id, code, enabled) VALUES ('g1', 'word-ranking.reply.chance', 0);
@@ -186,7 +195,11 @@ describe("SqliteStore", () => {
     const old = new SqliteStore(file);
     old.addGuild("g1");
     new PlaylistList(old, "g1").save("mix", [{ url: "u", title: "T" }]);
-    old.db.exec("DROP TABLE saved_queue; PRAGMA user_version = 15;");
+    old.db.exec(`
+      DROP TABLE saved_queue;
+      ALTER TABLE playlist_song DROP COLUMN picture;
+      PRAGMA user_version = 15;
+    `);
     old.db.close();
 
     const store = new SqliteStore(file);
@@ -199,10 +212,32 @@ describe("SqliteStore", () => {
     }
   });
 
+  it("keeps the songs of the playlists of version 16, without a picture", () => {
+    const file = path.join(folder, "pictures.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    new PlaylistList(old, "g1").save("mix", [{ url: "u", title: "T", length: 5 }]);
+    old.db.exec("ALTER TABLE playlist_song DROP COLUMN picture; PRAGMA user_version = 16;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
+      const songs = new PlaylistList(store, "g1").songs("mix");
+      assert.deepEqual(songs, [{ url: "u", title: "T", length: 5, picture: undefined }]);
+    } finally {
+      store.db.close();
+    }
+  });
+
   it("adds the last worlds to version 13", () => {
     const file = path.join(folder, "bot.sqlite");
     const old = new SqliteStore(file);
-    old.db.exec("DROP TABLE IF EXISTS last_world; PRAGMA user_version = 13;");
+    old.db.exec(`
+      DROP TABLE IF EXISTS last_world;
+      ALTER TABLE playlist_song DROP COLUMN picture;
+      PRAGMA user_version = 13;
+    `);
     old.db.close();
 
     const store = new SqliteStore(file);

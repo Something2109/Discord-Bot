@@ -158,7 +158,7 @@
     @apply size-6 rounded-full;
   }
   .art {
-    @apply aspect-video w-16 shrink-0 rounded-md bg-raised object-cover max-sm:w-11;
+    @apply aspect-video w-16 shrink-0 rounded-md bg-raised object-contain max-sm:w-11;
   }
   .playing {
     @apply my-4 flex items-start gap-4;

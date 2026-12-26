@@ -117,7 +117,7 @@ const backups = new ServerBackups(server, worlds, config, (description) => updat
 setInterval(() => void backups.tick(), 60000).unref();
 
 /** How long the players play in the worlds of each guild. */
-const playTimes = new PlayTimes(server, () => Database.playSessions);
+const playTimes = new PlayTimes(server, () => Database.playSessions, () => Database.playerDeaths);
 setInterval(() => playTimes.update(), 60000).unref();
 
 let discord: Client | undefined;

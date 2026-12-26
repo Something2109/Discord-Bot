@@ -41,6 +41,7 @@ function show(event: GameEvent) {
     case "leave":
       return `${escape(event.player)} left the game`;
     case "death":
+    case "advancement":
       return escape(event.text);
     case "chat":
       return `**${escape(event.player)}**: ${escape(event.text)}`;

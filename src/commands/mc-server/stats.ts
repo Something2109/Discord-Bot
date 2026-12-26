@@ -17,7 +17,7 @@ const ranked = (players: PlayerStats[], period: Period) =>
 
 export default defineCommand<{ player?: string }>({
   name: "stats",
-  description: "Show who played the most in the worlds of this server, or the times of a player",
+  description: "Show who played and died the most in the worlds of this server, or the times of a player",
   options: [
     {
       name: "player",
@@ -47,6 +47,10 @@ export default defineCommand<{ player?: string }>({
             return { name, value: playTime(found[period]) + (rank ? ` (#${rank})` : "") };
           }),
           { name: "Last online", value: found.online ? "Playing now" : seen },
+          {
+            name: "Deaths",
+            value: `${found.deaths.week} this week, ${found.deaths.month} this month, ${found.deaths.all} of all time`,
+          },
         ],
       };
     }
@@ -54,14 +58,26 @@ export default defineCommand<{ player?: string }>({
     if (players.length === 0) return "Nobody has played in the worlds of this server yet";
     return {
       description: "Who played the most in the worlds of this server",
-      fields: PERIODS.map(([period, name]) => ({
-        name,
-        value:
-          ranked(players, period)
-            .slice(0, SHOWN)
-            .map((item, i) => `${i + 1}. ${nameOf(item)}: ${playTime(item[period])}`)
-            .join("\n") || "Nobody played",
-      })),
+      fields: [
+        ...PERIODS.map(([period, name]) => ({
+          name,
+          value:
+            ranked(players, period)
+              .slice(0, SHOWN)
+              .map((item, i) => `${i + 1}. ${nameOf(item)}: ${playTime(item[period])}`)
+              .join("\n") || "Nobody played",
+        })),
+        {
+          name: "Most deaths",
+          value:
+            players
+              .filter(({ deaths }) => deaths.all > 0)
+              .sort((a, b) => b.deaths.all - a.deaths.all)
+              .slice(0, SHOWN)
+              .map((item, i) => `${i + 1}. ${nameOf(item)}: ${item.deaths.all}`)
+              .join("\n") || "Nobody died",
+        },
+      ],
     };
   },
 });

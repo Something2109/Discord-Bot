@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { chatLinks } from "./ChatLinks";
 import { WordList } from "./Lists";
+import { PlayerDeaths } from "./PlayerDeaths";
 import { PlaylistList } from "./Playlists";
 import { ReplyChances } from "./ReplyChances";
 import { SavedQueues } from "./SavedQueues";
@@ -243,6 +244,23 @@ describe("SqliteStore", () => {
       assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
       assert.deepEqual(store.guildIds, ["g1"]);
       assert.deepEqual(weeklySummaries(store).list(), []);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("adds the deaths to version 18", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    old.db.exec("DROP TABLE player_death; PRAGMA user_version = 18;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
+      assert.deepEqual(store.guildIds, ["g1"]);
+      assert.deepEqual(new PlayerDeaths(store).between("g1", 0, 1), []);
     } finally {
       store.db.close();
     }

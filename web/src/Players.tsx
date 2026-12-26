@@ -23,6 +23,7 @@ const columns = [
   column.accessor("week", { header: "This week", ...times, cell: ({ getValue }) => playTime(getValue()) }),
   column.accessor("month", { header: "This month", ...times, cell: ({ getValue }) => playTime(getValue()) }),
   column.accessor("all", { header: "All time", ...times, cell: ({ getValue }) => playTime(getValue()) }),
+  column.accessor((item) => item.deaths.all, { id: "deaths", header: "Deaths", ...times }),
   column.accessor("lastOnline", {
     header: "Last online",
     ...times,

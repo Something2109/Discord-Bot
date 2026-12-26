@@ -19,20 +19,26 @@ const addDays = (date: Date, days: number) =>
  */
 function describeWeek(guildId: string, monday: Date, markdown = true): Reply | undefined {
   const start = addDays(monday, -7);
+  const nameOf = (player: string) => (markdown ? escapeMarkdown(player) : player);
   const players = Database.playSessions
     .between(guildId, start.getTime(), monday.getTime())
-    .map(({ player, time }) => `${markdown ? escapeMarkdown(player) : player}: ${playTime(time / 1000)}`);
+    .map(({ player, time }) => `${nameOf(player)}: ${playTime(time / 1000)}`);
+  const deaths = Database.playerDeaths
+    .between(guildId, start.getTime(), monday.getTime())
+    .map(({ player, count }) => `${nameOf(player)}: ${count}`);
   const users = (Database.get(guildId)?.words.rankingBetween(dayKey(start), dayKey(monday)) ?? []).map(
     ({ id, count }) => `${userMention(id)}: ${count}`
   );
-  if (players.length === 0 && users.length === 0) return undefined;
+  const fields = [
+    { name: "Played Minecraft the most", value: top(players) },
+    { name: "Died the most", value: top(deaths) },
+    { name: "Said the most tracked words", value: top(users) },
+  ].filter(({ value }) => value);
+  if (fields.length === 0) return undefined;
 
   return {
     description: `From ${dayKey(start)} to ${dayKey(addDays(monday, -1))}`,
-    fields: [
-      { name: "Played Minecraft the most", value: top(players) },
-      { name: "Said the most tracked words", value: top(users) },
-    ].filter(({ value }) => value),
+    fields,
   };
 }
 

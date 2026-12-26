@@ -181,15 +181,17 @@ describe("sections of the panel", () => {
 
   describe("Players", () => {
     const lastOnline = "2026-01-05T10:00:00.000Z";
-    const steve = { player: "Steve", week: 0, month: 3900, all: 360000, lastOnline, online: false };
-    const alex = { player: "Alex", week: 600, month: 600, all: 600, lastOnline, online: true };
+    const died = { week: 0, month: 1, all: 7 };
+    const alive = { week: 0, month: 0, all: 0 };
+    const steve = { player: "Steve", week: 0, month: 3900, all: 360000, lastOnline, online: false, deaths: died };
+    const alex = { player: "Alex", week: 600, month: 600, all: 600, lastOnline, online: true, deaths: alive };
     const names = () => [...document.querySelectorAll("tbody strong")].map((item) => item.textContent);
 
     it("shows the times of the players, sorted by a period", async () => {
       await drawIn({}, <Players players={[steve, alex]} />);
       assert.deepEqual(names(), ["Steve", "Alex"]);
-      assert.match(text(), /Steve0m1h 05m100h 00m/);
-      assert.match(text(), /AlexPlaying10m10m10mNow/);
+      assert.match(text(), /Steve0m1h 05m100h 00m7/);
+      assert.match(text(), /AlexPlaying10m10m10m0Now/);
       await click([...document.querySelectorAll<HTMLElement>("th button")][1]);
       assert.deepEqual(names(), ["Alex", "Steve"]);
     });

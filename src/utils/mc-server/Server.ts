@@ -417,6 +417,7 @@ class Server extends EventEmitter<ServerEvents> {
         this.emit("game", event);
         break;
       case "death":
+      case "advancement":
         // Another line may start like one, for something that is not a player
         if (this.players.has(event.player)) this.emit("game", event);
         break;

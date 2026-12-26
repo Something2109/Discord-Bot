@@ -74,15 +74,17 @@ export const MC_SERVER_HELP: GroupHelp = {
       summary: { vi: "Xem ai chơi nhiều nhất", en: "See who played the most" },
       details: {
         vi: [
-          "- `stats`: 10 người chơi nhiều nhất tuần này (từ thứ Hai), tháng này và từ trước đến nay.",
-          "- `stats player:<tên>`: giờ chơi, thứ hạng và lần cuối online của một người.",
+          "- `stats`: 10 người chơi nhiều nhất tuần này (từ thứ Hai), tháng này và từ trước đến nay, " +
+            "và ai chết nhiều nhất.",
+          "- `stats player:<tên>`: giờ chơi, thứ hạng, lần cuối online và số lần chết của một người.",
           "",
           "Chỉ tính các world của server Discord này, từ khi bot có lệnh này.",
           "Tính theo tên trong game: ai đổi tên thì được tính như người mới.",
         ].join("\n"),
         en: [
-          "- `stats`: the 10 who played the most this week (from Monday), this month and of all time.",
-          "- `stats player:<name>`: the play time, the rank and the last time online of a player.",
+          "- `stats`: the 10 who played the most this week (from Monday), this month and of all time, " +
+            "and who died the most.",
+          "- `stats player:<name>`: the play time, the rank, the last time online and the deaths of a player.",
           "",
           "Only the worlds of this Discord server count, since the bot has this command.",
           "The times go by the name in the game: a player with a new name counts as a new one.",
@@ -95,7 +97,7 @@ export const MC_SERVER_HELP: GroupHelp = {
         vi: [
           "`/mc-server chat enabled:true` trong một kênh để nối chat của game với kênh đó. Cần Manage Server.",
           "",
-          "- Kênh thấy những gì người chơi viết, ai vào, ai ra và ai chết.",
+          "- Kênh thấy những gì người chơi viết, ai vào, ai ra, ai chết và ai đạt thành tựu.",
           "- Ai viết được trong kênh thì nói chuyện được với người chơi, kể cả người không có trong whitelist.",
           "- Chỉ hoạt động khi server Minecraft đang chạy một world của server Discord này.",
           "- Mỗi server Discord nối được một kênh. Chạy lại trong kênh khác là chuyển sang kênh đó.",
@@ -106,7 +108,7 @@ export const MC_SERVER_HELP: GroupHelp = {
         en: [
           "`/mc-server chat enabled:true` in a channel shares the chat of the game with it. Needs Manage Server.",
           "",
-          "- The channel sees what the players write, who joins, leaves and dies.",
+          "- The channel sees what the players write, who joins, leaves, dies and makes an advancement.",
           "- Everyone who can write in the channel talks to the players, even out of the whitelist.",
           "- It works only while the Minecraft server runs a world of this Discord server.",
           "- Each Discord server shares with one channel. Running it in another channel moves it there.",

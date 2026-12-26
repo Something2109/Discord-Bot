@@ -3,7 +3,7 @@ import type { GroupHelp } from "../../utils/command/groupHelp";
 export const MUSIC_HELP: GroupHelp = {
   overview: {
     vi: [
-      "Bot phát nhạc từ YouTube và SoundCloud vào kênh thoại, không cần API key hay tài khoản.",
+      "Bot phát nhạc từ YouTube, SoundCloud và link file âm thanh vào kênh thoại, không cần API key hay tài khoản.",
       "",
       "**Bắt đầu**:",
       "1. Vào một kênh thoại.",
@@ -18,7 +18,8 @@ export const MUSIC_HELP: GroupHelp = {
       "Mỗi server Discord có trình phát, hàng chờ và playlist riêng.",
     ].join("\n"),
     en: [
-      "The bot plays music from YouTube and SoundCloud in a voice channel, with no API key or account.",
+      "The bot plays music from YouTube, SoundCloud and links of audio files in a voice channel, " +
+        "with no API key or account.",
       "",
       "**To start**:",
       "1. Join a voice channel.",
@@ -43,6 +44,9 @@ export const MUSIC_HELP: GroupHelp = {
           "- Một link playlist YouTube: thêm tối đa 100 bài đầu.",
           "- Một link SoundCloud: một bài, hoặc các bài của một set (`/sets/`), kể cả link `on.soundcloud.com` " +
             "của app. Bài chỉ dành cho Go+ hoặc bị chặn ở quốc gia này bị bỏ qua.",
+          "- Một link file âm thanh: `.mp3`, `.ogg`, `.opus`, `.m4a`, `.aac`, `.flac`, `.wav` hoặc `.webm`, " +
+            "kể cả link của file gửi trên Discord. " +
+            "Link Discord hết hạn sau một thời gian, nên không hợp để lưu vào playlist.",
           "- Từ khoá: tìm trên YouTube và thêm kết quả đầu tiên phát được.",
           "Bot đang không phát gì thì bài đầu được phát ngay.",
           "",
@@ -51,8 +55,8 @@ export const MUSIC_HELP: GroupHelp = {
           "- `stop`: dừng bài đang phát và **xoá cả hàng chờ**, tắt luôn chế độ lặp. Bot vẫn ở trong kênh.",
           "- `leave`: dừng, xoá hàng chờ và rời kênh thoại.",
           "- `seek time:<thời điểm>`: phát bài từ một thời điểm khác, như `90`, `1:30` hay `1:02:03`.",
-          "  YouTube chia âm thanh thành từng đoạn, nên có thể bắt đầu sớm hơn khoảng 10 giây. Với SoundCloud, bot " +
-            "tải lại từ đầu tới thời điểm đó, nên bài dài cần vài giây.",
+          "  YouTube chia âm thanh thành từng đoạn, nên có thể bắt đầu sớm hơn khoảng 10 giây. " +
+            "Với SoundCloud và file, bot tải lại từ đầu tới thời điểm đó, nên bài dài cần vài giây.",
           "",
           "**Vào kênh**:",
           "- `join`: kéo bot vào kênh thoại của bạn, chỉ trên Discord.",
@@ -69,6 +73,9 @@ export const MUSIC_HELP: GroupHelp = {
           "- A YouTube playlist link: adds its first 100 songs.",
           "- A SoundCloud link: a track, or the tracks of a set (`/sets/`), the `on.soundcloud.com` links of the " +
             "app too. Tracks only for Go+ or blocked in this country are left out.",
+          "- A link of an audio file: `.mp3`, `.ogg`, `.opus`, `.m4a`, `.aac`, `.flac`, `.wav` or `.webm`, " +
+            "also the one of a file sent on Discord. " +
+            "A Discord link expires after a while, so it is not one to save in a playlist.",
           "- Keywords: searches YouTube and adds the first result that can be played.",
           "When nothing plays, the first song plays at once.",
           "",
@@ -78,8 +85,8 @@ export const MUSIC_HELP: GroupHelp = {
             "the channel.",
           "- `leave`: stops, clears the queue and leaves the voice channel.",
           "- `seek time:<time>`: plays the song from another time, like `90`, `1:30` or `1:02:03`.",
-          "  YouTube cuts the audio in parts, so it may start about 10 seconds earlier. On SoundCloud the bot reads " +
-            "the song up to that time, so a long one takes a few seconds.",
+          "  YouTube cuts the audio in parts, so it may start about 10 seconds earlier. " +
+            "On SoundCloud and in a file the bot reads the song up to that time, so a long one takes a few seconds.",
           "",
           "**Join a channel**:",
           "- `join`: brings the bot to your voice channel, only on Discord.",

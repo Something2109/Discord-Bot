@@ -16,7 +16,10 @@ export default defineCommand<SaveOptions>({
   description: "Save the song playing and the queue, or the songs of a link",
   options: [
     { name: "name", description: "The name of the playlist", required: true },
-    { name: "link", description: "A YouTube or SoundCloud link, the song playing and the queue without it" },
+    {
+      name: "link",
+      description: "A YouTube, SoundCloud or audio file link, the song playing and the queue without it",
+    },
     { name: "replace", description: "Replace the playlist using this name, needs Manage Server", type: "boolean" },
   ],
   guild: true,

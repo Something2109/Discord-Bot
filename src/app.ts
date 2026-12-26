@@ -5,6 +5,7 @@ import { CommandRegistry } from "./utils/command/Registry";
 import { CommandRules } from "./utils/command/Rules";
 import { Database } from "./utils/database/Database";
 import ConsoleLineInterface from "./utils/logging/Console";
+import { startBackupMirror } from "./utils/backups";
 import { CustomClient } from "./utils/Client";
 import { config } from "./utils/Config";
 import { ConsoleClient } from "./utils/ConsoleClient";
@@ -42,6 +43,7 @@ config.store = Database.settings;
 CommandRules.store = Database.commandRules;
 Database.backups.schedule();
 moveOldWorldsOnce();
+startBackupMirror();
 MusicManager.keep(Database.savedQueues);
 ConsoleLineInterface.onExit(async () => MusicManager.save());
 

@@ -157,6 +157,18 @@ class WordList {
       .all(...used.map(([, value]) => value))
       .map((row) => ({ [userId ? "word" : "id"]: row.name as string, count: row.total as number }));
   }
+
+  /** Who said the words the most, from a day up to another one not included. */
+  rankingBetween(from: string, to: string): { id: string; count: number }[] {
+    return this.store.db
+      .prepare(
+        `SELECT user_id AS id, SUM(count) AS total FROM word_day
+         WHERE guild_id = ? AND day >= ? AND day < ?
+         GROUP BY user_id ORDER BY total DESC, user_id`
+      )
+      .all(this.guildId, from, to)
+      .map((row) => ({ id: row.id as string, count: row.total as number }));
+  }
 }
 
 /** What the bot answers with: a sentence, an image or both. */

@@ -100,4 +100,4 @@ class DatabaseBackups {
   }
 }
 
-export { DatabaseBackups, KEPT };
+export { DatabaseBackups, KEPT, NAME };

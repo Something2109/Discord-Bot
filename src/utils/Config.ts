@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { Surface } from "./command/Command";
 import type { SettingInfo } from "./web/types";
 
@@ -23,7 +24,10 @@ type Setting = {
   required?: boolean;
   /** Changed by "config set" without restarting, else only in .env. */
   live?: boolean;
-  /** Changed only from the console: the web token must not be enough to run a program of its choice. */
+  /**
+   * Changed only from the console: the web token must not be enough
+   * to run a program of its choice, or to copy the data to a place of its choice.
+   */
   consoleOnly?: boolean;
   secret?: boolean;
   /** @returns The value, or an Error saying what is wrong. */
@@ -58,6 +62,11 @@ function boolean(value: string) {
 function port(value: string) {
   const parsed = minNumber(1, true)(value);
   return typeof parsed === "number" && parsed > 65535 ? new Error("needs a port from 1 to 65535") : parsed;
+}
+
+/** Whole, as a service does not start in the folder of the bot. */
+function fullPath(value: string) {
+  return path.isAbsolute(value) ? value : new Error("needs a full path");
 }
 
 const SETTINGS: Setting[] = [
@@ -147,6 +156,14 @@ const SETTINGS: Setting[] = [
     description: "The address players connect to, with the port if needed",
     live: true,
     parse: text,
+  },
+  {
+    name: "backup.dir",
+    env: "BACKUP_DIR",
+    description: "A folder on another disk to also copy the backups to",
+    live: true,
+    consoleOnly: true,
+    parse: fullPath,
   },
   { name: "web.port", env: "WEB_PORT", description: "The port of the web panel, closed if not set", parse: port },
   { name: "web.token", env: "WEB_TOKEN", description: "The password of the web panel", secret: true, parse: webToken },

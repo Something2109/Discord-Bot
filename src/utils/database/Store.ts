@@ -3,7 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 /** The user_version after the last step of migrate, raised with each new step. */
-const VERSION = 17;
+const VERSION = 18;
 
 /**
  * The sqlite file shared by all the guilds.
@@ -394,6 +394,21 @@ class SqliteStore {
         BEGIN;
         ALTER TABLE playlist_song ADD COLUMN picture TEXT;
         PRAGMA user_version = 17;
+        COMMIT;
+      `);
+    }
+
+    if (user_version < 18) {
+      // Version 18: the channel each guild gets its weekly summary in,
+      // and the Monday of the last one, so a restart never sends it twice
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS weekly_summary (
+          guild_id TEXT PRIMARY KEY REFERENCES guild(id) ON DELETE CASCADE,
+          channel_id TEXT NOT NULL,
+          week TEXT NOT NULL
+        );
+        PRAGMA user_version = 18;
         COMMIT;
       `);
     }

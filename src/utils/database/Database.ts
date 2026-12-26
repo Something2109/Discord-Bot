@@ -15,6 +15,7 @@ import { PlaySessions } from "./PlaySessions";
 import { SavedQueues } from "./SavedQueues";
 import { SongPlays } from "./SongPlays";
 import { SqliteStore, VERSION } from "./Store";
+import { VoteSkip } from "./VoteSkip";
 import { SqliteLastWorlds } from "./LastWorlds";
 import { LegacyWorlds } from "./LegacyWorlds";
 import { SummaryStore, weeklySummaries } from "./WeeklySummaries";
@@ -117,6 +118,13 @@ class Database {
    */
   static get minecraftLinks() {
     return new MinecraftLinks(this.store);
+  }
+
+  /**
+   * Who votes to skip a song.
+   */
+  static get voteSkip() {
+    return new VoteSkip(this.store);
   }
 
   /**

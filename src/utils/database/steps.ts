@@ -64,4 +64,14 @@ export const STEPS: { version: number; sql: string }[] = [
       );
     `,
   },
+  {
+    // Version 22: the guilds whose music goes on after the queue, with a playlist or all if empty
+    version: 22,
+    sql: `
+      CREATE TABLE IF NOT EXISTS autoplay (
+        guild_id TEXT PRIMARY KEY REFERENCES guild(id) ON DELETE CASCADE,
+        playlist TEXT NOT NULL
+      );
+    `,
+  },
 ];

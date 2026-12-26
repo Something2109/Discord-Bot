@@ -46,6 +46,7 @@ moveOldWorldsOnce();
 startBackupMirror();
 MusicManager.keep(Database.savedQueues);
 MusicManager.history = Database.songPlays;
+MusicManager.autoplay = Database.autoplay;
 ConsoleLineInterface.onExit(async () => MusicManager.save());
 
 CommandRegistry.use(path.join(__dirname, "commands"));

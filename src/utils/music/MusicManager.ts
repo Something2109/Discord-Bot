@@ -27,6 +27,9 @@ interface QueueStore {
 /** Where the songs played are counted, faked in the tests. */
 type PlayStore = { add(guildId: string, song: AudioInfo, time: number): void };
 
+/** Where the songs to go on with come from, faked in the tests. */
+type SongPicker = { pick(guildId: string): AudioInfo | undefined };
+
 /** How often the queues are saved, so a crash loses little, in milliseconds. */
 const SAVE_TIME = 5000;
 
@@ -41,9 +44,13 @@ class GuildMusic {
   /** The last song counted: a loop or a seek plays the same one again. */
   private counted?: AudioInfo;
 
-  /** @param played Called once for each song that starts playing. */
-  constructor(played: (song: AudioInfo) => void) {
+  /**
+   * @param played Called once for each song that starts playing.
+   * @param refill Gives the song to go on with when the queue ends.
+   */
+  constructor(played: (song: AudioInfo) => void, refill: () => AudioInfo | undefined) {
     this.player = new Player();
+    this.player.refill = refill;
     this.connection = new Connection();
     this.updater = new Updater("Music Player");
     this.player.updater = this.updater;
@@ -105,6 +112,8 @@ class MusicManager {
   private static store?: QueueStore;
   /** Where the songs played are counted from now on. */
   static history?: PlayStore;
+  /** Gives the songs played after the end of a queue. */
+  static autoplay?: SongPicker;
   private static timer?: NodeJS.Timeout;
   /** What the store has of each guild, to write only what changed. */
   private static readonly written = new Map<string, { state: string; position: number }>();
@@ -140,6 +149,15 @@ class MusicManager {
     }
   }
 
+  private static pick(guildId: string) {
+    try {
+      return this.autoplay?.pick(guildId);
+    } catch (error) {
+      // Thrown from an event of the player, it would stop the bot
+      this.logger.error(error, `Cannot choose a song to go on with in the guild ${guildId}`);
+    }
+  }
+
   private static write(guildId: string, queue?: SavedQueue) {
     try {
       if (this.store) this.writeTo(this.store, guildId, queue);
@@ -169,7 +187,7 @@ class MusicManager {
   static get(guildId: string): GuildMusic {
     let session = this.sessions.get(guildId);
     if (!session) {
-      session = new GuildMusic((song) => this.count(guildId, song));
+      session = new GuildMusic((song) => this.count(guildId, song), () => this.pick(guildId));
       this.sessions.set(guildId, session);
     }
     return session;

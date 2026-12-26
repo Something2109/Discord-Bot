@@ -53,6 +53,8 @@ class Player extends AudioPlayer {
   /** The bot left: nothing plays any more, not even what is still searched. */
   private closed = false;
   private queue: QueuedSong[];
+  /** Gives the song to go on with when the queue ends, if any. */
+  public refill?: () => AudioInfo | undefined;
   /** Replaced in the tests, to fail like without FFmpeg. */
   private resource = resourceOf;
   private updateSender?: Updater;
@@ -116,7 +118,8 @@ class Player extends AudioPlayer {
       this.playing = undefined;
       return;
     }
-    if (!this.looping || this.skipping) this.playing = this.queue.shift();
+    // Nothing was playing if it was stopped: only a song that ends goes on by itself
+    if (!this.looping || this.skipping) this.playing = this.queue.shift() ?? (this.playing && this.refill?.());
     this.skipping = false;
     this.play();
   }
@@ -174,12 +177,9 @@ class Player extends AudioPlayer {
       if (this.starting !== song) return;
       this.failed(error as Error);
       // Only this video may be gone: the rest of the queue goes on
-      if (++this.failures < MAX_FAILURES && this.queue.length > 0) {
-        this.playing = this.queue.shift();
-        this.play();
-      } else {
-        this.failures = 0;
-      }
+      if (++this.failures < MAX_FAILURES) this.playing = this.queue.shift() ?? this.refill?.();
+      if (this.playing) this.play();
+      else this.failures = 0;
       return;
     }
 

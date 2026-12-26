@@ -1,6 +1,7 @@
 import path from "node:path";
 import { SettingStore } from "../Config";
 import { RuleStore } from "../command/Rules";
+import { Autoplay } from "./Autoplay";
 import { ChatLinkStore, chatLinks } from "./ChatLinks";
 import { sqliteRules } from "./SqliteRules";
 import { Logger } from "../Logger";
@@ -101,6 +102,13 @@ class Database {
    */
   static get songPlays() {
     return new SongPlays(this.store);
+  }
+
+  /**
+   * The songs to go on with when a queue ends.
+   */
+  static get autoplay() {
+    return new Autoplay(this.store);
   }
 
   /**

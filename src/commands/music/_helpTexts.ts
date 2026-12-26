@@ -103,7 +103,7 @@ export const MUSIC_HELP: GroupHelp = {
     },
     queue: {
       summary: { vi: "Hàng chờ, bỏ qua và lặp", en: "The queue, skipping and looping" },
-      commands: ["list", "remove", "skip", "shuffle", "clearqueue", "loop", "unloop"],
+      commands: ["list", "remove", "skip", "shuffle", "clearqueue", "loop", "unloop", "autoplay"],
       details: {
         vi: [
           "Hàng chờ là các bài phát **sau** bài đang phát, đánh số từ 1.",
@@ -120,6 +120,12 @@ export const MUSIC_HELP: GroupHelp = {
           "- `skip` khi đang lặp: sang bài kế tiếp và lặp bài đó.",
           "- `unloop`: tắt lặp, phát tiếp hàng chờ khi bài hết.",
           "- `stop` cũng tắt lặp.",
+          "",
+          "**Tự phát tiếp** khi hết hàng chờ, mặc định tắt:",
+          "- `autoplay on [playlist]`: phát bài ngẫu nhiên từ một playlist đã lưu, bỏ trống là mọi playlist.",
+          "  Bot ưu tiên bài lâu chưa phát. Playlist bị xoá thì bot lấy từ các playlist còn lại.",
+          "- `autoplay off`: tắt. `autoplay show`: xem đang bật hay tắt.",
+          "- Bài thêm vào hàng chờ luôn được phát trước. `stop` vẫn dừng nhạc, và bot rời kênh khi không còn ai nghe.",
         ].join("\n"),
         en: [
           "The queue is the songs played **after** the one playing, numbered from 1.",
@@ -136,6 +142,12 @@ export const MUSIC_HELP: GroupHelp = {
           "- `skip` while looping: moves to the next song and loops that one.",
           "- `unloop`: stops looping, the queue goes on when the song ends.",
           "- `stop` turns the loop off too.",
+          "",
+          "**Autoplay** when the queue ends, off by default:",
+          "- `autoplay on [playlist]`: plays random songs of a saved playlist, of all of them if empty.",
+          "  The songs not played for long come first. If the playlist is removed, the others are used.",
+          "- `autoplay off`: turns it off. `autoplay show`: tells if it is on.",
+          "- The songs of the queue always play first. `stop` still stops, and the bot leaves when nobody listens.",
         ].join("\n"),
       },
     },

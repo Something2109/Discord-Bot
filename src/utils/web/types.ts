@@ -251,6 +251,8 @@ export type PlayerStats = Record<Period, number> & {
   /** As text, now or a minute ago for who plays. */
   lastOnline: string;
   online: boolean;
+  /** How many times they died. */
+  deaths: Record<Period, number>;
 };
 
 export type PanelState = {

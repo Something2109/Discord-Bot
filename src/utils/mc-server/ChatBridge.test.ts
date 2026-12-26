@@ -45,11 +45,14 @@ describe("ChatBridge", () => {
     bridge.fromGame({ type: "join", player: "Steve" });
     chat("hi");
     bridge.fromGame({ type: "death", player: "Steve", text: "Steve drowned" });
+    bridge.fromGame({ type: "advancement", player: "Steve", text: "Steve has made the advancement [Stone Age]" });
     bridge.fromGame({ type: "leave", player: "Steve" });
     assert.deepEqual(sent, [], "gathered first");
     await bridge.flush();
 
-    const text = "Steve joined the game\n**Steve**: hi\nSteve drowned\nSteve left the game";
+    const text =
+      "Steve joined the game\n**Steve**: hi\nSteve drowned\n" +
+      "Steve has made the advancement \\[Stone Age\\]\nSteve left the game";
     assert.deepEqual(texts("c1"), [text]);
     assert.deepEqual(texts("c2"), [text]);
     assert.deepEqual(texts("c3"), [], "another world");

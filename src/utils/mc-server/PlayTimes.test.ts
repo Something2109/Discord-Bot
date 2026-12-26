@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { PlayerDeaths } from "../database/PlayerDeaths";
 import { PlaySessions } from "../database/PlaySessions";
 import { SqliteStore } from "../database/Store";
 import { PlayTimes } from "./PlayTimes";
@@ -17,12 +18,13 @@ describe("PlayTimes", () => {
   after(() => store.db.close());
 
   const sessions = () => new PlaySessions(store);
+  const deaths = () => new PlayerDeaths(store);
   const join = (name: string) => h.child.print(`${name}[/127.0.0.1:5000] logged in with entity id 1 at (0, 64, 0)`);
   const leave = (name: string) => h.child.print(`${name} lost connection: Disconnected`);
 
   async function online() {
     const server = h.makeServer();
-    const times = new PlayTimes(server, sessions);
+    const times = new PlayTimes(server, sessions, deaths);
     await server.start();
     h.child.print('Done (1.0s)! For help, type "help"');
     await tick();
@@ -41,6 +43,19 @@ describe("PlayTimes", () => {
     assert.deepEqual(minutes(times), { Steve: 10 });
     assert.equal(times.list(G1)[0].online, true);
     assert.deepEqual(times.list(G2), []);
+  });
+
+  it("counts the deaths of who is in the game, for the guild of the world only", async () => {
+    const { times } = await online();
+    join("Steve");
+    h.child.print("Steve drowned");
+    h.child.print("System chat: Steve was slain by Zombie");
+    h.child.print("Nobody drowned");
+    await tick();
+    assert.deepEqual(times.list(G1).map(({ player, deaths }) => [player, deaths]), [
+      ["Steve", { week: 2, month: 2, all: 2 }],
+    ]);
+    assert.equal(deaths().totals(G2, 0, 0).size, 0);
   });
 
   it("stops counting who left, and counts a new visit apart", async () => {
@@ -78,7 +93,7 @@ describe("PlayTimes", () => {
     const times = new PlayTimes(server, () => {
       if (broken) throw new Error("disk is full");
       return sessions();
-    });
+    }, deaths);
     await server.start();
     h.child.print('Done (1.0s)! For help, type "help"');
     join("Steve");

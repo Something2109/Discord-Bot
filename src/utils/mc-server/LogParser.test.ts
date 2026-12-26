@@ -86,14 +86,36 @@ describe("parseLine", () => {
     for (const line of [
       "Steve moved too quickly! 1.0,2.0,3.0",
       "Steve was kicked for floating too long!",
-      "Steve has made the advancement [Stone Age]",
-      "System chat: Steve drowned",
+      "System chat: [Discord] Alex: Steve drowned",
+      "System chat: * Steve drowned",
+      "[Not Secure] * Alex drowned",
       "[Steve] <Alex> hi",
       "[Not Secure] [Steve] Alex drowned",
     ]) {
       assert.equal(parseLine(vanilla(line)), undefined, line);
     }
     assert.equal(parseLine(vanilla("<Steve> Alex drowned"))?.type, "chat");
+  });
+
+  it("reads the deaths and advancements 26.x writes as system chat", () => {
+    const text = "Steve was slain by Zombie";
+    assert.deepEqual(parseLine(vanilla(`System chat: ${text}`)), { type: "death", player: "Steve", text });
+    const made = "Steve has made the advancement [Stone Age]";
+    assert.deepEqual(parseLine(vanilla(`System chat: ${made}`)), { type: "advancement", player: "Steve", text: made });
+    assert.equal(parseLine(vanilla(`<Alex> System chat: ${text}`))?.type, "chat");
+  });
+
+  it("reads the advancements of each kind", () => {
+    for (const how of [
+      "has made the advancement [Stone Age]",
+      "has completed the challenge [How Did We Get Here?]",
+      "has reached the goal [Sky's the Limit]",
+    ]) {
+      const text = `Steve ${how}`;
+      assert.deepEqual(parseLine(vanilla(text)), { type: "advancement", player: "Steve", text });
+    }
+    assert.equal(parseLine(vanilla("<Alex> Steve has made the advancement [Stone Age]"))?.type, "chat");
+    assert.equal(parseLine(vanilla("Steve has made the advancement")), undefined);
   });
 
   it("does not take what players and commands write for an event of the server", () => {

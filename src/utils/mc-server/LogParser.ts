@@ -11,7 +11,9 @@ type ServerEvent =
   | { type: "leave"; player: string }
   | { type: "chat"; player: string; text: string }
   /** The text is the whole sentence, like "Steve drowned". */
-  | { type: "death"; player: string; text: string };
+  | { type: "death"; player: string; text: string }
+  /** The text is the whole sentence, like "Steve has made the advancement [Stone Age]". */
+  | { type: "advancement"; player: string; text: string };
 
 // "[12:34:56] [Server thread/INFO]: " in vanilla, "[12:34:56 INFO]: " in Paper
 const PREFIX = /^(?:\[[^\]]*\]\s*)+:\s*/;
@@ -29,6 +31,11 @@ const JOIN = /^([\w.]{1,16})\[.*?\] logged in with entity id \d+/;
 const LEAVE = /^([\w.]{1,16}) lost connection: /;
 // The name has the prefix of the team, if any
 const CHAT = /^(?:\[Not Secure\] )?<([^<>]{1,64})> (.+)$/s;
+// What 26.x writes before the messages the server sends to everyone. /tellraw can fake one, but
+// only operators run it, and what a player writes always has the name in < > first.
+const SYSTEM = /^System chat: /;
+const ADVANCEMENT =
+  /^([\w.]{1,16}) has (?:made the advancement|completed the challenge|reached the goal) \[.+\]$/;
 // The starts of the vanilla messages: any other line may also start with a name
 const DEATH = new RegExp(
   "^([\\w.]{1,16}) (?:" +
@@ -53,7 +60,8 @@ function messageOf(line: string): string | undefined {
 /**
  * Read the server event of a log line.
  * Lines written by players start with < after the prefix, and the messages
- * of /say or /tellraw with [ or "System chat:", so they never pass for another event.
+ * of /say with [, so they never pass for another event. Only a death or an advancement
+ * is also read after "System chat:", where /tellraw writes too.
  * @param line One line of the server output.
  * @returns The event, or undefined for the other lines.
  */
@@ -76,8 +84,12 @@ function parseLine(line: string): ServerEvent | undefined {
   const chat = message.match(CHAT);
   if (chat) return { type: "chat", player: chat[1], text: chat[2] };
 
-  const death = message.match(DEATH);
-  if (death) return { type: "death", player: death[1], text: message };
+  const told = message.replace(SYSTEM, "");
+  const advancement = told.match(ADVANCEMENT);
+  if (advancement) return { type: "advancement", player: advancement[1], text: told };
+
+  const death = told.match(DEATH);
+  if (death) return { type: "death", player: death[1], text: told };
 
   return undefined;
 }

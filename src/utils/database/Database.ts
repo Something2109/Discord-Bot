@@ -7,6 +7,7 @@ import { Logger } from "../Logger";
 import { DatabaseBackups } from "./DatabaseBackups";
 import { GuildData } from "./GuildData";
 import { importJson } from "./JsonImport";
+import { PlayerDeaths } from "./PlayerDeaths";
 import { PlaySessions } from "./PlaySessions";
 import { SavedQueues } from "./SavedQueues";
 import { SqliteStore, VERSION } from "./Store";
@@ -70,6 +71,13 @@ class Database {
    */
   static get playSessions() {
     return new PlaySessions(this.store);
+  }
+
+  /**
+   * When the players died in the Minecraft worlds.
+   */
+  static get playerDeaths() {
+    return new PlayerDeaths(this.store);
   }
 
   /**

@@ -3,7 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 /** The user_version after the last step of migrate, raised with each new step. */
-const VERSION = 18;
+const VERSION = 19;
 
 /**
  * The sqlite file shared by all the guilds.
@@ -409,6 +409,23 @@ class SqliteStore {
           week TEXT NOT NULL
         );
         PRAGMA user_version = 18;
+        COMMIT;
+      `);
+    }
+
+    if (user_version < 19) {
+      // Version 19: when each player died in a world of a guild, kept like the play sessions
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS player_death (
+          id INTEGER PRIMARY KEY,
+          guild_id TEXT NOT NULL,
+          folder TEXT NOT NULL,
+          player TEXT NOT NULL,
+          time INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS player_death_guild ON player_death (guild_id, time);
+        PRAGMA user_version = 19;
         COMMIT;
       `);
     }

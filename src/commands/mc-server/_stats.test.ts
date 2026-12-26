@@ -27,6 +27,9 @@ describe("mc-server stats", () => {
     // Months ago, then just now
     play("Old_Steve_", now - 5000 * HOUR, now - 4990 * HOUR);
     play("Alex", now - 5000 * HOUR, now - 4999.5 * HOUR);
+    Database.playerDeaths.add(world, "Alex", now - 5000 * HOUR);
+    Database.playerDeaths.add(world, "Alex", now);
+    Database.playerDeaths.add(world, "Old_Steve_", now - 5000 * HOUR);
   });
   after(() => {
     // Windows cannot delete the file while it is open
@@ -44,6 +47,7 @@ describe("mc-server stats", () => {
       { name: "This week", value: "Nobody played" },
       { name: "This month", value: "Nobody played" },
       { name: "All time", value: "1. Old_Steve_: 10h 00m\n2. Alex: 30m" },
+      { name: "Most deaths", value: "1. Alex: 2\n2. Old_Steve_: 1" },
     ]);
   });
 
@@ -52,6 +56,7 @@ describe("mc-server stats", () => {
     assert.equal(description, "Alex");
     assert.deepEqual(fields!.slice(0, 3).map(({ value }) => value), ["0m", "0m", "30m (#2)"]);
     assert.equal(fields![3].name, "Last online");
+    assert.deepEqual(fields![4], { name: "Deaths", value: "1 this week, 1 this month, 2 of all time" });
   });
 
   it("writes the names and the times as Discord shows them", async () => {

@@ -21,5 +21,9 @@
   "include": [
     "src",
     "../src/utils/web/types.ts"
+  ],
+  "exclude": [
+    "src/**/*.test.ts*",
+    "src/testing.tsx"
   ]
 }

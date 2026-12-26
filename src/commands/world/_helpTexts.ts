@@ -98,7 +98,7 @@ export const WORLD_HELP: GroupHelp = {
           "  giữ riêng 3 bản mới nhất của loại này.",
           "",
           "Mỗi bản sao lưu là một bản sao đầy đủ, nặng bằng world, nằm trên cùng ổ đĩa:",
-          "nó không bảo vệ world khi hỏng ổ.",
+          "nó không bảo vệ world khi hỏng ổ, trừ khi chủ bot đặt `backup.dir` để chép thêm sang ổ khác.",
         ].join("\n"),
         en: [
           "- `backup world:<world>`: backs up a world now, even while the server runs it.",
@@ -116,7 +116,8 @@ export const WORLD_HELP: GroupHelp = {
           "  keeping the 3 newest of these apart.",
           "",
           "Each backup is a whole copy, as big as the world, on the same disk:",
-          "it does not protect the world against losing the disk.",
+          "it does not protect the world against losing the disk, unless the owner of the bot sets `backup.dir`",
+          "to also copy them to another one.",
         ].join("\n"),
       },
     },

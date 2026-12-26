@@ -87,4 +87,4 @@ class ServerBackups {
   }
 }
 
-export { ServerBackups };
+export { AUTO_KEPT, ServerBackups };

@@ -26,7 +26,16 @@ const LOCK = "session.lock";
  * The copies of the world folders, in a hidden folder of the world directory.
  */
 class WorldBackups {
-  constructor(private readonly root: string) {}
+  /** The backups being copied elsewhere or removed, by any instance: one must not be both at once. */
+  private static readonly inUse = new Set<string>();
+
+  /** @param container The folder of the root holding the backups. */
+  constructor(private readonly root: string, private readonly container = BACKUPS) {}
+
+  /** True while a backup of the world is copied elsewhere or removed, so they must not be moved. */
+  isInUse(folder: string) {
+    return this.list(folder).some(({ id }) => WorldBackups.inUse.has(this.pathOf(folder, id)));
+  }
 
   /** The backups of a world, the newest first. */
   list(folder: string): Backup[] {
@@ -58,8 +67,47 @@ class WorldBackups {
 
     if (keep <= 0) return;
     for (const old of this.list(folder).filter((backup) => backup.auto === auto).slice(keep)) {
-      await fs.promises.rm(path.join(this.directory(folder), old.id), { recursive: true, force: true });
+      // One being copied elsewhere is removed after the next backup
+      await this.use(folder, old.id, (dir) => fs.promises.rm(dir, { recursive: true, force: true }));
     }
+  }
+
+  /**
+   * Copy the newest backups that are missing somewhere else, and remove the older ones there.
+   * @param keep How many of the kind to keep there, 0 for all of them.
+   * @returns How many were copied.
+   */
+  async copyTo(target: WorldBackups, folder: string, keep: number, auto: boolean): Promise<number> {
+    const ids = (backups: WorldBackups) =>
+      backups.list(folder).filter((backup) => backup.auto === auto).map(({ id }) => id);
+    const own = ids(this);
+    const there = ids(target);
+    if (own.length === 0) return 0;
+
+    const newest = [...new Set([...own, ...there])].sort().reverse().slice(0, keep > 0 ? keep : undefined);
+    let copied = 0;
+    for (const id of newest.filter((item) => !there.includes(item))) {
+      if (await this.use(folder, id, (dir) => this.copy(dir, target.pathOf(folder, id)))) copied++;
+    }
+    if (fs.existsSync(target.directory(folder))) await target.prune(folder, keep, auto);
+    return copied;
+  }
+
+  /** @returns False if the backup is already in use, or gone. */
+  private async use(folder: string, id: string, work: (dir: string) => Promise<void>): Promise<boolean> {
+    const dir = this.pathOf(folder, id);
+    if (WorldBackups.inUse.has(dir) || !fs.existsSync(dir)) return false;
+    WorldBackups.inUse.add(dir);
+    try {
+      await work(dir);
+      return true;
+    } finally {
+      WorldBackups.inUse.delete(dir);
+    }
+  }
+
+  private pathOf(folder: string, id: string) {
+    return path.join(this.directory(folder), id);
   }
 
   /**
@@ -70,7 +118,7 @@ class WorldBackups {
   }
 
   private directory(folder: string) {
-    return path.join(this.root, BACKUPS, folder);
+    return path.join(this.root, this.container, folder);
   }
 
   /** A copy cut off by the bot exiting must not look like a whole one. */
@@ -98,4 +146,4 @@ class WorldBackups {
   }
 }
 
-export { WorldBackups, Backup };
+export { BACKUPS, WorldBackups, Backup };

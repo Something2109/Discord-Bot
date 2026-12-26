@@ -33,7 +33,7 @@ To start the bot, run the command `npm run start` in the directory of the bot. M
 
 The data of the servers is saved in `database/bot.sqlite`. If you used an older version that saved it in json files, they are imported the first time the bot starts and moved to `database/json-backup`.
 
-The database is copied to `database/backups` once a day while the bot runs, and before a new version of the bot changes its tables. The 7 newest copies are kept. They are on the same disk, so copy them elsewhere to survive a broken disk. To go back to one:
+The database is copied to `database/backups` once a day while the bot runs, and before a new version of the bot changes its tables. The 7 newest copies are kept. They are on the same disk: set `BACKUP_DIR` to also [copy them to another one](#copies-on-another-disk). To go back to one:
 
 1. Stop the bot.
 2. Move `database/bot.sqlite` away, with `database/bot.sqlite-journal` if there is one.
@@ -141,9 +141,20 @@ Each Discord server has a folder named by its id in `MC_WORLD_DIR`, and each fol
 - `world backup <world>`, `world restore <world> <backup>`: need Manage Server on Discord, only for the worlds of that server. A world can be backed up while the server runs it, but the server must be stopped to restore it. Restoring moves the current world to `.trash` first. `world backups <world>` lists them.
 - `world new <guild> <folder> [name]`, `world delete <world>`: console only. Deleting moves the world and its backups to `.trash` in the folder of the Discord server.
 
-When the server stops cleanly, the bot backs up the world it ran, and keeps the newest `MC_BACKUPS` (5) of each world, or `config set mc.backups`; 0 only backs up by hand. While someone plays, it also backs up the running world every `MC_BACKUP_INTERVAL` (30) minutes, or `config set mc.backup_interval`, 0 to never, and keeps the 3 newest of these apart from the others. Backups are whole copies in `.backups` in the folder of the Discord server: each takes the size of the world, and they do not protect against losing the disk.
+When the server stops cleanly, the bot backs up the world it ran, and keeps the newest `MC_BACKUPS` (5) of each world, or `config set mc.backups`; 0 only backs up by hand. While someone plays, it also backs up the running world every `MC_BACKUP_INTERVAL` (30) minutes, or `config set mc.backup_interval`, 0 to never, and keeps the 3 newest of these apart from the others. Backups are whole copies in `.backups` in the folder of the Discord server: each takes the size of the world, and they do not protect against losing the disk, unless they are also copied to another one.
 
 The world names are suggested while typing: the Discord autocomplete, and the Tab key in the console.
+
+### Copies on another disk
+
+Set `BACKUP_DIR` in `.env`, or `config set backup.dir <folder>` in the console, to the full path of a folder on another disk or synced by an app like Google Drive. Make the folder first: the bot never does, so a disk that is not plugged in is not mistaken for an empty one. Every 5 minutes, the bot copies there the backups it does not have yet:
+
+- `worlds/<server id>/<world>/`: the backups of each world, as many as are kept here.
+- `database/`: the 7 newest backups of the database.
+
+An old copy is only removed once newer ones replace it, so a world deleted, moved to another Discord server or lost with its disk keeps its last copies, to remove by hand. A backup made while the bot stops is copied at its next start. A problem, like a full disk, is in the log of the bot, which tries again. As a Windows service, the system account may not see the drive letters of your own account, like the ones of the network or Google Drive.
+
+To restore a world from a copy, put its folder back in `<MC_WORLD_DIR>/<server id>/.backups/<world>/` and use `world restore`. For the database, follow the steps of its backups.
 
 ## Tests
 
@@ -154,7 +165,7 @@ Run `npm test` to compile the bot and run the tests. GitHub Actions runs them on
 Set `WEB_PORT` and `WEB_TOKEN` (at least 12 characters) to open a control panel at `http://localhost:<WEB_PORT>`. It listens only on this computer until `WEB_HOST` is set, like to the Tailscale IP of the computer to open it from your other devices: the panel is plain HTTP, so on a shared Wi-Fi others could read the token. It shows the Minecraft server with its console, version, settings and worlds, the music player and who is in voice in each Discord server (add and remove songs, see the queue with pictures and pages, make the bot join or leave a voice channel), and runs the commands as the bot owner, with the same buttons and menus as on Discord.
 
 - It only answers the local network, link-local addresses and Tailscale (100.64.0.0/10), checked on the connection itself, and needs the token for every request; an address is locked for a minute after 5 wrong tokens.
-- It cannot change `mc.java`, the program the bot runs to start the server: only the console can, so the token alone never runs a program of its choice. An error inside a command shows only in the log of the bot, not on the page.
+- It cannot change `mc.java`, the program the bot runs to start the server, nor `backup.dir`, where the backups are copied: only the console can, so the token alone never runs a program of its choice or sends the data to a place of its choice. An error inside a command shows only in the log of the bot, not on the page.
 - It runs the commands of the `web` surface: every command except those kept for the console (`surfaces: ["cli"]`), like `exit`, `mc-server cmd`, `world delete` or `mc-version remove`. Each command run is logged with the address.
 - The Discord information comes from the gateway cache of the bot, never from the Discord API, so the panel refreshing every few seconds cannot hit the rate limits.
 

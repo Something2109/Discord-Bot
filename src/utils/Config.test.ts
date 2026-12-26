@@ -106,6 +106,16 @@ describe("Config", () => {
     assert.equal(config.get("mc.java"), "C:/jdk/bin/java.exe");
   });
 
+  it("takes only a full path for the copies of the backups, only from the console", () => {
+    const config = new Config({ TOKEN });
+    config.store = memoryStore();
+    assert.equal(config.get("backup.dir"), undefined);
+    assert.match(config.set("backup.dir", "copies")!, /needs a full path/);
+    assert.match(config.set("backup.dir", process.cwd(), "web")!, /only from the console/);
+    assert.equal(config.set("backup.dir", process.cwd()), undefined);
+    assert.equal(config.get("backup.dir"), process.cwd());
+  });
+
   it("listens only on this computer when WEB_HOST is not set", () => {
     assert.equal(new Config({ TOKEN }).get("web.host"), "127.0.0.1");
   });

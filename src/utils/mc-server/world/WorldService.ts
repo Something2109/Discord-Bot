@@ -3,7 +3,7 @@ import path from "node:path";
 import type { WorldInfo } from "../../web/types";
 import { SaveError, SaveWorld } from "../WorldSave";
 import { isServerFile } from "./guildFolder";
-import { WorldBackups } from "./WorldBackups";
+import { BACKUPS, WorldBackups } from "./WorldBackups";
 import { readWorldFile, tooLong, WORLD_FILE, writeWorldFile } from "./WorldFile";
 import { GUILD_FOLDER, isGuildId, parseWorldId, worldId } from "./worldId";
 
@@ -18,7 +18,6 @@ type Choice = { name: string; value: string };
 type Place = { guild: string; folder: string; dir: string; parent: string };
 
 const TRASH = ".trash";
-const BACKUPS = ".backups";
 // Windows drops a dot or a space at the end, so "mods." would be the folder mods
 const FOLDER = /^[\w-](?:[\w .-]*[\w-])?$/;
 
@@ -275,7 +274,9 @@ class WorldService {
     const pid = this.orphan();
     if (pid) return `A server the bot does not control is running (pid ${pid}), stop it first`;
     if (this.runningWorld() === id) return "Stop the server before moving the world it runs";
-    if (this.isBusy(id)) return `The world ${id} is being copied, try again in a moment`;
+    if (this.isBusy(id) || new WorldBackups(from.parent).isInUse(from.folder)) {
+      return `The world ${id} is being copied, try again in a moment`;
+    }
     if (from.guild === guildId) return `The world ${id} is already in this server`;
     if (!guildId && isGuildId(from.folder)) return "A world not in a server cannot be named like a server id";
     if (guildId && isServerFile(from.folder)) {
@@ -332,7 +333,9 @@ class WorldService {
     const pid = this.orphan();
     if (pid) return `A server the bot does not control is running (pid ${pid}), stop it first`;
     if (this.runningWorld() === id) return "Stop the server before removing the world it runs";
-    if (this.isBusy(id)) return `The world ${id} is being copied, try again in a moment`;
+    if (this.isBusy(id) || new WorldBackups(place.parent).isInUse(place.folder)) {
+      return `The world ${id} is being copied, try again in a moment`;
+    }
 
     const movedTo = this.moveToTrash(place);
     if (movedTo) this.moveBackups(place, movedTo, `${movedTo}-backups`);

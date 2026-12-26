@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+/** The user_version after the last step of migrate, raised with each new step. */
+const VERSION = 14;
+
 /**
  * The sqlite file shared by all the guilds.
  * Every guild owns its rows by the guild id, and removing a guild
@@ -381,4 +384,4 @@ class SqliteStore {
   }
 }
 
-export { SqliteStore };
+export { VERSION, SqliteStore };

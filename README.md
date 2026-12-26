@@ -31,6 +31,12 @@ To start the bot, run the command `npm run start` in the directory of the bot. M
 
 The data of the servers is saved in `database/bot.sqlite`. If you used an older version that saved it in json files, they are imported the first time the bot starts and moved to `database/json-backup`.
 
+The database is copied to `database/backups` once a day while the bot runs, and before a new version of the bot changes its tables. The 7 newest copies are kept. They are on the same disk, so copy them elsewhere to survive a broken disk. To go back to one:
+
+1. Stop the bot.
+2. Move `database/bot.sqlite` away, with `database/bot.sqlite-journal` if there is one.
+3. Copy the backup to `database/bot.sqlite` and start the bot.
+
 ### As a Windows service
 
 To start the bot with Windows and again after a crash, install it as a service with [NSSM](https://nssm.cc) in the `PATH`, from an administrator PowerShell:

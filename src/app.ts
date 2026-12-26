@@ -38,6 +38,7 @@ if (settings.errors.length > 0) {
 settings.warnings.forEach((warning) => processLogger.warn(warning));
 config.store = Database.settings;
 CommandRules.store = Database.commandRules;
+Database.backups.schedule();
 moveOldWorldsOnce();
 
 CommandRegistry.use(path.join(__dirname, "commands"));

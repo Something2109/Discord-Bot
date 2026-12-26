@@ -286,13 +286,14 @@ class Player extends AudioPlayer {
   /**
    * Add the songs of a link, or found for words, to the queue.
    * @param str A link of a source of songs, or words to search.
+   * @param by The id of the Discord user who asked for them.
    * @returns The Audio info of the songs added to the queue, empty if none is found.
    * @throws When the songs cannot be fetched, like when the source cannot be reached.
    */
-  public async add(str: string): Promise<AudioInfo[]> {
+  public async add(str: string, by?: string): Promise<AudioInfo[]> {
     try {
       const songs = await this.find(str);
-      this.enqueue(songs);
+      this.enqueue(songs, by);
       return songs;
     } catch (error) {
       this.logger.error(error, `Cannot add ${str} to the player queue`);
@@ -312,9 +313,9 @@ class Player extends AudioPlayer {
    * Add songs at the end of the queue, and play the first if nothing plays.
    * @throws When the bot left while the songs were searched.
    */
-  public enqueue(songs: AudioInfo[]) {
+  public enqueue(songs: AudioInfo[], by?: string) {
     if (this.closed) throw new Error("the bot left the voice channel");
-    this.queue = this.queue.concat(songs.map((song) => ({ ...song, id: nextId++ })));
+    this.queue = this.queue.concat(songs.map((song) => ({ ...song, ...(by && { by }), id: nextId++ })));
     if (!this.playing) {
       this.playing = this.queue.shift();
       this.play();

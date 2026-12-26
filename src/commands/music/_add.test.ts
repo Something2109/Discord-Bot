@@ -8,11 +8,16 @@ describe("music add", () => {
   const guildId = "g-add";
   const context = (options: { url?: string; file?: string }) => ({ guildId, options, source: "discord" }) as any;
   let asked: string[];
+  let by: string | undefined;
 
   beforeEach(() => {
     asked = [];
     const { player } = MusicManager.get(guildId);
-    player.add = async (link: string) => (asked.push(link), [{ url: link, title: "Song", id: 1 }]);
+    player.add = async (link: string, user?: string) => {
+      by = user;
+      asked.push(link);
+      return [{ url: link, title: "Song" }];
+    };
   });
   afterEach(() => MusicManager.destroy(guildId));
 
@@ -20,6 +25,13 @@ describe("music add", () => {
     await add.run(context({ url: "some words" }));
     await add.run(context({ file: FILE }));
     assert.deepEqual(asked, ["some words", FILE]);
+  });
+
+  it("tells the player who asked, on Discord", async () => {
+    await add.run({ ...context({ url: "words" }), interaction: { user: { id: "42" } } });
+    assert.equal(by, "42");
+    await add.run(context({ url: "words" }));
+    assert.equal(by, undefined);
   });
 
   it("asks for a link or a file before joining the voice channel", async () => {

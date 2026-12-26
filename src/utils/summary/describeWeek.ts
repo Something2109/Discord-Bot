@@ -5,6 +5,8 @@ import { playTime } from "../mc-server/playTime";
 import { dayKey } from "../words/period";
 
 const SHOWN = 5;
+/** Short enough for all the songs to fit one field of Discord. */
+const MAX_TITLE = 80;
 
 const top = (lines: string[]) => lines.slice(0, SHOWN).map((line, i) => `${i + 1}. ${line}`).join("\n");
 
@@ -19,7 +21,7 @@ const addDays = (date: Date, days: number) =>
  */
 function describeWeek(guildId: string, monday: Date, markdown = true): Reply | undefined {
   const start = addDays(monday, -7);
-  const nameOf = (player: string) => (markdown ? escapeMarkdown(player) : player);
+  const nameOf = (name: string) => (markdown ? escapeMarkdown(name) : name);
   const players = Database.playSessions
     .between(guildId, start.getTime(), monday.getTime())
     .map(({ player, time }) => `${nameOf(player)}: ${playTime(time / 1000)}`);
@@ -29,9 +31,13 @@ function describeWeek(guildId: string, monday: Date, markdown = true): Reply | u
   const users = (Database.get(guildId)?.words.rankingBetween(dayKey(start), dayKey(monday)) ?? []).map(
     ({ id, count }) => `${userMention(id)}: ${count}`
   );
+  const songs = Database.songPlays
+    .songs(guildId, SHOWN, start.getTime(), monday.getTime())
+    .map(({ title, count }) => `${nameOf(title.slice(0, MAX_TITLE))}: ${count}`);
   const fields = [
     { name: "Played Minecraft the most", value: top(players) },
     { name: "Died the most", value: top(deaths) },
+    { name: "Played songs", value: top(songs) },
     { name: "Said the most tracked words", value: top(users) },
   ].filter(({ value }) => value);
   if (fields.length === 0) return undefined;

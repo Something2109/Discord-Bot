@@ -1,3 +1,4 @@
+import { AudioPlayerStatus } from "@discordjs/voice";
 import type { VoiceBasedChannel } from "discord.js";
 import { Logger } from "../Logger";
 import { Updater } from "../Updater";
@@ -23,6 +24,9 @@ interface QueueStore {
   delete(guildId: string): void;
 }
 
+/** Where the songs played are counted, faked in the tests. */
+type PlayStore = { add(guildId: string, song: AudioInfo, time: number): void };
+
 /** How often the queues are saved, so a crash loses little, in milliseconds. */
 const SAVE_TIME = 5000;
 
@@ -34,12 +38,27 @@ class GuildMusic {
   readonly player: Player;
   readonly connection: Connection;
   readonly updater: Updater;
+  /** The last song counted: a loop or a seek plays the same one again. */
+  private counted?: AudioInfo;
 
-  constructor() {
+  /** @param played Called once for each song that starts playing. */
+  constructor(played: (song: AudioInfo) => void) {
     this.player = new Player();
     this.connection = new Connection();
     this.updater = new Updater("Music Player");
     this.player.updater = this.updater;
+    this.player.on(AudioPlayerStatus.Playing, () => {
+      const song = this.player.current;
+      if (!song || song === this.counted) return;
+      this.counted = song;
+      played(song);
+    });
+  }
+
+  /** Take the songs of before a restart. The one that was playing is counted already. */
+  hold(queue: SavedQueue) {
+    this.counted = queue.playing;
+    this.player.hold(queue);
   }
 
   /**
@@ -84,6 +103,8 @@ class MusicManager {
   private static readonly sessions = new Map<string, GuildMusic>();
   private static readonly logger = new Logger("MSC");
   private static store?: QueueStore;
+  /** Where the songs played are counted from now on. */
+  static history?: PlayStore;
   private static timer?: NodeJS.Timeout;
   /** What the store has of each guild, to write only what changed. */
   private static readonly written = new Map<string, { state: string; position: number }>();
@@ -98,7 +119,7 @@ class MusicManager {
     this.store = store;
     if (!store) return;
     for (const [guildId, queue] of store.all()) {
-      this.get(guildId).player.hold(queue);
+      this.get(guildId).hold(queue);
       // Known to be there, so it is deleted if the music stops before the first save
       this.written.set(guildId, { state: "", position: 0 });
     }
@@ -108,6 +129,15 @@ class MusicManager {
   /** Save the queues that changed. */
   static save() {
     for (const [guildId, session] of this.sessions) this.write(guildId, session.saved);
+  }
+
+  private static count(guildId: string, song: AudioInfo) {
+    try {
+      this.history?.add(guildId, song, Date.now());
+    } catch (error) {
+      // The music goes on without its history
+      this.logger.error(error, `Cannot save the song played in the guild ${guildId}`);
+    }
   }
 
   private static write(guildId: string, queue?: SavedQueue) {
@@ -139,7 +169,7 @@ class MusicManager {
   static get(guildId: string): GuildMusic {
     let session = this.sessions.get(guildId);
     if (!session) {
-      session = new GuildMusic();
+      session = new GuildMusic((song) => this.count(guildId, song));
       this.sessions.set(guildId, session);
     }
     return session;

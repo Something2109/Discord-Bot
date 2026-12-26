@@ -67,6 +67,9 @@ describe("summary", () => {
     for (const time of [at(20, 23), at(21), at(27, 23), at(28)]) {
       Database.playerDeaths.add(world, "Alex", time.getTime());
     }
+    for (const time of [at(20, 23), at(21), at(27, 23), at(28)]) {
+      Database.songPlays.add("g1", { url: "u", title: "My *song*" }, time.getTime());
+    }
     const { words } = Database.get("g1")!;
     words.add("bad");
     words.count(["bad"], "1", at(20, 23));
@@ -79,6 +82,7 @@ describe("summary", () => {
       fields: [
         { name: "Played Minecraft the most", value: "1. Alex: 3h 00m\n2. Big\\_Steve: 2h 00m" },
         { name: "Died the most", value: "1. Alex: 2" },
+        { name: "Played songs", value: "1. My \\*song\\*: 2" },
         { name: "Said the most tracked words", value: "1. <@2>: 2\n2. <@3>: 1" },
       ],
     });

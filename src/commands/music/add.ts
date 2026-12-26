@@ -31,7 +31,7 @@ export default defineCommand<{ url?: string; file?: string }>({
     const { url, file } = context.options;
     let added;
     try {
-      added = await player(context).add(file ?? url ?? "");
+      added = await player(context).add(file ?? url ?? "", context.interaction?.user.id);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       return `Cannot add the song: ${reason}`;

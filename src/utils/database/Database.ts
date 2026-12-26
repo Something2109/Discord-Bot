@@ -10,6 +10,7 @@ import { importJson } from "./JsonImport";
 import { PlayerDeaths } from "./PlayerDeaths";
 import { PlaySessions } from "./PlaySessions";
 import { SavedQueues } from "./SavedQueues";
+import { SongPlays } from "./SongPlays";
 import { SqliteStore, VERSION } from "./Store";
 import { SqliteLastWorlds } from "./LastWorlds";
 import { LegacyWorlds } from "./LegacyWorlds";
@@ -85,6 +86,13 @@ class Database {
    */
   static get savedQueues() {
     return new SavedQueues(this.store);
+  }
+
+  /**
+   * The songs played.
+   */
+  static get songPlays() {
+    return new SongPlays(this.store);
   }
 
   /**

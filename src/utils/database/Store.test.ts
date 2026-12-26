@@ -8,6 +8,7 @@ import { PlayerDeaths } from "./PlayerDeaths";
 import { PlaylistList } from "./Playlists";
 import { ReplyChances } from "./ReplyChances";
 import { SavedQueues } from "./SavedQueues";
+import { SongPlays } from "./SongPlays";
 import { SqliteStore, VERSION } from "./Store";
 import { weeklySummaries } from "./WeeklySummaries";
 
@@ -261,6 +262,23 @@ describe("SqliteStore", () => {
       assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
       assert.deepEqual(store.guildIds, ["g1"]);
       assert.deepEqual(new PlayerDeaths(store).between("g1", 0, 1), []);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("adds the songs played to version 19", () => {
+    const file = path.join(folder, "bot.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    old.db.exec("DROP TABLE song_play; PRAGMA user_version = 19;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
+      assert.deepEqual(store.guildIds, ["g1"]);
+      assert.equal(new SongPlays(store).count("g1"), 0);
     } finally {
       store.db.close();
     }

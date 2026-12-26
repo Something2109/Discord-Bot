@@ -8,6 +8,8 @@ type AudioInfo = {
   title: string;
   /** The address of its cover, when the link does not tell it like the one of a YouTube video does. */
   picture?: string;
+  /** The id of the Discord user who asked for it. */
+  by?: string;
 };
 
 /** The audio of a song, and if it is WebM with Opus, which Discord plays as it is. */

@@ -31,6 +31,7 @@ describe("music playlist", () => {
     const options = readOptions(command.options, tokenize(line));
     if (typeof options === "string") return options;
     const interaction = manager !== undefined && {
+      user: { id: "42" },
       memberPermissions: { has: () => manager },
       member: { voice: { channel: { id: "voice" } }, permissions: { has: () => false } },
       channel: {},
@@ -112,6 +113,7 @@ describe("music playlist", () => {
     assert.equal(text(await run(play, "nhạc trẻ", false)), "Added 2 songs of nhạc trẻ");
     assert.equal(joined, 1);
     assert.deepEqual(titles(player().list), ["B", "C", "D"]);
+    assert.deepEqual(player().list.map(({ by }) => by), [undefined, "42", "42"]);
   });
 
   it("removes a playlist, with Manage Server", async () => {

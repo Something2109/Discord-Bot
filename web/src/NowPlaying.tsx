@@ -16,7 +16,7 @@ export function NowPlaying({ music, busy, send }: NowPlayingProps) {
 
   return (
     <div className="playing">
-      <SongArt url={playing.url} />
+      <SongArt song={playing} />
       <div className="grow">
         <div className="muted">{paused ? "Paused" : "Now playing"}</div>
         <a href={playing.url} target="_blank" rel="noreferrer">

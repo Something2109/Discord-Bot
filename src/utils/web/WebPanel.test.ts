@@ -175,8 +175,10 @@ describe("WebPanel", () => {
     assert.equal(response.status, 200);
     assert.match(await response.text(), /<title>Bot panel<\/title>/);
     assert.match(response.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
-    // The thumbnails of the songs
-    assert.match(response.headers.get("content-security-policy") ?? "", /img-src [^;]*https:\/\/i\.ytimg\.com/);
+    // The pictures of the songs
+    const policy = response.headers.get("content-security-policy") ?? "";
+    assert.match(policy, /img-src [^;]*https:\/\/i\.ytimg\.com/);
+    assert.match(policy, /img-src [^;]*https:\/\/i1\.sndcdn\.com/);
     assert.equal(response.headers.get("x-powered-by"), null);
   });
 

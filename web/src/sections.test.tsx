@@ -164,6 +164,15 @@ describe("sections of the panel", () => {
       assert.deepEqual(sent, [["music remove", "#9"]]);
     });
 
+    it("shows the picture of each song, from its source or its Youtube link", async () => {
+      const [cover, other] = ["https://i1.sndcdn.com/a.jpg", "https://i1.sndcdn.com/b.jpg"];
+      const track = { title: "T", url: "https://soundcloud.com/x/t" };
+      const queue = [{ ...song("A"), id: 1 }, { ...track, id: 2 }, { ...track, id: 3, picture: other }];
+      await drawIn({ run }, page({ ...music, playing: { ...track, picture: cover }, queue }));
+      const art = [...document.querySelectorAll(".art")].map((item) => item.getAttribute("src"));
+      assert.deepEqual(art, [cover, "https://i.ytimg.com/vi/A/mqdefault.jpg", null, other]);
+    });
+
     it("says when nothing plays", async () => {
       await drawIn({ run }, page({ ...music, playing: undefined, queue: [] }));
       assert.match(text(), /Nothing is playing.*The queue is empty/);

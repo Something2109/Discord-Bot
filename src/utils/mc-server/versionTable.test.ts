@@ -13,7 +13,10 @@ const jar = (version: string, releaseTime?: string, more = {}) => ({
 describe("versionTable", () => {
   it("puts the downloaded versions first, newest release first, then the newest releases not downloaded", async () => {
     const table = await versionTable({
-      cached: [jar("1.20.1", "2023-06-12T00:00:00Z", { java: 17 }), jar("1.21.4", "2024-12-03T00:00:00Z", { java: 21 })],
+      cached: [
+        jar("1.20.1", "2023-06-12T00:00:00Z", { java: 17 }),
+        jar("1.21.4", "2024-12-03T00:00:00Z", { java: 21 }),
+      ],
       versions: async () => [
         release("1.21.5", "2025-03-25T00:00:00Z"),
         release("1.21.4", "2024-12-03T00:00:00Z"),

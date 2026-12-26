@@ -17,7 +17,11 @@ export default defineCommand<{ code: string }>({
       const name = context.client.guilds.cache.get(rule.guildId)?.name ?? rule.guildId;
       const parts = [
         rule.enabled === undefined ? "" : rule.enabled ? "on" : "off",
-        rule.roles === undefined ? "" : rule.roles.length ? `roles ${showRoles(context, rule.roles, rule.guildId)}` : "usual permission",
+        rule.roles === undefined
+          ? ""
+          : rule.roles.length
+            ? `roles ${showRoles(context, rule.roles, rule.guildId)}`
+            : "usual permission",
       ];
       return `${name}: ${parts.filter(Boolean).join(", ")}`;
     });

@@ -26,7 +26,7 @@ type Setting = {
   live?: boolean;
   /**
    * Changed only from the console: the web token must not be enough
-   * to run a program of its choice, or to copy the data to a place of its choice.
+   * to run a program, copy the data to a place or make the bot ask an address of its choice.
    */
   consoleOnly?: boolean;
   secret?: boolean;
@@ -67,6 +67,12 @@ function port(value: string) {
 /** Whole, as a service does not start in the folder of the bot. */
 function fullPath(value: string) {
   return path.isAbsolute(value) ? value : new Error("needs a full path");
+}
+
+function webAddress(value: string) {
+  return /^https?:\/\/[^\s/?#]+[^\s?#]*$/i.test(value) && URL.canParse(value)
+    ? value
+    : new Error("needs an address like http://localhost:5000/api");
 }
 
 const SETTINGS: Setting[] = [
@@ -164,6 +170,14 @@ const SETTINGS: Setting[] = [
     live: true,
     consoleOnly: true,
     parse: fullPath,
+  },
+  {
+    name: "pc.api",
+    env: "PC_API",
+    description: "The address of the API of PC Builder, for the pc commands",
+    live: true,
+    consoleOnly: true,
+    parse: webAddress,
   },
   { name: "web.port", env: "WEB_PORT", description: "The port of the web panel, closed if not set", parse: port },
   { name: "web.token", env: "WEB_TOKEN", description: "The password of the web panel", secret: true, parse: webToken },

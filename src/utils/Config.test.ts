@@ -116,6 +116,17 @@ describe("Config", () => {
     assert.equal(config.get("backup.dir"), process.cwd());
   });
 
+  it("takes only a web address for PC Builder, only from the console", () => {
+    const config = new Config({ TOKEN });
+    config.store = memoryStore();
+    for (const bad of ["localhost:5000", "file:///C:/", "http://", "http://a b", "http://localhost/api?x=1"]) {
+      assert.match(config.set("pc.api", bad)!, /needs an address/, bad);
+    }
+    assert.match(config.set("pc.api", "http://localhost:5000/api", "web")!, /only from the console/);
+    assert.equal(config.set("pc.api", "http://localhost:5000/api"), undefined);
+    assert.equal(config.get("pc.api"), "http://localhost:5000/api");
+  });
+
   it("listens only on this computer when WEB_HOST is not set", () => {
     assert.equal(new Config({ TOKEN }).get("web.host"), "127.0.0.1");
   });

@@ -13,7 +13,7 @@ export default defineCommand<{ world: string; description: string }>({
     },
     {
       name: "description",
-      description: "The new description",
+      description: "The new description, none to remove it",
       required: true,
     },
   ],
@@ -24,8 +24,9 @@ export default defineCommand<{ world: string; description: string }>({
     const broken = worlds.cannotWrite(world);
     if (broken) return broken;
 
-    return (
-      worlds.describe(world.id, context.options.description) ?? `Changed the description of ${world.name}`
-    );
+    const typed = context.options.description.trim();
+    const description = typed === "none" ? "" : typed;
+    const done = `${description ? "Changed" : "Removed"} the description of ${world.name}`;
+    return worlds.describe(world.id, description) ?? done;
   },
 });

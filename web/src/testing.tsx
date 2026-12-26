@@ -1,6 +1,7 @@
 /** The page the tests of the components draw in. Import it before React. */
 import type { ReactNode } from "react";
 import type { Root } from "react-dom/client";
+import type { PanelResult } from "../../src/utils/web/types";
 import type { Panel } from "./panelContext";
 
 type Page = { window: Window & typeof globalThis };
@@ -24,6 +25,17 @@ const GLOBALS = {
 for (const [name, value] of Object.entries(GLOBALS)) {
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 }
+
+// jsdom has dialogs, but cannot open them
+Object.assign(page.HTMLDialogElement.prototype, {
+  showModal(this: HTMLDialogElement) {
+    this.open = true;
+  },
+  close(this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new page.Event("close"));
+  },
+});
 
 // React looks for the page when it is loaded
 const { act } = require("react") as typeof import("react");
@@ -73,6 +85,25 @@ export function field<T extends HTMLElement = HTMLInputElement>(label: string) {
   const found = document.querySelector<T>(`[aria-label="${label}"]`);
   if (!found) throw new Error(`Nothing is labelled ${label}`);
   return found;
+}
+
+/** The only checkbox in a label with this text. */
+export function box(label: string) {
+  const found = [...document.querySelectorAll("label")].filter((item) => item.textContent?.trim() === label);
+  if (found.length !== 1) throw new Error(`${found.length} boxes are labelled ${label}`);
+  return found[0].querySelector("input")!;
+}
+
+/** A bot that keeps the commands sent to it, and gives the next reply, or the last one again. */
+export function fakeBot(...replies: (PanelResult | Error)[]) {
+  const sent: string[][] = [];
+  const run = async (line: string, args: string[]): Promise<PanelResult> => {
+    sent.push([line, ...args]);
+    const reply = (replies.length > 1 ? replies.shift() : replies[0]) ?? "Done";
+    if (reply instanceof Error) throw reply;
+    return reply;
+  };
+  return { sent, run };
 }
 
 export const click = (element: HTMLElement) => act(async () => element.click());

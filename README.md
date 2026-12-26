@@ -135,7 +135,7 @@ Minecraft keeps the whitelist off by default: until it is turned on, everyone ca
 Each Discord server has a folder named by its id in `MC_WORLD_DIR`, and each folder in it is a world of that Discord server: with a `level.dat` it is an existing world, empty a new one the server generates on its first start. The version, name and description of a world are in its `bot-world.json`, so they follow it when it is copied, moved or restored. The worlds are managed with the `world` commands:
 
 - `world list`, `world info <world>`: everyone. On Discord, members see the worlds of their server and admins see all of them.
-- `world rename <world> <name>`, `world describe <world> <description>`: needs Manage Server on Discord, only for the worlds of that server.
+- `world rename <world> <name>`, `world describe <world> <description>` (`none` removes it): needs Manage Server on Discord, only for the worlds of that server.
 - `world move <world> <guild>`: console and web panel only. Moves a world and its backups to another Discord server, while it does not run. An old world directly in `MC_WORLD_DIR`, in no Discord server, needs it before it can start.
 - `world backup <world>`, `world restore <world> <backup>`: need Manage Server on Discord, only for the worlds of that server. A world can be backed up while the server runs it, but the server must be stopped to restore it. Restoring moves the current world to `.trash` first. `world backups <world>` lists them.
 - `world new <guild> <folder> [name]`, `world delete <world>`: console only. Deleting moves the world and its backups to `.trash` in the folder of the Discord server.

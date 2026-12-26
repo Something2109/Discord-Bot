@@ -14,10 +14,8 @@ export default defineCommand<{ channel: string }>({
       return "No voice channel of this server has this id";
     }
 
-    const music = MusicManager.get(guildId);
-    const refused = await music.connection.connect(channel);
+    const refused = await MusicManager.get(guildId).join(channel);
     if (refused) return refused;
-    music.connection.subcribe = music.player;
     return `Joined ${channel.name}`;
   },
 });

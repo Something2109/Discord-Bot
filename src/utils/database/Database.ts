@@ -8,6 +8,7 @@ import { DatabaseBackups } from "./DatabaseBackups";
 import { GuildData } from "./GuildData";
 import { importJson } from "./JsonImport";
 import { PlaySessions } from "./PlaySessions";
+import { SavedQueues } from "./SavedQueues";
 import { SqliteStore, VERSION } from "./Store";
 import { SqliteLastWorlds } from "./LastWorlds";
 import { LegacyWorlds } from "./LegacyWorlds";
@@ -68,6 +69,13 @@ class Database {
    */
   static get playSessions() {
     return new PlaySessions(this.store);
+  }
+
+  /**
+   * The music to go on with after the bot restarts.
+   */
+  static get savedQueues() {
+    return new SavedQueues(this.store);
   }
 
   /**

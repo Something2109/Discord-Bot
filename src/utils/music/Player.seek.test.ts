@@ -107,6 +107,81 @@ describe("Player seek", () => {
     assert.equal(player.current?.title, "A");
   });
 
+  describe("of a queue held from before a restart", () => {
+    const [a, b] = ["a", "b"].map((id) => ({ url: `https://youtu.be/${id}`, title: id.toUpperCase(), length: 300 }));
+    beforeEach(() => player.hold({ playing: a, songs: [b], position: 90, looping: true }));
+
+    it("shows it as paused, and plays nothing before it is asked to", async () => {
+      await tick();
+      assert.equal(sources.length, 0);
+      assert.equal(player.current?.title, "A");
+      assert.equal(player.position, 90);
+      assert.equal(player.isPaused, true);
+      assert.equal(player.isLooping, true);
+      assert.equal(player.unpause(), false);
+      await assert.rejects(player.seek(5), /not in a voice channel/);
+
+      player.enqueue([{ url: "https://youtu.be/c", title: "C" }]);
+      assert.deepEqual(player.list.map((song) => song.title), ["B", "C"]);
+      assert.equal(sources.length, 0);
+    });
+
+    it("goes on from where it was, once", async () => {
+      const resuming = player.resume();
+      await player.resume();
+      await tick();
+      assert.equal(player.position, 90, "a crash now still keeps the time");
+      assert.equal(player.isPaused, false);
+      assert.equal(player.unpause(), true);
+      sources[0].stream.push(HEADER);
+      sources[0].stream.push(AUDIO);
+      await resuming;
+      assert.deepEqual(sources.map(({ url, start }) => [url, start]), [[a.url, 90]]);
+      assert.equal(played, 1);
+      assert.equal(player.position, 90);
+
+      await player.resume();
+      assert.equal(played, 1);
+    });
+
+    it("plays the song from its start when it cannot go on from there", async () => {
+      const resuming = player.resume();
+      await tick();
+      sources[0].stream.destroy(new Error("HTTP 500"));
+      await resuming;
+      await tick();
+      assert.deepEqual(sources.map(({ url, start }) => [url, start]), [[a.url, 90], [a.url, undefined]]);
+      assert.equal(player.current?.title, "A");
+      assert.equal(played, 1);
+      assert.equal(player.position, 0);
+    });
+
+    it("moves to the next song when skipped while it loads", async () => {
+      const resuming = player.resume();
+      await tick();
+      player.skip(null);
+      sources[0].stream.push(HEADER);
+      sources[0].stream.push(AUDIO);
+      await resuming;
+      await tick();
+      assert.equal(player.current?.title, "B");
+      assert.deepEqual(sources.map(({ url }) => url), [a.url, b.url]);
+      assert.equal(player.position, 0);
+    });
+
+    it("plays nothing when stopped while it loads", async () => {
+      const resuming = player.resume();
+      await tick();
+      player.stop();
+      sources[0].stream.push(HEADER);
+      sources[0].stream.push(AUDIO);
+      await resuming;
+      assert.equal(player.current, undefined);
+      assert.equal(player.position, undefined);
+      assert.equal(played, 0);
+    });
+  });
+
   const changes: [string, () => void][] = [
     ["skipped", () => player.skip(null)],
     ["stopped", () => player.stop()],

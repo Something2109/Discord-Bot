@@ -6,6 +6,7 @@ import { chatLinks } from "./ChatLinks";
 import { WordList } from "./Lists";
 import { PlaylistList } from "./Playlists";
 import { ReplyChances } from "./ReplyChances";
+import { SavedQueues } from "./SavedQueues";
 import { SqliteStore, VERSION } from "./Store";
 
 describe("SqliteStore", () => {
@@ -175,6 +176,24 @@ describe("SqliteStore", () => {
       const table = store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'word_reply_chance'").get();
       assert.equal(table, undefined);
       assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  it("adds the saved queues to version 15, keeping its playlists", () => {
+    const file = path.join(folder, "queues.sqlite");
+    const old = new SqliteStore(file);
+    old.addGuild("g1");
+    new PlaylistList(old, "g1").save("mix", [{ url: "u", title: "T" }]);
+    old.db.exec("DROP TABLE saved_queue; PRAGMA user_version = 15;");
+    old.db.close();
+
+    const store = new SqliteStore(file);
+    try {
+      assert.equal(store.db.prepare("PRAGMA user_version").get()!.user_version, VERSION);
+      assert.equal(new PlaylistList(store, "g1").list().length, 1);
+      assert.equal(new SavedQueues(store).all().size, 0);
     } finally {
       store.db.close();
     }

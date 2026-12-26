@@ -57,9 +57,7 @@ export async function joinVoice(context: GuildContext): Promise<Result | void> {
 
   const channel = (interaction.member as GuildMember).voice.channel;
   if (!channel) return "You need to join a voice channel to play the music";
-  const notJoined = await music.connection.connect(channel);
-  if (notJoined) return notJoined;
-  music.connection.subcribe = music.player;
+  return music.join(channel);
 }
 
 /** Songs shown on a page of the queue. */

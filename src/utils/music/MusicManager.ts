@@ -1,7 +1,30 @@
+import type { VoiceBasedChannel } from "discord.js";
+import { Logger } from "../Logger";
 import { Updater } from "../Updater";
 import { Connection } from "./Connection";
 import { Player } from "./Player";
 import { AudioInfo } from "./sources/MusicSource";
+
+/** What a guild listens to, to go on after the bot restarts. */
+type SavedQueue = {
+  playing?: AudioInfo;
+  /** How far the song playing is, in whole seconds. */
+  position: number;
+  looping: boolean;
+  /** The songs after the one playing. */
+  songs: AudioInfo[];
+};
+
+/** Where the queues are kept, faked in the tests. */
+interface QueueStore {
+  all(): Map<string, SavedQueue>;
+  save(guildId: string, queue: SavedQueue): void;
+  move(guildId: string, position: number): void;
+  delete(guildId: string): void;
+}
+
+/** How often the queues are saved, so a crash loses little, in milliseconds. */
+const SAVE_TIME = 5000;
 
 /**
  * The music state of one guild: its own player queue,
@@ -17,6 +40,25 @@ class GuildMusic {
     this.connection = new Connection();
     this.updater = new Updater("Music Player");
     this.player.updater = this.updater;
+  }
+
+  /**
+   * Join the channel and play to it, going on with the songs of before a restart.
+   * @returns Why the bot is not in the channel, if it is not.
+   */
+  async join(channel: VoiceBasedChannel): Promise<string | undefined> {
+    const problem = await this.connection.connect(channel);
+    if (problem) return problem;
+    this.connection.subcribe = this.player;
+    // Not waited for: reading up to a time of a long song takes a while
+    void this.player.resume();
+  }
+
+  /** What to save, undefined when there is nothing to play. */
+  get saved(): SavedQueue | undefined {
+    const { current: playing, position = 0, isLooping: looping, list } = this.player;
+    if (!playing && list.length === 0) return undefined;
+    return { playing, position: Math.floor(position), looping, songs: list.map(({ id: _, ...info }) => info) };
   }
 
   /**
@@ -40,6 +82,55 @@ function song({ url, title, length }: AudioInfo) {
  */
 class MusicManager {
   private static readonly sessions = new Map<string, GuildMusic>();
+  private static readonly logger = new Logger("MSC");
+  private static store?: QueueStore;
+  private static timer?: NodeJS.Timeout;
+  /** What the store has of each guild, to write only what changed. */
+  private static readonly written = new Map<string, { state: string; position: number }>();
+
+  /**
+   * Take back the queues of before the restart, and save them from now on.
+   * @param store Undefined to save them no more.
+   */
+  static keep(store?: QueueStore) {
+    clearInterval(this.timer);
+    this.written.clear();
+    this.store = store;
+    if (!store) return;
+    for (const [guildId, queue] of store.all()) {
+      this.get(guildId).player.hold(queue);
+      // Known to be there, so it is deleted if the music stops before the first save
+      this.written.set(guildId, { state: "", position: 0 });
+    }
+    this.timer = setInterval(() => this.save(), SAVE_TIME).unref();
+  }
+
+  /** Save the queues that changed. */
+  static save() {
+    for (const [guildId, session] of this.sessions) this.write(guildId, session.saved);
+  }
+
+  private static write(guildId: string, queue?: SavedQueue) {
+    try {
+      if (this.store) this.writeTo(this.store, guildId, queue);
+    } catch (error) {
+      this.logger.error(error, `Cannot save the queue of the guild ${guildId}`);
+    }
+  }
+
+  private static writeTo(store: QueueStore, guildId: string, queue?: SavedQueue) {
+    const written = this.written.get(guildId);
+    if (!queue) {
+      if (written) store.delete(guildId);
+      this.written.delete(guildId);
+      return;
+    }
+    const { position, ...rest } = queue;
+    const state = JSON.stringify(rest);
+    if (written?.state !== state) store.save(guildId, queue);
+    else if (written.position !== position) store.move(guildId, position);
+    this.written.set(guildId, { state, position });
+  }
 
   /**
    * Get the session of the guild, creating it if there is none.
@@ -69,6 +160,7 @@ class MusicManager {
   static destroy(guildId: string) {
     this.sessions.get(guildId)?.leave();
     this.sessions.delete(guildId);
+    this.write(guildId, undefined);
   }
 
   /**
@@ -91,4 +183,4 @@ class MusicManager {
   }
 }
 
-export { MusicManager };
+export { MusicManager, QueueStore, SavedQueue };

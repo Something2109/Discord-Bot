@@ -6,4 +6,4 @@ export default defineGroup({
   title: PANEL_TITLE,
 });
 
-export { server, serverPanel, worlds } from "../../utils/mc-server/instance";
+export { playTimes, server, serverPanel, worlds } from "../../utils/mc-server/instance";

@@ -17,6 +17,7 @@ import { Header } from "./Header";
 import { Images } from "./Images";
 import { Minecraft } from "./Minecraft";
 import { Music } from "./Music";
+import { Players } from "./Players";
 import { ServerConsole } from "./ServerConsole";
 import { ServerVersion } from "./ServerVersion";
 import { Settings } from "./Settings";
@@ -162,6 +163,7 @@ export function App() {
                     path="/minecraft/whitelist"
                     element={<Whitelist whitelist={state.whitelist} running={state.server.running} />}
                   />
+                  <Route path="/minecraft/players" element={<Players players={state.players} />} />
                   <Route
                     path="/minecraft/worlds"
                     element={

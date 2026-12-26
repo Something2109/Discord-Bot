@@ -7,6 +7,7 @@ import { Logger } from "../Logger";
 import { DatabaseBackups } from "./DatabaseBackups";
 import { GuildData } from "./GuildData";
 import { importJson } from "./JsonImport";
+import { PlaySessions } from "./PlaySessions";
 import { SqliteStore, VERSION } from "./Store";
 import { SqliteLastWorlds } from "./LastWorlds";
 import { LegacyWorlds } from "./LegacyWorlds";
@@ -60,6 +61,13 @@ class Database {
    */
   static get lastWorlds() {
     return new SqliteLastWorlds(this.store);
+  }
+
+  /**
+   * When the players were in the Minecraft worlds.
+   */
+  static get playSessions() {
+    return new PlaySessions(this.store);
   }
 
   /**

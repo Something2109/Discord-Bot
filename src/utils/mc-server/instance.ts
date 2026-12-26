@@ -6,6 +6,7 @@ import { Logger } from "../Logger";
 import { Updater } from "../Updater";
 import { ChatBridge } from "./ChatBridge";
 import { guildUpdates } from "./guildUpdates";
+import { PlayTimes } from "./PlayTimes";
 import { Server } from "./Server";
 import { ServerBackups } from "./ServerBackups";
 import { ServerConfig } from "./ServerConfig";
@@ -115,6 +116,10 @@ const serverPanel = new ServerPanel(server, worlds, PANEL_TITLE);
 const backups = new ServerBackups(server, worlds, config, (description) => updates.send({ description }));
 setInterval(() => void backups.tick(), 60000).unref();
 
+/** How long the players play in the worlds of each guild. */
+const playTimes = new PlayTimes(server, () => Database.playSessions);
+setInterval(() => playTimes.update(), 60000).unref();
+
 let discord: Client | undefined;
 
 /**
@@ -152,6 +157,7 @@ export {
   chatBridge,
   connectChat,
   moveOldWorldsOnce,
+  playTimes,
   server,
   serverPanel,
   serverUpdater,

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { LogChunk, MusicInfo, PanelResult, SettingInfo } from "../../src/utils/web/types";
 import { CommandBox } from "./CommandBox";
 import { Music } from "./Music";
+import { Players } from "./Players";
 import { ServerLog } from "./ServerLog";
 import { Settings } from "./Settings";
 import { Whitelist } from "./Whitelist";
@@ -166,6 +167,29 @@ describe("sections of the panel", () => {
     it("says when nothing plays", async () => {
       await drawIn({ run }, page({ ...music, playing: undefined, queue: [] }));
       assert.match(text(), /Nothing is playing.*The queue is empty/);
+    });
+  });
+
+  describe("Players", () => {
+    const lastOnline = "2026-01-05T10:00:00.000Z";
+    const steve = { player: "Steve", week: 0, month: 3900, all: 360000, lastOnline, online: false };
+    const alex = { player: "Alex", week: 600, month: 600, all: 600, lastOnline, online: true };
+    const names = () => [...document.querySelectorAll("tbody strong")].map((item) => item.textContent);
+
+    it("shows the times of the players, sorted by a period", async () => {
+      await drawIn({}, <Players players={[steve, alex]} />);
+      assert.deepEqual(names(), ["Steve", "Alex"]);
+      assert.match(text(), /Steve0m1h 05m100h 00m/);
+      assert.match(text(), /AlexPlaying10m10m10mNow/);
+      await click([...document.querySelectorAll<HTMLElement>("th button")][1]);
+      assert.deepEqual(names(), ["Alex", "Steve"]);
+    });
+
+    it("says when nobody played, or no server is chosen", async () => {
+      await drawIn({}, <Players players={[]} />);
+      assert.match(text(), /Nobody has played/);
+      await drawIn({}, <Players />);
+      assert.match(text(), /Choose a server/);
     });
   });
 

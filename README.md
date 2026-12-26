@@ -119,6 +119,8 @@ Before starting, the bot checks that the java program (`mc.java`) is recent enou
 
 `mc-server log [lines]` shows the last lines of the server (console and web panel), and the web panel follows the log live. `mc-server cmd <command>` runs a command in the server console, like `mc-server cmd whitelist add Steve`. The console and web panel can run any command. On Discord it needs Manage Server, works only while the server runs a world of that guild, and allows only `list`, `say`, `whitelist add/remove/list`, `time set/query` and `weather`, since the server console runs as op.
 
+`mc-server stats [player]` shows who played the most this week, this month and of all time in the worlds of the Discord server, or the times of one player; the web panel has them on its Players page. The bot counts since version 15 of the database, by the name in the game, and saves the times every minute. A world moved to another Discord server leaves its past times to the old one.
+
 Who can join is managed with the `mc-whitelist` commands, and in the web panel:
 
 - `mc-whitelist list`: the players, and if the whitelist is on. Everyone can use it, also while the server is stopped.

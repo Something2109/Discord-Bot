@@ -10,11 +10,14 @@ function dayKey(date: Date): string {
 }
 
 /** The first day of the week, a Monday, or of the month. */
-function periodStart(period: Exclude<Period, "all">, now: Date): string {
+function startOf(period: Exclude<Period, "all">, now: Date): Date {
   const [year, month, day] = [now.getFullYear(), now.getMonth(), now.getDate()];
-  if (period === "month") return dayKey(new Date(year, month, 1));
+  if (period === "month") return new Date(year, month, 1);
   // getDay counts from Sunday
-  return dayKey(new Date(year, month, day - ((now.getDay() + 6) % 7)));
+  return new Date(year, month, day - ((now.getDay() + 6) % 7));
 }
 
-export { PERIODS, dayKey, periodStart };
+/** The day a period starts, as the counts are saved by day. */
+const periodStart = (period: Exclude<Period, "all">, now: Date) => dayKey(startOf(period, now));
+
+export { PERIODS, dayKey, periodStart, startOf };

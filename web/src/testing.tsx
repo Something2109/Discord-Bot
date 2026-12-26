@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import type { PanelResult } from "../../src/utils/web/types";
-import type { Panel } from "./panelContext";
+import type { Panel } from "./api/panelContext";
 
 type Page = { window: Window & typeof globalThis };
 const { JSDOM } = require("jsdom") as { JSDOM: new (html: string, options: object) => Page };
@@ -40,7 +40,7 @@ Object.assign(page.HTMLDialogElement.prototype, {
 // React looks for the page when it is loaded
 const { act } = require("react") as typeof import("react");
 const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
-const { PanelContext } = require("./panelContext") as typeof import("./panelContext");
+const { PanelContext } = require("./api/panelContext") as typeof import("./api/panelContext");
 
 let root: Root | undefined;
 

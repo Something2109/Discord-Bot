@@ -3,7 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 /** The user_version after the last step of migrate, raised with each new step. */
-const VERSION = 19;
+const VERSION = 20;
 
 /**
  * The sqlite file shared by all the guilds.
@@ -426,6 +426,25 @@ class SqliteStore {
         );
         CREATE INDEX IF NOT EXISTS player_death_guild ON player_death (guild_id, time);
         PRAGMA user_version = 19;
+        COMMIT;
+      `);
+    }
+
+    if (user_version < 20) {
+      // Version 20: the songs played in each guild, and who asked for them
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS song_play (
+          id INTEGER PRIMARY KEY,
+          guild_id TEXT NOT NULL REFERENCES guild(id) ON DELETE CASCADE,
+          url TEXT NOT NULL,
+          title TEXT NOT NULL,
+          length INTEGER,
+          user_id TEXT,
+          time INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS song_play_guild ON song_play (guild_id, time);
+        PRAGMA user_version = 20;
         COMMIT;
       `);
     }

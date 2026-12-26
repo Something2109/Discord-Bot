@@ -139,6 +139,30 @@ export const MUSIC_HELP: GroupHelp = {
         ].join("\n"),
       },
     },
+    history: {
+      summary: { vi: "Lịch sử và bài hát nghe nhiều nhất", en: "The history and the songs played the most" },
+      commands: ["history", "top"],
+      details: {
+        vi: [
+          "- `history [page]`: các bài đã phát, mới nhất trước, kèm lúc phát và người thêm, " +
+            "có menu để thêm lại một bài.",
+          "- `top [period]`: 10 bài phát nhiều nhất và 5 người có nhiều bài được phát nhất.",
+          "  `period` là `week` (từ thứ Hai), `month` hoặc `all`.",
+          "",
+          "Một bài được tính khi bắt đầu phát, kể cả khi bị bỏ qua sau đó. Lặp hay tua lại không tính thêm.",
+          "Bot chỉ tính từ khi có lệnh này. Bài thêm từ console và web panel không có người thêm.",
+        ].join("\n"),
+        en: [
+          "- `history [page]`: the songs played, the last one first, with when and who asked, " +
+            "and a menu to add one again.",
+          "- `top [period]`: the 10 songs played the most, and the 5 people who had the most songs played.",
+          "  `period` is `week` (from Monday), `month` or `all`.",
+          "",
+          "A song counts once it starts, even skipped after that. A loop or a seek does not count again.",
+          "The bot counts since it has this command. A song added from the console or the web panel has nobody.",
+        ].join("\n"),
+      },
+    },
     playlist: {
       summary: { vi: "Lưu và phát lại playlist", en: "Save playlists and play them again" },
       details: {

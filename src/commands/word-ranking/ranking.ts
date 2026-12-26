@@ -1,9 +1,6 @@
 import { defineCommand } from "../../utils/command/Command";
-import type { Period } from "../../utils/web/types";
-import { PERIODS } from "../../utils/words/period";
+import { PERIODS, periodOption, readPeriod } from "../../utils/words/period";
 import { noGuildData, rankingReply, wordList } from "./_group";
-
-const isPeriod = (value: string): value is Period => Object.keys(PERIODS).includes(value);
 
 export default defineCommand<{ user?: string; word?: string; period?: string }>({
   name: "ranking",
@@ -11,14 +8,7 @@ export default defineCommand<{ user?: string; word?: string; period?: string }>(
   options: [
     { name: "user", description: "The user to search", type: "user" },
     { name: "word", description: "The word to search" },
-    {
-      name: "period",
-      description: "all, week (from Monday) or month, all if empty",
-      autocomplete: ({ typed }) =>
-        Object.entries(PERIODS)
-          .filter(([value, name]) => `${value} ${name}`.includes(typed.toLowerCase()))
-          .map(([value, name]) => ({ name, value })),
-    },
+    periodOption,
   ],
   guild: true,
   run(context) {
@@ -26,8 +16,8 @@ export default defineCommand<{ user?: string; word?: string; period?: string }>(
     if (!list) return noGuildData;
 
     const { word, user } = context.options;
-    const period = context.options.period?.trim().toLowerCase() || "all";
-    if (!isPeriod(period)) return "The period must be all, week or month.";
+    const period = readPeriod(context.options.period);
+    if (!period) return "The period must be all, week or month.";
 
     const ranking = list.ranking(word, user, period);
     if (period === "all") return rankingReply("Ranking", ranking);

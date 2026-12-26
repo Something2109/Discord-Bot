@@ -19,7 +19,7 @@ export default defineCommand<{ name: string }>({
     const songs = playlists(context)?.songs(name);
     if (!songs) return unknown(name);
 
-    player(context).enqueue(songs);
+    player(context).enqueue(songs, context.interaction?.user.id);
     return panel(player(context), `Added ${songs.length} songs of ${name}`);
   },
 });

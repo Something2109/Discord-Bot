@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { AudioPlayerStatus } from "@discordjs/voice";
 import { MusicManager, QueueStore, SavedQueue } from "./MusicManager";
+import type { AudioInfo } from "./sources/MusicSource";
 
 describe("MusicManager state", () => {
   afterEach(() => MusicManager.destroy("g-state"));
@@ -49,6 +51,62 @@ describe("MusicManager state", () => {
     const { player } = MusicManager.get("g-state");
     Object.defineProperty(player, "position", { value: 90.7 });
     assert.equal(MusicManager.state("g-state")!.position, 90);
+  });
+});
+
+describe("MusicManager history", () => {
+  const guildId = "g-history";
+  let played: [string, string, string | undefined][];
+
+  beforeEach(() => {
+    played = [];
+    MusicManager.history = { add: (guild, { title, by }) => void played.push([guild, title, by]) };
+  });
+  afterEach(() => {
+    MusicManager.destroy(guildId);
+    MusicManager.history = undefined;
+  });
+
+  /** Tell the audio of the current song started, like after it loaded, a pause, a loop or a seek. */
+  const starts = () => {
+    const { player } = MusicManager.get(guildId);
+    const { Idle, Playing } = AudioPlayerStatus;
+    player.emit(Playing, { status: Idle } as never, { status: Playing } as never);
+  };
+  const loading = () => {
+    const { player } = MusicManager.get(guildId);
+    (player as any).library = { stream: () => new Promise(() => {}) };
+    return player;
+  };
+  const song = (title: string): AudioInfo => ({ url: `https://youtu.be/${title}`, title });
+
+  it("counts each song once it plays, with who asked, not again for a loop, a pause or a seek", () => {
+    const player = loading();
+    player.enqueue([song("A"), song("A")], "42");
+    assert.deepEqual(played, [], "still loading");
+    starts();
+    starts();
+    assert.deepEqual(played, [[guildId, "A", "42"]]);
+    // The same link twice in the queue is two plays
+    player.skip(null);
+    starts();
+    assert.equal(played.length, 2);
+  });
+
+  it("does not count again the song going on after a restart, but the next one", () => {
+    loading();
+    MusicManager.get(guildId).hold({ playing: song("A"), position: 5, looping: false, songs: [song("B")] });
+    starts();
+    assert.deepEqual(played, []);
+    MusicManager.get(guildId).player.skip(null);
+    starts();
+    assert.deepEqual(played, [[guildId, "B", undefined]]);
+  });
+
+  it("keeps the music when the song cannot be saved", () => {
+    MusicManager.history = { add: () => assert.fail("disk is full") };
+    loading().enqueue([song("A")]);
+    assert.doesNotThrow(starts);
   });
 });
 

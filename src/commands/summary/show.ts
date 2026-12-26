@@ -8,5 +8,5 @@ export default defineCommand({
   guild: true,
   run: ({ guildId, source }) =>
     describeWeek(guildId, startOf("week", new Date()), source === "discord") ??
-    "Nobody played Minecraft or said a tracked word last week",
+    "There is nothing to tell about the last week",
 });
